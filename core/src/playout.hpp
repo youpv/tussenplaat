@@ -22,10 +22,18 @@ public:
     void skip();
     void live();
     Snapshot snapshot() const;
+    // The contract of the external source is documented at External in engine.hpp.
+    void external(bool available);
+    External external() const;
+    bool externalStarted(int request, int remainingMs = -1);
+    void externalRemaining(int request, int remainingMs);
+    void externalEnded(int request);
+    void externalFailed(int request);
 private:
     static constexpr int quantum = rate / 50;
     static constexpr Frame fadeIn = rate * 3 / 4;
     static constexpr Frame fadeOut = rate * 3 / 2;
+    static constexpr Frame patience = 3 * rate;
     TimeShift& stream;
     Broadcast& info;
     AirClock& clock;
@@ -50,11 +58,24 @@ private:
     std::array<Stereo, quantum> other{};
     Samples departing;
 
+    // over: the song ended or the request failed, and the stage is not yet
+    // silent enough to act on it.
+    enum class Outside { none, requested, playing, over };
+    Outside outside = Outside::none;
+    bool source = false, localOnly = false, localFirst = false;
+    int request = 0;
+    Frame patienceLeft = 0, left = openEnd;
+
     Frame lead() const { return options.lookahead * rate; }
     Frame edge() const { return std::max<Frame>(0, stream.head() - lead()); }
     void alignShows();
     const Break* next(Frame at) const;
-    Frame safeReturn(Frame desired);
+    Frame landing(const Break*& block) const;
+    bool resume();
+    void ask();
+    void fail();
+    void settle();
+    int away(std::span<Stereo> out);
     Frame target() const;
     bool choose(std::unique_ptr<SongReader>& reader);
     bool startMusic(const Break* block);

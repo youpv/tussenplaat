@@ -173,6 +173,9 @@ private class RadioPlayer(
     private val wake = context.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Radio:playback").apply { setReferenceCounted(false) }
     private var resumeAfterFocus = false
+    // Only the controlled session owns audio focus while it plays. Keep the
+    // radio service, decoder and listener's buffered position alive throughout.
+    private var externalFocus = false
     private var playing = false
     private var prepared = false
     private var stream: Stream? = null
@@ -181,14 +184,14 @@ private class RadioPlayer(
     private val focus = playbackFocus(
         duck = { stream?.duck(it) },
         pause = {
-            if (playing) {
+            if (playing && !externalFocus) {
                 resumeAfterFocus = true
                 setPlaying(false)
                 invalidateState()
             }
         },
         resume = {
-            if (resumeAfterFocus) {
+            if (resumeAfterFocus && !externalFocus) {
                 resumeAfterFocus = false
                 setPlaying(true)
                 invalidateState()
@@ -196,7 +199,7 @@ private class RadioPlayer(
         },
         stop = {
             resumeAfterFocus = false
-            pause()
+            if (!externalFocus) pause()
         }
     )
 
@@ -262,7 +265,7 @@ private class RadioPlayer(
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         resumeAfterFocus = false
         if (playWhenReady) {
-            if (audioManager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            if (externalFocus || requestRadioFocus()) {
                 setPlaying(true)
             } else {
                 publish(current.copy(status = "Een andere app gebruikt het geluid. Probeer het opnieuw."))
@@ -274,13 +277,30 @@ private class RadioPlayer(
         return Futures.immediateVoidFuture()
     }
 
+    private fun requestRadioFocus() =
+        audioManager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+
+    private fun transferFocus(external: Boolean) {
+        if (externalFocus == external) return
+        externalFocus = external
+        resumeAfterFocus = false
+        if (external) {
+            stream?.duck(false)
+            audioManager.abandonAudioFocusRequest(focus)
+        } else if (playing && !requestRadioFocus()) {
+            setPlaying(false)
+            publish(current.copy(status = "Een andere app gebruikt het geluid. Probeer het opnieuw."))
+            invalidateState()
+        }
+    }
+
     @SuppressLint("WakelockTimeout") // Released on pause, focus loss and service shutdown.
     private fun setPlaying(value: Boolean) {
         playing = value
         if (value) {
             prepared = true
             if (stream == null) {
-                stream = Stream(context, station) { update ->
+                stream = Stream(context, station, ::transferFocus, { if (playing) pause() }) { update ->
                     if (current != update) {
                         current = update
                         publish(update)
@@ -311,6 +331,7 @@ private class RadioPlayer(
         audioManager.abandonAudioFocusRequest(focus)
         stream?.close()
         stream = null
+        externalFocus = false
         current = NowPlaying()
         prepared = false
     }

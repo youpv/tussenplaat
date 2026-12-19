@@ -7,6 +7,15 @@
     <string name="ads">Reclame overslaan</string>
     <string name="news">Nieuws overslaan</string>
     <string name="talk">Presentatie overslaan</string>
+    <string name="spotify">Spotify als muziekbron</string>
+    <string name="open_spotify">Spotify openen</string>
+    <string name="spotify_off">Gebruik tijdens reclame een nummer dat je in Spotify hebt klaargezet.</string>
+    <string name="spotify_on">Pauzeer je afspeellijst aan het begin van een nummer op deze telefoon. Is Spotify niet klaar, dan hoor je lokale muziek.</string>
+    <string name="spotify_revoked">De toegang is ingetrokken. Radio speelt lokale muziek. Zet de schakelaar aan om opnieuw te koppelen.</string>
+    <string name="spotify_missing">Spotify staat niet op deze telefoon.</string>
+    <string name="spotify_access">Spotify bedienen</string>
+    <string name="spotify_consent">Android vraagt om meldingstoegang voor Radio. Daarmee kan Radio Spotify starten, de titel en speelduur volgen en na het nummer pauzeren. Radio leest of bewaart geen berichten.\n\nGeef je geen toegang, dan blijft je lokale muziek beschikbaar.</string>
+    <string name="spotify_settings_missing">Geef Radio meldingstoegang via de instellingen van Android.</string>
     <string name="programmes">Programma’s overslaan</string>
     <string name="programmes_explanation">Kies programma’s die je voortaan helemaal wilt vervangen door muziek, ook tijdens het nieuws.</string>
     <string name="skipped_programmes">Je hoort muziek in plaats van %1$s.</string>

@@ -136,6 +136,31 @@ RADIO_JNI(void, live)(JNIEnv* env, jobject self) {
     locked(env, self, [](auto& radio) { radio.live(); });
 }
 
+RADIO_JNI(void, useExternal)(JNIEnv* env, jobject self, jboolean available) {
+    locked(env, self, [&](auto& radio) { radio.external(available); });
+}
+
+RADIO_JNI(jint, externalRequest)(JNIEnv* env, jobject self) {
+    const auto source = locked(env, self, [](auto& radio) { return radio.external(); });
+    return source.state == radio::External::State::requested ? source.request : 0;
+}
+
+RADIO_JNI(jboolean, externalStarted)(JNIEnv* env, jobject self, jint id) {
+    return locked(env, self, [&](auto& radio) { return radio.externalStarted(id); });
+}
+
+RADIO_JNI(void, externalRemaining)(JNIEnv* env, jobject self, jint id, jint ms) {
+    locked(env, self, [&](auto& radio) { radio.externalRemaining(id, ms); });
+}
+
+RADIO_JNI(void, externalEnded)(JNIEnv* env, jobject self, jint id) {
+    locked(env, self, [&](auto& radio) { radio.externalEnded(id); });
+}
+
+RADIO_JNI(void, externalFailed)(JNIEnv* env, jobject self, jint id) {
+    locked(env, self, [&](auto& radio) { radio.externalFailed(id); });
+}
+
 RADIO_JNI(jobject, snapshot)(JNIEnv* env, jobject self) {
     const auto state = locked(env, self, [](auto& radio) { return radio.snapshot(); });
     const auto type = env->FindClass("nl/youp/radio/NowPlaying");

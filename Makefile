@@ -3,13 +3,14 @@ CXXFLAGS += -std=c++20 -Wall -Wextra -Wpedantic -Icore/src -Icore/test
 CORE = $(patsubst core/src/%.cpp,build/%.o,$(wildcard core/src/*.cpp))
 
 .PHONY: test android clean
-test: build/audio_test build/music_test build/detection_test build/vibe_test build/playout_test build/join_test
+test: build/audio_test build/music_test build/detection_test build/vibe_test build/playout_test build/external_test build/join_test
 	./build/audio_test assets/music/*.mp3
 	./build/music_test assets/music/*.mp3
 	./build/detection_test
 	./build/join_test
 	./build/vibe_test
 	./build/playout_test
+	./build/external_test
 
 android:
 	cd android && ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
@@ -50,6 +51,8 @@ build/join_test: core/test/benchmark.hpp core/test/fixtures.hpp
 build/vibe_test: core/test/benchmark.hpp core/test/fixtures.hpp
 
 build/playout_test: core/test/output.hpp core/test/benchmark.hpp core/test/fixtures.hpp
+
+build/external_test: core/test/output.hpp core/test/benchmark.hpp core/test/fixtures.hpp
 
 build/replay: core/test/replay.cpp core/test/output.hpp core/test/benchmark.hpp core/test/recording.hpp core/test/fixtures.hpp $(CORE)
 	$(CXX) $(CXXFLAGS) $< $(CORE) -o $@

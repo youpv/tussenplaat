@@ -1,162 +1,190 @@
 start_s	end_s	label	time	description
-238.600	245.800	station	08:20:07.012	Gezongen ‘Er is maar één. NPO Radio 2’ tussen Annie Lennox en Bruno Mars.
-408.200	480.300	dj	08:22:56.612	Gesprek over de tour van Bruno Mars en de overgang naar Avril Lavigne. Vanaf 451 s praat de dj over muziek.
-668.000	676.000	station	08:27:16.412	De T van Tannaz en NPO Radio 2, voor Piano Man.
-1005.350	1012.900	dj	08:32:53.762	Aankondiging van het NOS Journaal na Piano Man.
-1012.900	1016.000	newsIntro	08:33:01.312	Ruis, laag op 62 Hz, een reeks rond 277, 310, 277, 495, 467 en 371 Hz en een piep op 1109 Hz van 1015,1 tot 1015,9 s.
-1012.900	1112.700	news	08:33:01.312	De weerjingle begint op 1100,2 s. De afkondiging vanaf 1110,6 s bevat ruis en tonen op 440 en 587 Hz.
-1112.750	1143.000	dj	08:34:41.162	Vraag over champagne in het spel Het Geheel. De dj praat over de muziek.
-1143.000	1148.400	station	08:35:11.412	Gezongen NPO Radio 2.
-1148.500	1157.100	dj	08:35:16.912	De dj vraagt luisteraars om een bericht te sturen.
-1157.100	1171.000	promo	08:35:25.512	Promo van NPO Radio 2 voor nieuwe Nederlandse muziek, gevolgd door DI-RECT.
-1908.176	2143.276	dj	08:47:56.588	Quiz Het Geheel met een luisteraar. Kort fragment van UB40 en muziek onder het gesprek.
-2334.576	2348.676	dj	08:55:02.988	Afkondiging van de Spice Girls en einde van De T van Tannaz. Racoon verschijnt al tijdens de afkondiging in de titel.
-2496.726	2505.876	station	08:57:45.138	Samen MAX, Dit is NPO Radio 2 na No Mercy
-2505.876	2508.171	sterIntro	08:57:54.288	De stem zegt ‘Ster’. Bel op 880 en 1766 Hz, een lage toon van 62 Hz, een bliep op 1182 Hz en een fluitje rond 1470 Hz.
-2508.171	2635.156	ad	08:57:56.583	8 spots en 7 losse pings, Kwantum t/m Nederlands Dagblad, 126,985 s.
-2635.156	2637.536	sterOut	09:00:03.568	Het gitaarakkoord van de Ster-intro klinkt nu zonder de stem. De programmatitel verandert in Rinkeldekinkel.
-2637.536	2652.076	dj	09:00:05.948	Jeroen van Inkel neuriet, noemt de tijd en kondigt Clemens Peters aan. De NOS-muziek begint al onder zijn stem.
-2649.226	2653.076	newsIntro	09:00:17.638	Einde van de NOS-opener. De dj praat door de piep van 1109 Hz heen.
-2653.076	2778.806	news	09:00:21.488	NOS Journaal, sport met een stukje voetbalverslag en het weer. Geen apart verkeersblok.
-2778.806	2782.921	sterIntro	09:02:27.218	Gitaar, ‘Ster’ en het hoge fluitje.
-2782.921	2885.906	ad	09:02:31.333	6 spots, 5 losse scheiders en 0,55 s stilte. Xenos t/m Kwantum.
-2885.906	2889.096	sterOut	09:04:14.318	Gitaar zonder de Ster-stem, met een korte uitklank.
-2889.096	2940.676	promo	09:04:17.508	Aftellen Top 2000, archieffragment radio, opener Rinkeldekinkel met Jeroen van Inkel.
-2940.676	2950.176	station	09:05:09.088	Rinkeldekinkel en Fijne kerst
-2950.176	2974.226	dj	09:05:18.588	Aftellen tot Kerst en aankondiging van Arthur Baker met Al Green. Tijdens de intro staat de plaat al in beeld.
-3221.876	3409.876	dj	09:09:50.288	Afkondiging The Message is Love, luisteraars en kerst, historische opname van auto en commentaar over voetbalapps. Gesproken woord op een bed, fragmenten en geluidseffecten.
-3409.876	3416.476	station	09:12:58.288	Er is maar één. NPO Radio 2 voor Son Mieux.
-3606.976	3619.776	station	09:16:15.388	Korte Rinkeldekinkel-opener en stemmetjes. ICY geeft 18,67 s programmanaam tussen Son Mieux en Sheryl Crow.
-3853.176	3981.076	dj	09:20:21.588	Na Sheryl Crow leest de presentator berichten van luisteraars, kerstborrel en brood bakken. Korte muziekinserts en aankondiging The Babys.
-4196.376	4204.076	station	09:26:04.788	Gezongen overgang en 'Van Inkel'.
-4204.076	4213.426	promo	09:26:12.488	Op NPO Radio 2 hoor je nieuwe Nederlandse muziek. Aankondiging The Opposites.
-4375.576	4387.526	dj	09:29:03.988	De dj kondigt Built to Last aan en noemt de tijd. De nieuwsopener begint al.
-4381.736	4384.776	newsIntro	09:29:10.148	Korte NOS-opener onder de presentator.
-4387.526	4551.456	news	09:29:15.938	NOS Journaal, presentator praat mee met nieuwslezer over pc en over trein. Na weer direct de stationpromo.
-4551.456	4580.776	promo	09:31:59.868	Jaren 80 tot nu, geluiden en jingle Jeroen van Inkel.
-4580.776	4596.876	dj	09:32:29.188	Vooruitblik op nieuws over Ome Willem en intro Melee. Artiest al in ICY.
-4793.676	4801.676	station	09:36:02.088	Kerstversie van de gezongen NPO Radio 2 jingle.
-5004.876	5037.076	dj	09:39:33.288	Presentator praat over Band Aid en Ethiopië.
-5037.076	5047.576	station	09:40:05.488	Muziekflard en stationstune.
-5047.576	5211.676	dj	09:40:15.988	Jeroen bespreekt auto's en Ome Willem, doorsneden met archieffragmenten. Overgang naar Bakermat en I Have a Dream.
-5418.676	5440.276	station	09:46:27.088	Van Inkel kerstjingle met twee gezongen versies en ID.
-5440.276	5457.076	dj	09:46:48.688	Weer en aankondiging rock-'n-roll van Guns N' Roses.
-5629.676	5664.976	dj	09:49:58.088	Guns N' Roses en de kledingwissels van de zanger in concert. Begint midden in de gitaaruitloop.
-5664.976	5675.576	station	09:50:33.388	NPO Radio 2 en Van Inkel jingle.
-5675.576	5765.976	dj	09:50:43.988	Berichten van luisteraars, de Sex Pistols en vooruitblik op de Rinkelscopen.
-5966.176	5980.076	dj	09:55:34.588	Presentator praat over de Sugababes. De gezongen vraag wat er komt loopt door in de afkondiging.
-5980.076	5994.576	station	09:55:48.488	Gezongen vraag aan de presentator.
-5994.576	6004.076	dj	09:56:02.988	Vooruitblik op een gesprek over online winkelen.
-6004.076	6016.226	station	09:56:12.488	‘Ontmoet ons straks weer’, Radio 2.
-6016.226	6018.556	sterIntro	09:56:24.638	Dezelfde stem en laatste bliep als rond negen uur. Een korte stilte voor ReumaNederland.
-6018.556	6205.726	ad	09:56:26.968	13 spots en 12 scheiders. Van ReumaNederland tot Scapino Ballet. Een korte stilte voor de gitaar.
-6205.726	6208.836	sterOut	09:59:34.138	De gitaar en de uitklank van het fluitje zonder de stem. De nieuwstune begint vrijwel direct.
-6208.836	6220.276	newsIntro	09:59:37.248	Lange opbouw van de NOS-muziek onder de presentator.
-6210.256	6220.276	dj	09:59:38.668	Tijd, aankondiging Sting en NOS Journaal, goedemorgen Clemens Peters.
-6220.276	6345.696	news	09:59:48.688	NOS Journaal met fragmenten over de Hubertustunnel en een dansmiddag. Weer en wind, ook voor vanavond.
-6345.696	6392.426	traffic	10:01:54.108	ANWB-jingle, presentator en verkeersinformatie van de ANWB over de A10, A9 en A76. Na de laatste file schakelen ze over op een gesprek.
-6392.426	6419.876	dj	10:02:40.838	Na de verkeersinformatie praten Van Inkel en de ANWB-verslaggever over zijn accent en waar hij woont. Tot straks.
-6419.876	6423.876	sterIntro	10:03:08.288	Gitaar onder de naam van de verslaggever, dan de Ster-stem en het fluitje.
-6423.876	6634.956	ad	10:03:12.288	17 spots, 16 scheiders. Van Ziggo tot Kwantum, met 0,55 s stilte na de laatste naam.
-6634.956	6638.076	sterOut	10:06:43.368	Gitaar en de uitklank van de fluit. Geen stem. De stationpromo valt net over het eind.
-6638.076	6660.176	promo	10:06:46.488	Aftellen Top 2000, Rinkeldekinkel-opener en kerstjingle.
-6660.176	6677.876	dj	10:07:08.588	Stoofpeertjes en kerst, over de intro van Sting.
-6916.076	6922.176	dj	10:11:24.488	Afkondiging van Sting. De titel van het programma verschijnt pas na zijn stem.
-6922.176	6953.276	station	10:11:30.588	Gezongen en instrumentale aanloop naar de Rinkelscopen.
-6953.276	7099.076	dj	10:12:01.688	Presentator over de liefde, luisteraars en namaakwebshops. Meerdere merknamen, muziek en een huilend kind als geluidseffect.
-7099.076	7106.156	station	10:14:27.488	Gezongen Rinkeldekinkel-opener en kort antwoord van de dj.
-7106.156	7116.676	station	10:14:34.568	Kort gesproken fragment over dansen en NPO Radio 2 voor Ella Langley. De titel staat al in beeld.
-7323.676	7349.976	station	10:18:12.088	Gezongen kerstjingle met Rinkeldekinkel en NPO Radio 2 voor Paul McCartney. Geen reclame.
-7560.676	7705.276	dj	10:22:09.088	Paul McCartney, een kerstfragment, showbizznieuws en twee krantenbezorgers. De laatste zinnen klinken al over White Lies.
-7923.276	7934.776	station	10:28:11.688	Rinkeldekinkel-opener en NPO Radio 2 na White Lies. Twee ICY-wisselingen op 2,67 seconden van elkaar. Billie Jean speelt door het halve uur heen.
-8209.776	8298.176	dj	10:32:58.188	Rinkelscopen na Billie Jean. Gesproken horoscoop, stemmen en muziekbed, geen nieuwsbulletin.
-8298.176	8316.176	promo	10:34:26.588	Aankondiging van Ashe. De ICY-titel wisselt 24 seconden lang naar Miss Montreal terwijl Ashe doorspeelt.
-8509.076	8515.176	station	10:37:57.488	Good morning en gezongen NPO Radio 2 voor INXS. ICY meldt 69 seconden later opnieuw Miss Montreal, maar we horen nog steeds Disappear.
-8751.376	8763.476	dj	10:41:59.788	Michael Hutchence en Disappear afgekondigd. De presentator zegt dat dit de soundtrack van je leven is.
-8763.476	8770.676	station	10:42:11.888	Koperblazers en gezongen Rinkeldekinkel.
-8770.676	8873.656	dj	10:42:19.088	Weer aan de zendmast, Volkskrant over PostNL en Henk Krol. De stream vermeldt Miss Montreal, inclusief tijdens het praten. Brenda Lee op de eerste zangregel aangekondigd.
-8986.776	9027.976	station	10:45:55.188	Opera, dan een Nederlandse parodie over Radio 2. ICY geeft al Miss Montreal door en wisselt naar Eddie Vedder. Ook bij de volgende titelwisseling blijft Guaranteed hoorbaar.
-9184.376	9193.956	dj	10:49:12.788	Afkondiging Eddie Vedder en aankondiging ruimteschip.
-9193.956	9212.126	station	10:49:22.368	Van Inkel met computerstem en dansmuziek.
-9212.126	9283.776	dj	10:49:40.538	Verhaal over een ingeslikte verlovingsring met Engels geluidsfragment. De laatste zinnen klinken over Billy Ocean.
-9440.276	9445.476	station	10:53:28.688	Autogeluid en de tekst ‘er is maar één NPO Radio 2’ tussen Billy Ocean en Fleetwood Mac. Billy Ocean staat langer op de planning dan hij werkelijk te horen is.
-9638.226	9659.496	dj	10:56:46.638	Van Inkel kondigt aan dat hij gaat zingen en vertelt wat hij na het nieuws gaat doen. Op de achtergrond nog Fleetwood Mac.
-9659.496	9671.556	promo	10:57:07.908	Tweetalige Rinkeldekinkel-opener en kort orkestslot, direct gevolgd door de campagne.
-9671.556	9701.556	campaign	10:57:19.968	Van A naar Beter. Losse campagne over de spits vóór de Ster-jingle. Hetzelfde begin en einde als bij 538 en Sky. De titel blijft Miss Montreal.
-9671.556	9880.687	ad	10:57:19.968	30 s campagne, 4 s overgang naar Ster en 11 spots van Primera tot Museumkaart, met 10 scheiders. De campagne begint vóór de Ster-jingle.
-9701.556	9705.566	sterIntro	10:57:49.968	De Ster-stem en het fluitje komen ná de eerste 30 s met reclame. De eerste spot daarna is van Primera.
-9705.566	9880.687	sterSpots	10:57:53.978	11 spots, 10 scheiders, 175,121 s van Primera tot Museumkaart.
-9880.687	9883.796	sterOut	11:00:49.099	Gitaar zonder de Ster-stem, met direct daarna de lange opbouw van de NOS-muziek.
-9883.796	9896.046	newsIntro	11:00:52.208	NOS-opener met de aankondiging van de dj.
-9884.396	9896.046	dj	11:00:52.808	Het is elf uur, U2 of U Dos en nieuws uit de dierenwereld.
-9896.046	10040.126	news	11:01:04.458	De nieuwslezer vertelt over een chimpansee met een pacemaker. Ook verslag over klunen, gesprek met de presentator en het weer.
-10040.126	10080.376	traffic	11:03:28.538	ANWB over drukte bij de Duitse grens en een omleiding bij Amsterdam.
-10080.376	10085.336	station	11:04:08.788	Gezongen ‘After these messages we’ll be right back’.
-10085.336	10090.376	dj	11:04:13.748	Aankondiging van U2 en het spel Van Orkest tot Verpest.
-10090.376	10094.406	sterIntro	11:04:18.788	Gitaar en Ster, dan het fluitje en een korte stilte voor de spot van LOI.
-10094.406	10339.472	ad	11:04:22.818	16 spots van LOI tot Veneta. De laatste scheider volgt 31 s na het vorige signaal, na Odido. 15 scheiders in 245,066 s.
-10339.472	10342.726	sterOut	11:08:27.884	Gitaar zonder de Ster-stem, dan de aftelpromo.
-10342.726	10366.676	promo	11:08:31.138	Aftellen naar de Top 2000, BNNVARA en gezongen ‘Bijna kerst’ voor Vertigo van U2.
-10546.616	10565.106	dj	11:11:55.028	Na Vertigo vertelt Jeroen van Inkel over de vervorming van de microfoon en het plectrum van The Edge.
-10565.106	10579.626	station	11:12:13.518	Gezongen ‘Hé, hallo, is alles goed met jou?’ bij de Van Inkel Show.
-10579.626	10611.896	dj	11:12:28.038	Uitspraak over de liefde, dan nieuws over Elton John en het jaar van Step Into Christmas.
-10625.996	10669.676	dj	11:13:14.408	Toelichting op de Britse kersthit en zingen over het intro van Driving Home for Christmas.
-10877.856	10919.746	dj	11:17:26.268	Bedankje aan Daniël Lippens en berichten van luisteraars na de kerstplaat.
-10919.746	10938.496	station	11:18:08.158	Gezongen Rinkeldekinkel, ‘Het wordt dus echt een feestje’ en de zendernaam voor Dua Lipa.
-11104.656	11142.986	promo	11:21:13.068	Engelstalige promo voor Rinkeldekinkel over de zolder in Hilversum. Gaat over in het strijkersintro van Send Me An Angel.
-11404.826	11413.476	dj	11:26:13.238	Van Inkel over de pet van de zanger van Scorpions.
-11413.476	11429.286	station	11:26:21.888	Kinderen zingen over de winter.
-11429.286	11468.426	dj	11:26:37.698	Weerbericht vanaf de zendmast en een verhaal over morgen tijdens het intro van Maybe Tomorrow.
-11709.936	11754.826	dj	11:31:18.348	Van Inkel vraagt of de albumversie van Maybe Tomorrow in de Top 2000 staat. Hij kondigt het spel Van Orkest tot Verpest aan.
-11777.746	11873.316	dj	11:32:26.158	Prijsvraag met een luisteraar over het orkestfragment, kersteten en de afkondiging over de intro van Oasis.
-12146.906	12155.176	station	11:38:35.318	Gezongen Rinkeldekinkel na Oasis.
-12155.176	12169.656	dj	11:38:43.588	‘Zijn wij uiteindelijk niet allemaal op zoek naar iets?’ over de intro van Karma.
-12341.636	12349.416	dj	11:41:50.048	De dj reageert op Karma van MEAU.
-12349.416	12351.536	station	11:41:57.828	Gezongen ‘Good morning’.
-12351.536	12430.356	dj	11:41:59.948	Kaarten voor het Top 2000 Café en de uitzending rond oud en nieuw, met een aankondiging over de intro van Hold the Line.
-12651.716	12659.896	station	11:47:00.128	Gezongen NPO Radio 2 na Hold the Line, voor Feliz Navidad.
-12836.356	12954.136	dj	11:50:04.768	Gesprek over een kriebelende snor, een fragment uit Vandaag Inside en de aankondiging van Michael McDonald over de muziek.
-13086.136	13197.476	dj	11:54:14.548	Jeroen van Inkel imiteert auto’s en belt met de presentator van Spijkers met Koppen over de voorstelling en de uitzending.
-13197.476	13212.496	station	11:56:05.888	Gezongen ‘Goodbye’, Rinkeldekinkel, BNNVARA en ‘Oké, doei’.
-13212.496	13216.461	sterIntro	11:56:20.908	Na 0,15 s stilte de gitaar, de stem ‘Ster’ en het fluitje.
-13216.461	13421.429	ad	11:56:24.873	16 spots van Kwantum tot Volero, met 15 scheiders. Na de eerste Kwantum komt een spot van KRO-NCRV voor de eigen programma’s.
-13421.429	13424.680	sterOut	11:59:49.841	De gitaar en de uitklank van het fluitje, geen Ster-stem.
-13424.680	13444.574	newsIntro	11:59:53.092	De aanloop tot het journaal duurt hier langer. De presentator van Spijkers met Koppen praat door de nieuwsmuziek.
-13425.906	13444.574	dj	11:59:54.318	De presentator noemt de tijd, kondigt de onderwerpen van Spijkers met Koppen aan en geeft het woord aan de nieuwslezer.
-13444.574	13555.549	news	12:00:12.986	NOS Journaal met Clemens Peters over het UMC Groningen, een arrestatie in België en het weer.
-13555.549	13596.226	traffic	12:02:03.961	ANWB over files op onder andere de A12 en de A76 bij de Duitse grens.
-13596.226	13601.065	station	12:02:44.638	‘Zometeen op NPO Radio 2, Spijkers met Koppen’.
-13601.065	13605.049	sterIntro	12:02:49.477	Gitaar, ‘Ster’, bel en fluitje.
-13605.049	13786.221	ad	12:02:53.461	12 spots van Vandebron tot Stihl. De tweede spot, van Kwantum, duurt 25 s. De scheiders eromheen liggen 26,007 s uit elkaar.
-13786.221	13789.666	sterOut	12:05:54.633	De gitaar en het fluitje zonder de Ster-stem.
-13789.666	13812.336	station	12:05:58.078	Aftellen naar de Top 2000, applaus, de titel van Spijkers met Koppen en de kerstjingle.
-13812.336	13832.226	dj	12:06:20.748	Openingswoorden van Spijkers met Koppen in de zaal en aankondiging van Clean Pete.
-13832.226	13835.536	station	12:06:40.638	Gesproken ‘Spijkers met Koppen’ op het intro van het live optreden.
-13835.536	13990.346	liveMusic	12:06:43.948	Clean Pete speelt een Nederlandstalige kerstcover met blazers. De titel in de stream blijft Spijkers met Koppen.
-13990.346	14009.656	dj	12:09:18.758	Applaus en afkondiging van Clean Pete, gevolgd door een kort gesprek over de band.
-14009.656	14591.316	dj	12:09:38.068	Gesprek met Manon en Daan over de documentaire De koningin van papier, boeken aan de Nieuwmarkt en een geluidsfragment van de verzamelaar.
-14591.316	14597.126	station	12:19:19.728	Applaus en jingle van Spijkers met Koppen.
-14597.126	15042.896	dj	12:19:25.538	Aankondiging van de telefoonschets en imitaties van bekende Nederlanders, met gelach uit de zaal.
-15042.896	15048.276	station	12:26:51.308	Applaus en jingle van Spijkers met Koppen na de telefoonschets.
-15048.276	15711.346	dj	12:26:56.688	Terugblik met de makers van Achter de Macht op het politieke jaar. Ook op het halve uur loopt het gesprek door.
-15711.346	15716.566	station	12:37:59.758	Applaus en jingle van Spijkers met Koppen na de politieke terugblik.
-15716.566	15791.546	dj	12:38:04.978	Clean Pete vertelt over de kerstshow. Aankondiging van De nachten, met Janne van Wies.
-15791.546	16005.826	liveMusic	12:39:19.958	Clean Pete speelt De nachten met Janne van Wies, gitaar en strijkers.
-16005.826	16247.156	dj	12:42:54.238	Applaus en afkondiging. In een sketch spreekt de presentator met de eigenaar van een enorme hoeveelheid vuurwerk over zijn maat Ronnie.
-16247.156	16252.876	station	12:46:55.568	Fanfare met de titel van Spijkers met Koppen na de vuurwerkschets.
-16252.876	16755.356	dj	12:47:01.288	Terugblik met de Amerika-correspondent van NRC op de Verenigde Staten, de verkiezingen en heffingen.
-16755.356	16763.170	station	12:55:23.768	Applaus en jingle van Spijkers met Koppen gevolgd door de zendernaam.
-16763.170	16767.179	sterIntro	12:55:31.582	Gitaar en stem, dan het herkenbare fluitje.
-16767.179	16964.235	ad	12:55:35.591	13 spots van Designer Outlet Roermond en Roosendaal tot Eye Wish, met 12 scheiders. Na Zonneplan volgen twee spots van vijf seconden.
-16964.235	16967.681	sterOut	12:58:52.647	Gitaar zonder de Ster-stem, met fluitje.
-16967.681	16988.416	newsIntro	12:58:56.093	De nieuwsopener loopt ruim twintig seconden door onder de aankondiging.
-16968.946	16988.416	dj	12:58:57.358	De presentator noemt de tijd en de onderwerpen van het tweede uur van Spijkers met Koppen. De nieuwslezer wordt bij naam aangekondigd.
-16988.416	17111.628	news	12:59:16.828	NOS Journaal met onder meer het verzet tegen kerncentrales in Zeeland, een gesprek met een verzorger en het weer. Direct daarna het overgangsgeluid van de ANWB.
-17111.628	17147.715	traffic	13:01:20.040	ANWB over de A76 en de A10 bij Amsterdam.
-17147.715	17152.554	station	13:01:56.127	Dezelfde aankondiging van Spijkers met Koppen als om 12.02 uur. De gitaar van de Ster-intro begint al onder de laatste woorden.
-17151.221	17155.235	sterIntro	13:01:59.633	Gitaar onder de aankondiging, Ster-stem en fluitje.
-17155.235	17409.505	ad	13:02:03.647	15 spots van ABN AMRO MeesPierson tot Lundify, met 14 scheiders. In de laatste spot valt 1,43 s stilte. Vóór de gitaar valt nog eens 1,09 s stilte.
-17409.505	17413.325	sterOut	13:06:17.917	Gitaar en fluitje zonder Ster-stem.
-17413.325	17436.126	station	13:06:21.737	Aftellen naar de Top 2000, applaus, de titel van Spijkers met Koppen en de kerstjingle.
-17436.126	17448.876	dj	13:06:44.538	Welkom terug bij Spijkers met Koppen. De presentator kondigt de onderwerpen van het tweede uur aan en geeft het woord aan Clean Pete.
-17448.876	17452.146	station	13:06:57.288	De programmanaam en de aanloop tot het optreden.
+238.600	245.800	station	08:20:07.010	Gezongen ‘Er is maar één. NPO Radio 2’ tussen Annie Lennox en Bruno Mars.
+408.200	480.300	dj	08:22:56.610	Gesprek over de tour van Bruno Mars en de overgang naar Avril Lavigne. Vanaf 451 s praat de dj over muziek.
+668.000	676.000	station	08:27:16.410	De T van Tannaz en NPO Radio 2, voor Piano Man.
+1005.350	1012.900	dj	08:32:53.760	Aankondiging van het NOS Journaal na Piano Man.
+1012.900	1016.000	newsIntro	08:33:01.310	Ruis, laag op 62 Hz, een reeks rond 277, 310, 277, 495, 467 en 371 Hz en een piep op 1109 Hz van 1015,1 tot 1015,9 s.
+1012.900	1112.700	news	08:33:01.310	De weerjingle begint op 1100,2 s. De afkondiging vanaf 1110,6 s bevat ruis en tonen op 440 en 587 Hz.
+1112.750	1143.000	dj	08:34:41.160	Vraag over champagne in het spel Het Geheel. De dj praat over de muziek.
+1143.000	1148.400	station	08:35:11.410	Gezongen NPO Radio 2.
+1148.500	1157.100	dj	08:35:16.910	De dj vraagt luisteraars om een bericht te sturen.
+1157.100	1171.000	promo	08:35:25.510	Promo van NPO Radio 2 voor nieuwe Nederlandse muziek, gevolgd door DI-RECT.
+1908.176	2143.276	dj	08:47:56.586	Quiz Het Geheel met een luisteraar. Kort fragment van UB40 en muziek onder het gesprek.
+2334.576	2348.676	dj	08:55:02.986	Afkondiging van de Spice Girls en einde van De T van Tannaz. Racoon verschijnt al tijdens de afkondiging in de titel.
+2496.726	2505.876	station	08:57:45.136	Samen MAX, Dit is NPO Radio 2 na No Mercy
+2505.876	2508.171	sterIntro	08:57:54.286	De stem zegt ‘Ster’. Bel op 880 en 1766 Hz, een lage toon van 62 Hz, een bliep op 1182 Hz en een fluitje rond 1470 Hz.
+2508.171	2635.156	ad	08:57:56.581	8 spots en 7 losse pings, Kwantum t/m Nederlands Dagblad, 126,985 s.
+2635.156	2637.536	sterOut	09:00:03.566	Het gitaarakkoord van de Ster-intro klinkt nu zonder de stem. De programmatitel verandert in Rinkeldekinkel.
+2637.536	2652.076	dj	09:00:05.946	Jeroen van Inkel neuriet, noemt de tijd en kondigt Clemens Peters aan. De NOS-muziek begint al onder zijn stem.
+2649.226	2653.076	newsIntro	09:00:17.636	Einde van de NOS-opener. De dj praat door de piep van 1109 Hz heen.
+2653.076	2778.806	news	09:00:21.486	NOS Journaal, sport met een stukje voetbalverslag en het weer. Geen apart verkeersblok.
+2778.806	2782.921	sterIntro	09:02:27.216	Gitaar, ‘Ster’ en het hoge fluitje.
+2782.921	2885.906	ad	09:02:31.331	6 spots, 5 losse scheiders en 0,55 s stilte. Xenos t/m Kwantum.
+2885.906	2889.096	sterOut	09:04:14.316	Gitaar zonder de Ster-stem, met een korte uitklank.
+2889.096	2940.676	promo	09:04:17.506	Aftellen Top 2000, archieffragment radio, opener Rinkeldekinkel met Jeroen van Inkel.
+2940.676	2950.176	station	09:05:09.086	Rinkeldekinkel en Fijne kerst
+2950.176	2974.226	dj	09:05:18.586	Aftellen tot Kerst en aankondiging van Arthur Baker met Al Green. Tijdens de intro staat de plaat al in beeld.
+3221.876	3409.876	dj	09:09:50.286	Afkondiging The Message is Love, luisteraars en kerst, historische opname van auto en commentaar over voetbalapps. Gesproken woord op een bed, fragmenten en geluidseffecten.
+3409.876	3416.476	station	09:12:58.286	Er is maar één. NPO Radio 2 voor Son Mieux.
+3606.976	3619.776	station	09:16:15.386	Korte Rinkeldekinkel-opener en stemmetjes. ICY geeft 18,67 s programmanaam tussen Son Mieux en Sheryl Crow.
+3853.176	3981.076	dj	09:20:21.586	Na Sheryl Crow leest de presentator berichten van luisteraars, kerstborrel en brood bakken. Korte muziekinserts en aankondiging The Babys.
+4196.376	4204.076	station	09:26:04.786	Gezongen overgang en 'Van Inkel'.
+4204.076	4213.426	promo	09:26:12.486	Op NPO Radio 2 hoor je nieuwe Nederlandse muziek. Aankondiging The Opposites.
+4375.576	4387.526	dj	09:29:03.986	De dj kondigt Built to Last aan en noemt de tijd. De nieuwsopener begint al.
+4381.736	4384.776	newsIntro	09:29:10.146	Korte NOS-opener onder de presentator.
+4387.526	4551.456	news	09:29:15.936	NOS Journaal, presentator praat mee met nieuwslezer over pc en over trein. Na weer direct de stationpromo.
+4551.456	4580.776	promo	09:31:59.866	Jaren 80 tot nu, geluiden en jingle Jeroen van Inkel.
+4580.776	4596.876	dj	09:32:29.186	Vooruitblik op nieuws over Ome Willem en intro Melee. Artiest al in ICY.
+4793.676	4801.676	station	09:36:02.086	Kerstversie van de gezongen NPO Radio 2 jingle.
+5004.876	5037.076	dj	09:39:33.286	Presentator praat over Band Aid en Ethiopië.
+5037.076	5047.576	station	09:40:05.486	Muziekflard en stationstune.
+5047.576	5211.676	dj	09:40:15.986	Jeroen bespreekt auto's en Ome Willem, doorsneden met archieffragmenten. Overgang naar Bakermat en I Have a Dream.
+5418.676	5440.276	station	09:46:27.086	Van Inkel kerstjingle met twee gezongen versies en ID.
+5440.276	5457.076	dj	09:46:48.686	Weer en aankondiging rock-'n-roll van Guns N' Roses.
+5629.676	5664.976	dj	09:49:58.086	Guns N' Roses en de kledingwissels van de zanger in concert. Begint midden in de gitaaruitloop.
+5664.976	5675.576	station	09:50:33.386	NPO Radio 2 en Van Inkel jingle.
+5675.576	5765.976	dj	09:50:43.986	Berichten van luisteraars, de Sex Pistols en vooruitblik op de Rinkelscopen.
+5966.176	5980.076	dj	09:55:34.586	Presentator praat over de Sugababes. De gezongen vraag wat er komt loopt door in de afkondiging.
+5980.076	5994.576	station	09:55:48.486	Gezongen vraag aan de presentator.
+5994.576	6004.076	dj	09:56:02.986	Vooruitblik op een gesprek over online winkelen.
+6004.076	6016.226	station	09:56:12.486	‘Ontmoet ons straks weer’, Radio 2.
+6016.226	6018.556	sterIntro	09:56:24.636	Dezelfde stem en laatste bliep als rond negen uur. Een korte stilte voor ReumaNederland.
+6018.556	6205.726	ad	09:56:26.966	13 spots en 12 scheiders. Van ReumaNederland tot Scapino Ballet. Een korte stilte voor de gitaar.
+6205.726	6208.836	sterOut	09:59:34.136	De gitaar en de uitklank van het fluitje zonder de stem. De nieuwstune begint vrijwel direct.
+6208.836	6220.276	newsIntro	09:59:37.246	Lange opbouw van de NOS-muziek onder de presentator.
+6210.256	6220.276	dj	09:59:38.666	Tijd, aankondiging Sting en NOS Journaal, goedemorgen Clemens Peters.
+6220.276	6345.696	news	09:59:48.686	NOS Journaal met fragmenten over de Hubertustunnel en een dansmiddag. Weer en wind, ook voor vanavond.
+6345.696	6392.426	traffic	10:01:54.106	ANWB-jingle, presentator en verkeersinformatie van de ANWB over de A10, A9 en A76. Na de laatste file schakelen ze over op een gesprek.
+6392.426	6419.876	dj	10:02:40.836	Na de verkeersinformatie praten Van Inkel en de ANWB-verslaggever over zijn accent en waar hij woont. Tot straks.
+6419.876	6423.876	sterIntro	10:03:08.286	Gitaar onder de naam van de verslaggever, dan de Ster-stem en het fluitje.
+6423.876	6634.956	ad	10:03:12.286	17 spots, 16 scheiders. Van Ziggo tot Kwantum, met 0,55 s stilte na de laatste naam.
+6634.956	6638.076	sterOut	10:06:43.366	Gitaar en de uitklank van de fluit. Geen stem. De stationpromo valt net over het eind.
+6638.076	6660.176	promo	10:06:46.486	Aftellen Top 2000, Rinkeldekinkel-opener en kerstjingle.
+6660.176	6677.876	dj	10:07:08.586	Stoofpeertjes en kerst, over de intro van Sting.
+6916.076	6922.176	dj	10:11:24.486	Afkondiging van Sting. De titel van het programma verschijnt pas na zijn stem.
+6922.176	6953.276	station	10:11:30.586	Gezongen en instrumentale aanloop naar de Rinkelscopen.
+6953.276	7099.076	dj	10:12:01.686	Presentator over de liefde, luisteraars en namaakwebshops. Meerdere merknamen, muziek en een huilend kind als geluidseffect.
+7099.076	7106.156	station	10:14:27.486	Gezongen Rinkeldekinkel-opener en kort antwoord van de dj.
+7106.156	7116.676	station	10:14:34.566	Kort gesproken fragment over dansen en NPO Radio 2 voor Ella Langley. De titel staat al in beeld.
+7323.676	7349.976	station	10:18:12.086	Gezongen kerstjingle met Rinkeldekinkel en NPO Radio 2 voor Paul McCartney. Geen reclame.
+7560.676	7705.276	dj	10:22:09.086	Paul McCartney, een kerstfragment, showbizznieuws en twee krantenbezorgers. De laatste zinnen klinken al over White Lies.
+7923.276	7934.776	station	10:28:11.686	Rinkeldekinkel-opener en NPO Radio 2 na White Lies. Twee ICY-wisselingen op 2,67 seconden van elkaar. Billie Jean speelt door het halve uur heen.
+8209.776	8298.176	dj	10:32:58.186	Rinkelscopen na Billie Jean. Gesproken horoscoop, stemmen en muziekbed, geen nieuwsbulletin.
+8298.176	8316.176	promo	10:34:26.586	Aankondiging van Ashe. De ICY-titel wisselt 24 seconden lang naar Miss Montreal terwijl Ashe doorspeelt.
+8509.076	8515.176	station	10:37:57.486	Good morning en gezongen NPO Radio 2 voor INXS. ICY meldt 69 seconden later opnieuw Miss Montreal, maar we horen nog steeds Disappear.
+8751.376	8763.476	dj	10:41:59.786	Michael Hutchence en Disappear afgekondigd. De presentator zegt dat dit de soundtrack van je leven is.
+8763.476	8770.676	station	10:42:11.886	Koperblazers en gezongen Rinkeldekinkel.
+8770.676	8873.656	dj	10:42:19.086	Weer aan de zendmast, Volkskrant over PostNL en Henk Krol. De stream vermeldt Miss Montreal, inclusief tijdens het praten. Brenda Lee op de eerste zangregel aangekondigd.
+8986.776	9027.976	station	10:45:55.186	Opera, dan een Nederlandse parodie over Radio 2. ICY geeft al Miss Montreal door en wisselt naar Eddie Vedder. Ook bij de volgende titelwisseling blijft Guaranteed hoorbaar.
+9184.376	9193.956	dj	10:49:12.786	Afkondiging Eddie Vedder en aankondiging ruimteschip.
+9193.956	9212.126	station	10:49:22.366	Van Inkel met computerstem en dansmuziek.
+9212.126	9283.776	dj	10:49:40.536	Verhaal over een ingeslikte verlovingsring met Engels geluidsfragment. De laatste zinnen klinken over Billy Ocean.
+9440.276	9445.476	station	10:53:28.686	Autogeluid en de tekst ‘er is maar één NPO Radio 2’ tussen Billy Ocean en Fleetwood Mac. Billy Ocean staat langer op de planning dan hij werkelijk te horen is.
+9638.226	9659.496	dj	10:56:46.636	Van Inkel kondigt aan dat hij gaat zingen en vertelt wat hij na het nieuws gaat doen. Op de achtergrond nog Fleetwood Mac.
+9659.496	9671.556	promo	10:57:07.906	Tweetalige Rinkeldekinkel-opener en kort orkestslot, direct gevolgd door de campagne.
+9671.556	9701.556	campaign	10:57:19.966	Van A naar Beter. Losse campagne over de spits vóór de Ster-jingle. Hetzelfde begin en einde als bij 538 en Sky. De titel blijft Miss Montreal.
+9671.556	9880.687	ad	10:57:19.966	30 s campagne, 4 s overgang naar Ster en 11 spots van Primera tot Museumkaart, met 10 scheiders. De campagne begint vóór de Ster-jingle.
+9701.556	9705.566	sterIntro	10:57:49.966	De Ster-stem en het fluitje komen ná de eerste 30 s met reclame. De eerste spot daarna is van Primera.
+9705.566	9880.687	sterSpots	10:57:53.976	11 spots, 10 scheiders, 175,121 s van Primera tot Museumkaart.
+9880.687	9883.796	sterOut	11:00:49.097	Gitaar zonder de Ster-stem, met direct daarna de lange opbouw van de NOS-muziek.
+9883.796	9896.046	newsIntro	11:00:52.206	NOS-opener met de aankondiging van de dj.
+9884.396	9896.046	dj	11:00:52.806	Het is elf uur, U2 of U Dos en nieuws uit de dierenwereld.
+9896.046	10040.126	news	11:01:04.456	De nieuwslezer vertelt over een chimpansee met een pacemaker. Ook verslag over klunen, gesprek met de presentator en het weer.
+10040.126	10080.376	traffic	11:03:28.536	ANWB over drukte bij de Duitse grens en een omleiding bij Amsterdam.
+10080.376	10085.336	station	11:04:08.786	Gezongen ‘After these messages we’ll be right back’.
+10085.336	10090.376	dj	11:04:13.746	Aankondiging van U2 en het spel Van Orkest tot Verpest.
+10090.376	10094.406	sterIntro	11:04:18.786	Gitaar en Ster, dan het fluitje en een korte stilte voor de spot van LOI.
+10094.406	10339.472	ad	11:04:22.816	16 spots van LOI tot Veneta. De laatste scheider volgt 31 s na het vorige signaal, na Odido. 15 scheiders in 245,066 s.
+10339.472	10342.726	sterOut	11:08:27.882	Gitaar zonder de Ster-stem, dan de aftelpromo.
+10342.726	10366.676	promo	11:08:31.136	Aftellen naar de Top 2000, BNNVARA en gezongen ‘Bijna kerst’ voor Vertigo van U2.
+10546.616	10565.106	dj	11:11:55.026	Na Vertigo vertelt Jeroen van Inkel over de vervorming van de microfoon en het plectrum van The Edge.
+10565.106	10579.626	station	11:12:13.516	Gezongen ‘Hé, hallo, is alles goed met jou?’ bij de Van Inkel Show.
+10579.626	10611.896	dj	11:12:28.036	Uitspraak over de liefde, dan nieuws over Elton John en het jaar van Step Into Christmas.
+10625.996	10669.676	dj	11:13:14.406	Toelichting op de Britse kersthit en zingen over het intro van Driving Home for Christmas.
+10877.856	10919.746	dj	11:17:26.266	Bedankje aan Daniël Lippens en berichten van luisteraars na de kerstplaat.
+10919.746	10938.496	station	11:18:08.156	Gezongen Rinkeldekinkel, ‘Het wordt dus echt een feestje’ en de zendernaam voor Dua Lipa.
+11104.656	11142.986	promo	11:21:13.066	Engelstalige promo voor Rinkeldekinkel over de zolder in Hilversum. Gaat over in het strijkersintro van Send Me An Angel.
+11404.826	11413.476	dj	11:26:13.236	Van Inkel over de pet van de zanger van Scorpions.
+11413.476	11429.286	station	11:26:21.886	Kinderen zingen over de winter.
+11429.286	11468.426	dj	11:26:37.696	Weerbericht vanaf de zendmast en een verhaal over morgen tijdens het intro van Maybe Tomorrow.
+11709.936	11754.826	dj	11:31:18.346	Van Inkel vraagt of de albumversie van Maybe Tomorrow in de Top 2000 staat. Hij kondigt het spel Van Orkest tot Verpest aan.
+11777.746	11873.316	dj	11:32:26.156	Prijsvraag met een luisteraar over het orkestfragment, kersteten en de afkondiging over de intro van Oasis.
+12146.906	12155.176	station	11:38:35.316	Gezongen Rinkeldekinkel na Oasis.
+12155.176	12169.656	dj	11:38:43.586	‘Zijn wij uiteindelijk niet allemaal op zoek naar iets?’ over de intro van Karma.
+12341.636	12349.416	dj	11:41:50.046	De dj reageert op Karma van MEAU.
+12349.416	12351.536	station	11:41:57.826	Gezongen ‘Good morning’.
+12351.536	12430.356	dj	11:41:59.946	Kaarten voor het Top 2000 Café en de uitzending rond oud en nieuw, met een aankondiging over de intro van Hold the Line.
+12651.716	12659.896	station	11:47:00.126	Gezongen NPO Radio 2 na Hold the Line, voor Feliz Navidad.
+12836.356	12954.136	dj	11:50:04.766	Gesprek over een kriebelende snor, een fragment uit Vandaag Inside en de aankondiging van Michael McDonald over de muziek.
+13086.136	13197.476	dj	11:54:14.546	Jeroen van Inkel imiteert auto’s en belt met de presentator van Spijkers met Koppen over de voorstelling en de uitzending.
+13197.476	13212.496	station	11:56:05.886	Gezongen ‘Goodbye’, Rinkeldekinkel, BNNVARA en ‘Oké, doei’.
+13212.496	13216.461	sterIntro	11:56:20.906	Na 0,15 s stilte de gitaar, de stem ‘Ster’ en het fluitje.
+13216.461	13421.429	ad	11:56:24.871	16 spots van Kwantum tot Volero, met 15 scheiders. Na de eerste Kwantum komt een spot van KRO-NCRV voor de eigen programma’s.
+13421.429	13424.680	sterOut	11:59:49.839	De gitaar en de uitklank van het fluitje, geen Ster-stem.
+13424.680	13444.574	newsIntro	11:59:53.090	De aanloop tot het journaal duurt hier langer. De presentator van Spijkers met Koppen praat door de nieuwsmuziek.
+13425.906	13444.574	dj	11:59:54.316	De presentator noemt de tijd, kondigt de onderwerpen van Spijkers met Koppen aan en geeft het woord aan de nieuwslezer.
+13444.574	13555.549	news	12:00:12.984	NOS Journaal met Clemens Peters over het UMC Groningen, een arrestatie in België en het weer.
+13555.549	13596.226	traffic	12:02:03.959	ANWB over files op onder andere de A12 en de A76 bij de Duitse grens.
+13596.226	13601.065	station	12:02:44.636	‘Zometeen op NPO Radio 2, Spijkers met Koppen’.
+13601.065	13605.049	sterIntro	12:02:49.475	Gitaar, ‘Ster’, bel en fluitje.
+13605.049	13786.221	ad	12:02:53.459	12 spots van Vandebron tot Stihl. De tweede spot, van Kwantum, duurt 25 s. De scheiders eromheen liggen 26,007 s uit elkaar.
+13786.221	13789.666	sterOut	12:05:54.631	De gitaar en het fluitje zonder de Ster-stem.
+13789.666	13812.336	station	12:05:58.076	Aftellen naar de Top 2000, applaus, de titel van Spijkers met Koppen en de kerstjingle.
+13812.336	13832.226	dj	12:06:20.746	Openingswoorden van Spijkers met Koppen in de zaal en aankondiging van Clean Pete.
+13832.226	13835.536	station	12:06:40.636	Gesproken ‘Spijkers met Koppen’ op het intro van het live optreden.
+13835.536	13990.346	liveMusic	12:06:43.946	Clean Pete speelt een Nederlandstalige kerstcover met blazers. De titel in de stream blijft Spijkers met Koppen.
+13990.346	14009.656	dj	12:09:18.756	Applaus en afkondiging van Clean Pete, gevolgd door een kort gesprek over de band.
+14009.656	14591.316	dj	12:09:38.066	Gesprek met Manon en Daan over de documentaire De koningin van papier, boeken aan de Nieuwmarkt en een geluidsfragment van de verzamelaar.
+14591.316	14597.126	station	12:19:19.726	Applaus en jingle van Spijkers met Koppen.
+14597.126	15042.896	dj	12:19:25.536	Aankondiging van de telefoonschets en imitaties van bekende Nederlanders, met gelach uit de zaal.
+15042.896	15048.276	station	12:26:51.306	Applaus en jingle van Spijkers met Koppen na de telefoonschets.
+15048.276	15711.346	dj	12:26:56.686	Terugblik met de makers van Achter de Macht op het politieke jaar. Ook op het halve uur loopt het gesprek door.
+15711.346	15716.566	station	12:37:59.756	Applaus en jingle van Spijkers met Koppen na de politieke terugblik.
+15716.566	15791.546	dj	12:38:04.976	Clean Pete vertelt over de kerstshow. Aankondiging van De nachten, met Janne van Wies.
+15791.546	16005.826	liveMusic	12:39:19.956	Clean Pete speelt De nachten met Janne van Wies, gitaar en strijkers.
+16005.826	16247.156	dj	12:42:54.236	Applaus en afkondiging. In een sketch spreekt de presentator met de eigenaar van een enorme hoeveelheid vuurwerk over zijn maat Ronnie.
+16247.156	16252.876	station	12:46:55.566	Fanfare met de titel van Spijkers met Koppen na de vuurwerkschets.
+16252.876	16755.356	dj	12:47:01.286	Terugblik met de Amerika-correspondent van NRC op de Verenigde Staten, de verkiezingen en heffingen.
+16755.356	16763.170	station	12:55:23.766	Applaus en jingle van Spijkers met Koppen gevolgd door de zendernaam.
+16763.170	16767.179	sterIntro	12:55:31.580	Gitaar en stem, dan het herkenbare fluitje.
+16767.179	16964.235	ad	12:55:35.589	13 spots van Designer Outlet Roermond en Roosendaal tot Eye Wish, met 12 scheiders. Na Zonneplan volgen twee spots van vijf seconden.
+16964.235	16967.681	sterOut	12:58:52.645	Gitaar zonder de Ster-stem, met fluitje.
+16967.681	16988.416	newsIntro	12:58:56.091	De nieuwsopener loopt ruim twintig seconden door onder de aankondiging.
+16968.946	16988.416	dj	12:58:57.356	De presentator noemt de tijd en de onderwerpen van het tweede uur van Spijkers met Koppen. De nieuwslezer wordt bij naam aangekondigd.
+16988.416	17111.628	news	12:59:16.826	NOS Journaal met onder meer het verzet tegen kerncentrales in Zeeland, een gesprek met een verzorger en het weer. Direct daarna het overgangsgeluid van de ANWB.
+17111.628	17147.715	traffic	13:01:20.038	ANWB over de A76 en de A10 bij Amsterdam.
+17147.715	17152.554	station	13:01:56.125	Dezelfde aankondiging van Spijkers met Koppen als om 12.02 uur. De gitaar van de Ster-intro begint al onder de laatste woorden.
+17151.221	17155.235	sterIntro	13:01:59.631	Gitaar onder de aankondiging, Ster-stem en fluitje.
+17155.235	17409.505	ad	13:02:03.645	15 spots van ABN AMRO MeesPierson tot Lundify, met 14 scheiders. In de laatste spot valt 1,43 s stilte. Vóór de gitaar valt nog eens 1,09 s stilte.
+17409.505	17413.325	sterOut	13:06:17.915	Gitaar en fluitje zonder Ster-stem.
+17413.325	17436.126	station	13:06:21.735	Aftellen naar de Top 2000, applaus, de titel van Spijkers met Koppen en de kerstjingle.
+17436.126	17448.876	dj	13:06:44.536	Welkom terug bij Spijkers met Koppen. De presentator kondigt de onderwerpen van het tweede uur aan en geeft het woord aan Clean Pete.
+17448.876	17452.146	station	13:06:57.286	De programmanaam en de aanloop tot het optreden.
+17452.146	17643.516	liveMusic	13:07:00.556	Live kerstnummer door Clean Pete en gast. De hele uitvoering blijft de programmanaam in beeld.
+17643.516	18275.306	dj	13:10:11.926	Applaus en afkondiging, gevolgd door het gesprek met Herman van der Zandt en Dwight over hun wandeltocht naar Santiago de Compostela.
+18275.306	18280.516	station	13:20:43.716	Trommels, programmatitel en applaus na het gesprek over de Camino.
+18280.516	18553.876	dj	13:20:48.926	Applaus en een satirisch vraaggesprek over solidariteit en Kerstmis.
+18553.876	18558.826	station	13:25:22.286	De programmanaam, met de aankondiging van het volgende optreden erdoorheen.
+18558.826	18738.276	liveMusic	13:25:27.236	Clean Pete speelt een kerstlied met gitaar en strijkers in de zaal.
+18738.276	18763.836	dj	13:28:26.686	Applaus, afkondiging en de data van de optredens van Clean Pete.
+18763.836	19404.196	dj	13:28:52.246	Interview met een correspondent over het dagelijks leven in Oekraïne. Het gesprek gaat tijdens het halve uur door.
+19404.196	19410.146	station	13:39:32.606	Jingle van Spijkers met Koppen, applaus en aankondiging van nog één nummer.
+19410.146	19615.276	liveMusic	13:39:38.556	Clean Pete speelt het laatste nummer met blazers en gitaar.
+19615.276	19785.196	dj	13:43:03.686	Applaus en afkondiging, gevolgd door de column van Teun over een gesprek in het café.
+19785.196	19790.606	station	13:45:53.606	Fanfare en de titel van het programma na de column.
+19790.606	20257.326	dj	13:45:59.016	Interview en publieksreacties over carbidschieten met oud en nieuw.
+20257.326	20265.806	station	13:53:45.736	Jingle onder de afkondiging en het applaus, waarna de presentator het slotlied aankondigt.
+20265.806	20415.276	liveMusic	13:53:54.216	Het slotlied van Spijkers met Koppen gaat over de onderwerpen uit de uitzending.
+20415.276	20451.046	dj	13:56:23.686	Applaus en afkondiging. Volgende week is de Top 2000, de eerste uitzending in januari komt uit Hilversum.
+20451.046	20460.376	station	13:56:59.456	Jingles van Spijkers met Koppen, BNNVARA en NPO Radio 2.
+20460.376	20464.390	sterIntro	13:57:08.786	Gitaar, Ster-stem en fluitje.
+20464.390	20662.606	ad	13:57:12.800	14 spots van Wehkamp tot Ditto, met 13 scheiders. De programmanaam wisselt al tijdens de reclame naar Dit is Jorien!
+20662.606	20665.790	sterOut	14:00:31.016	Gitaar en fluitje zonder Ster-stem.
+20665.790	20676.416	newsIntro	14:00:34.200	De aankondiging van het nieuws loopt onder de nieuwe presentator.
+20666.336	20673.986	dj	14:00:34.746	De presentator van Dit is Jorien! wenst de luisteraars goedemiddag en kondigt Ph.D., Di-rect en de nieuwslezer aan.
+20676.416	20812.528	news	14:00:44.826	NOS Journaal over de Patiëntenfederatie, ziekenhuizen, een inzamelactie in Noord-Holland en het weer.
+20812.528	20848.454	traffic	14:03:00.938	ANWB over de A1 en de A10 bij Amsterdam. De laatste filemelding loopt door tot de Ster-jingle.
+20848.454	20852.467	sterIntro	14:03:36.864	Gitaar, Ster-stem en fluitje.
+20852.467	21028.527	ad	14:03:40.877	12 spots van Primera tot Zonneplan, met 11 scheiders. Na de derde scheider volgt een spot van dertig seconden voor NRC.
+21028.527	21032.011	sterOut	14:06:36.937	Gitaar en fluitje zonder Ster-stem.
+21032.011	21041.586	station	14:06:40.421	Dit is Jorien, BNNVARA en de kerstjingle van NPO Radio 2 voor Ph.D.

@@ -2,22 +2,22 @@
 
 ## Resultaat op de uitzending van 19 december
 
-De eerste twee uur dienden voor de afstelling. Daarna volgde de gemiste campagne van 10.57 uur. De derde rij begint om 11:51:08, na het vastleggen van de aangepaste reclameherkenning in `07a934c`. De opname rond 12 en 13 uur kwam pas daarna binnen. Deze indeling geldt voor reclame. De afbakening van de optionele nieuwsfunctie en de programmafilter zijn later nog aangepast.
+De eerste twee uur dienden voor de afstelling. Daarna volgde de gemiste campagne van 10.57 uur. De derde rij begint om 11:51:08, na het vastleggen van de aangepaste reclameherkenning in `07a934c`. De opnamen rond 12, 13 en 14 uur kwamen pas daarna binnen. Deze indeling geldt voor reclame. De afbakening van de optionele nieuwsfunctie en het programmafilter zijn later nog aangepast.
 
 | Uitzending | Blokken gevonden | Precisie in tijd | Recall in tijd | Verloren presentatie | Doorgelaten reclame |
 |---|---:|---:|---:|---:|---:|
 | Afstelling, eerste 2 uur | 4/4 | 98,427% | 100% | 0 van 1.319,510 s | 0 van 628,220 s |
 | Herhaling met de gemelde spot | 2/2 | 99,417% | 100% | 0 van 956,574 s | 0 van 454,197 s |
-| Latere uitzending | 4/4 | 98,822% | 100% | 0 van 2.764,854 s | 0 van 837,466 s |
-| Samen | 10/10 | 98,832% | 100% | 0 van 5.040,938 s | 0 van 1.919,883 s |
+| Latere uitzending | 6/6 | 98,780% | 100% | 0 van 5.015,984 s | 0 van 1.211,742 s |
+| Samen | 12/12 | 98,808% | 100% | 0 van 7.292,068 s | 0 van 2.294,159 s |
 
 De standaardinstellingen gaven 100% precisie en recall per blok. Er waren geen extra blokken, 0% onterechte skips tijdens gesprekken en 0 s verlies van het NOS Journaal. De gelabelde presentatie omvat ook interviews en sketches voor publiek. De lagere precisie in tijd komt vooral doordat de speler de Ster-stem en het fluitje ook overslaat. De luisterlabels komen van één zaterdag. Nieuwe campagnes zonder herkenbaar geluid blijven een risico.
 
-De opname van 17.648,832 s leverde 19 volledig afgespeelde nummers en tien overgangen terug naar radio op. Bij 750.807.936 ongemengde stereosamples was het verschil met de uitzending nul. De speler had geen haperingen en eindigde 29,93 s achter de ingestelde buffer. De aparte afspeelproeven telden 70 gevallen, 268 hele nummers en 87 gecontroleerde overgangen naar radio. Geen nummer werd afgebroken.
+De opname van 21.230,160 s leverde 22 volledig afgespeelde nummers en twaalf overgangen terug naar radio op. Bij 903.331.776 ongemengde stereosamples was het verschil met de uitzending nul. De speler had geen haperingen en eindigde 49,918 s achter de ingestelde buffer. De aparte afspeelproeven telden 78 gevallen, 311 hele nummers en 98 gecontroleerde overgangen naar radio. Geen nummer werd afgebroken.
 
-De aparte nieuwsstand herkende 99,959% van het gelabelde nieuws. Bij lange aankondigingen over de NOS-muziek verdween ook 25,528 s presentatie. De presentatiestand herkende 83,790% van de gesprekken en liet het volledige nieuws staan. Beide opties staan standaard uit.
+De aparte nieuwsstand herkende 99,920% van het gelabelde nieuws. Bij lange aankondigingen over de NOS-muziek verdween ook 25,528 s presentatie. De presentatiestand herkende 87,836% van de gesprekken en liet het volledige nieuws staan. Beide opties staan standaard uit.
 
-Bij 396 keuzes op basis van 39 platen uit de uitzending pasten 388 keuzes bij de genrecombinaties uit de test. De gemiddelde absolute verschillen waren 8,5 jaar, 14,8 bpm en 0,050 op de energieschaal van 0 tot 1. In de Top 2000-proef vielen alle 66 keuzes binnen rock of pop. De verschillen waren 5,6 jaar, 17,1 bpm en 0,112 energie. Bij een proef van twee uur na de laatste plaat van de ochtend koos de speler 64 nummers uit acht passende titels. De zes laatst gespeelde nummers kwamen bij de volgende keuze niet terug.
+Bij 468 keuzes op basis van 39 platen uit de uitzending pasten 458 keuzes bij de genrecombinaties uit de test. De gemiddelde absolute verschillen waren 8,4 jaar, 14,9 bpm en 0,047 op de energieschaal van 0 tot 1. In de Top 2000-proef vielen alle 78 keuzes binnen rock of pop. De verschillen waren 5,6 jaar, 17,1 bpm en 0,113 energie. Bij een proef van twee uur na de laatste plaat van de ochtend koos de speler 64 nummers uit acht passende titels. De zes laatst gespeelde nummers kwamen bij de volgende keuze niet terug.
 
 ## Met de gegevens uit de repo
 
@@ -58,11 +58,19 @@ Bij de tempocontrole begint hetzelfde fragment van 71 s op zes plaatsen, met 0, 
 
 De precisie per seconde is het aantal terecht overgeslagen reclameseconden gedeeld door alle overgeslagen seconden. Ook de overgeslagen Ster-jingle drukt deze score. De recall deelt dezelfde teller door de werkelijke reclameduur. Een blok telt als gevonden bij een unieke overeenkomst met minimaal de helft van het gelabelde blok. Het percentage onterecht overgeslagen presentatietijd gebruikt alleen de handmatig gelabelde dj-fragmenten als noemer. Nieuwstijd en doorgelaten reclame staan apart in seconden.
 
+## Een heel programma overslaan
+
+De proef `make replay-show` speelt dezelfde hele uitzending met *Spijkers Met Koppen* aangevinkt. De [gids van zaterdag](../android/app/src/test/resources/npo2-saturday.html) geeft 12 tot 14 uur op. Om 11:59:54 begon de presentator al over de nieuwsmuziek, vlak na de eerste reeks spots. De speler rekent de uitloop van een reclameblok in de laatste 12 s voor de geplande wissel bij het gekozen programma. Zo hoor je ook die aankondiging niet. De extra ruimte van 12 s is gebaseerd op die ene overgang. Als de vorige presentator na de reclame nog even terugkomt, kan ook die zin verdwijnen.
+
+De speler verving de reclame vóór *Spijkers*, alle 7.200 programmaseconden en de laatste 31 s reclame door 66 hele nummers. Ook de liveoptredens, het slotlied en de nieuwsblokken vielen er dus onder. Pas toen het laatste nummer uitliep, kwam de radio terug. De overgang was 2,166 s voor Joriens eerste woord klaar. De controle vond de hele begroeting van 7,65 s terug. De tijdgrens valt op een andere zaterdag mogelijk anders.
+
 ## Afstemmen midden in een blok
 
 De [opstartproef](../core/test/join_test.cpp) zonder opnames begint elke seconde met een lege detector. Per start voert hij alleen signalen in die volledig binnen de beschikbare audio vallen. Bij de tweede meting ziet de detector ook de voorafgaande 21,5 s, zonder titel. De proef telt of de eerste hoorbare sample binnen een spot, presentatie of journaal valt. Een gemiste start telt hier één keer. In de doorlopende afspeelproef telt de tijd in seconden.
 
 `make replay-joins` gebruikt twee echte, afzonderlijk gecodeerde live opnames en de afspeelmotor van de app. Frame 0 van de 96 kbps-opname komt overeen met mp3-frame 451.913 van de 192 kbps-opname. Dat is 10.845,912 s na het begin. De controle gebruikt de gemeten onderlinge voorsprong van 903 mp3-frames bij het verbinden. Elke seconde binnen een reclameblok begint een nieuwe sessie, vanaf één seconde na de eerste spotgrens. Ook het midden van ieder gesprek en bulletin langer dan drie seconden komt aan bod. Bij radio vergelijkt de test de eerste 20 ms per sample met de 192 kbps-bron.
+
+Bij 12 s vooruitkijktijd miste de losse 192 kbps-stream 224 van de 2.294 starts tijdens reclame. Met de eerdere audio miste de speler er geen. De proef met twee echte streams vond 398 overeenkomsten bij 398 pogingen. Van de 383 starts tijdens reclame werden er zonder eerdere audio 21 gemist en met eerdere audio geen. Bij de overige vijftien starts ging geen gesprek of nieuws verloren.
 
 ## Zelf een uitzending opnemen
 

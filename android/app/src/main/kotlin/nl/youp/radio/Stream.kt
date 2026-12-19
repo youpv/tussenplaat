@@ -22,9 +22,14 @@ import java.util.concurrent.TimeoutException
 internal class Stream(
     private val context: Context,
     private val station: Station,
+    private val transferFocus: (Boolean) -> Unit,
+    private val pauseFromSource: () -> Unit,
     private val publish: (NowPlaying) -> Unit,
 ) {
     private val radio = NativeRadio(station.id)
+    private val source = MusicHandoff(radio, transferFocus, pauseFromSource) {
+        ExternalPlayer.spotify(context, it)
+    }
     private val main = Handler(Looper.getMainLooper())
     // Audio output, stream and playlist occupy three workers. The history
     // socket must open alongside the initial MP3 scan, within the same burst.
@@ -54,7 +59,7 @@ internal class Stream(
         main.post(object : Runnable {
             override fun run() {
                 if (closed) return
-                val state = radio.snapshot()
+                val state = source.describe(radio.snapshot())
                 val message = when {
                     audioError -> "Geen geluidsuitvoer. Opnieuw verbinden…"
                     reconnecting -> "Verbinding verbroken. Opnieuw verbinden…"
@@ -249,6 +254,7 @@ internal class Stream(
     fun configure() {
         val o = Options(context.settings)
         radio.configure(o.lookahead, o.ads, o.news, o.talk)
+        source.configure(context.settings.getBoolean(SPOTIFY_SOURCE, false))
         updateProgrammes()
     }
 
@@ -268,13 +274,20 @@ internal class Stream(
             Log.w("Radio", "Muziekbibliotheek niet beschikbaar", error)
         }
     }
-    fun play() { paused = false }
-    fun pause() { paused = true }
+    fun play() {
+        source.play()
+        paused = false
+    }
+    fun pause() {
+        paused = true
+        source.pause()
+    }
     fun duck(quiet: Boolean) { outputGain = if (quiet) .2f else 1f }
     fun skip() = radio.skip()
     fun live() = radio.live()
     fun close() {
         closed = true
+        source.close()
         workers.shutdownNow()
     }
 

@@ -16,6 +16,9 @@ struct Snapshot {
     std::string artist, title, artwork, status;
     int delayMs = 0, bufferedMs = 0, elapsedMs = 0, durationMs = 0, librarySize = 0;
     bool filler = false, pendingLive = false, buffering = true;
+    // The filler is the listener's own music app. Artist, title and times are
+    // then empty: the adapter already has them from that app.
+    bool external = false;
 };
 
 struct Metadata {
@@ -30,7 +33,9 @@ struct Show {
     int64_t startMs = 0, endMs = 0;
 };
 
-enum class Stage { radio, enter, music, handoff, back, jump };
+// leave, away and rejoin only occur with the external source: radio fading to
+// silence, silence while the other app plays, and radio fading back in.
+enum class Stage { radio, enter, music, handoff, back, jump, leave, away, rejoin };
 
 // An observer can verify actual output, including both source positions in an
 // overlap. The views and song pointers are valid only during the callback.
@@ -45,6 +50,64 @@ struct Rendered {
     Frame progress = 0, fade = 0;
 };
 using Monitor = std::function<void(const Rendered&)>;
+
+// Optional second filler source: the music app the listener has already set
+// up on Android (Spotify through its MediaSession). Its sound never passes
+// through the engine. While the source is available, every filler (detected
+// break, skip button, ignored programme) fades the radio to silence in the
+// usual 750 ms and raises ONE request instead of opening a local file. The
+// block itself is never rendered. render() keeps returning full buffers (of
+// silence) and feed() keeps filling TimeShift for the whole song.
+//
+//   adapter                             engine
+//   external(true)                      idle
+//   poll external()                     requested with a new id: start one whole song
+//   externalStarted(id, remainingMs)    playing. false: too late, pause the app again
+//   externalRemaining(id, remainingMs)  optional, see below
+//   externalEnded(id)                   natural end. Next poll: returning (pause the
+//                                       app) or requested with a new id (next song)
+//   externalFailed(id)                  refused, unavailable or dropped out
+//
+// Every callback repeats the id of its request. An id other than the newest,
+// or a callback in the wrong state, is ignored, so late callbacks are harmless.
+//
+// requested   Raised when the radio starts to fade (at once when it is already
+//             silent). No externalStarted within 3 s of rendered audio counts as
+//             a failure. A failure before the first sample starts a local song
+//             from its first sample once the radio is silent. The radio cursor
+//             stays parked at the block, so nothing is skipped or dropped.
+//             After any failure the rest of that filler is local (or silent
+//             until the radio can resume when there is no local file). The
+//             next filler asks again.
+// playing     A song is never cut short, also when the radio resumed earlier.
+//             The return is decided at externalEnded(id): the radio then fades in
+//             from silence in 750 ms at the same safe position the local music
+//             uses (including a pending live()), or a new request follows when the
+//             block is not over yet. externalFailed(id) while playing does the
+//             same, but continues with local music when the block is not over.
+// remainingMs Pass it only when the app's position and duration are
+//             trustworthy, else -1 (withdraw or correct it later with
+//             externalRemaining). The engine counts it down in rendered frames
+//             and uses it for one thing: fading the radio in during the last
+//             1.5 s of the song when the return is already possible. Without
+//             it, or when the block is not over, only externalEnded(id) decides.
+//             There is no watchdog: an app that is paused or killed mid-song
+//             must be reported with externalFailed(id).
+// returning   The radio is fading in. The app must be silent at the end of its
+//             song at the latest. It stays that way in idle and off.
+// more        Hint while playing: when the song ended now, the engine would ask
+//             for another one. Lets the adapter decide before the track changes
+//             whether the app may run on into its next song.
+//
+// external(false) while requested falls back to local music. While playing the
+// song still runs to its end and only the songs after it are local. Without
+// external(true) nothing in this section applies and the local mode is as before.
+struct External {
+    enum class State { off, idle, requested, playing, returning };
+    State state = State::off;
+    int request = 0;
+    bool more = false;
+};
 
 // On device the JNI adapter serializes commands, input and rendering. Offline replays drive
 // the same interface directly with the original input clock and no Android dependencies.
@@ -63,6 +126,12 @@ public:
     void skip();
     void live();
     Snapshot snapshot() const;
+    void external(bool available);
+    External external() const;
+    bool externalStarted(int request, int remainingMs = -1);
+    void externalRemaining(int request, int remainingMs);
+    void externalEnded(int request);
+    void externalFailed(int request);
 private:
     struct Impl;
     std::unique_ptr<Impl> impl;

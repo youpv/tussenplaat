@@ -14,6 +14,7 @@ public:
     void observe(const Rendered& s) {
         const auto n = Frame(s.pcm.size());
         CHECK(n > 0 && n <= Frame(radio.size()));
+        last = s.stage;
         if (s.radioAt >= 0) {
             CHECK(s.radioAt >= original.position());
             if (original.position() == 0) {
@@ -38,6 +39,7 @@ public:
             return;
         }
         if (s.stage == Stage::jump) return;
+        if (s.stage == Stage::leave || s.stage == Stage::away || s.stage == Stage::rejoin) return outside(s, n);
         CHECK(s.song);
         read(current, *s.song, s.songAt, std::span(music).first(n));
         if (s.incoming) read(incoming, *s.incoming, s.incomingAt, std::span(second).first(n));
@@ -88,6 +90,10 @@ public:
 
     Frame radioPosition() const { return original.position(); }
     int started = 0, completed = 0, returns = 0;
+    // The external source: fades of the radio alone, and silence in between.
+    int departures = 0, rejoins = 0;
+    Frame silence = 0, rejoinFade = 0;
+    Stage last = Stage::radio;
     Frame cleanFrames = 0;
     Intervals skipped;
 private:
@@ -97,6 +103,29 @@ private:
     std::array<Stereo, 8192> trash{};
     std::unique_ptr<SongReader> current, incoming;
     Frame fading = 0;
+
+    void outside(const Rendered& s, Frame n) {
+        CHECK(!current && !incoming && !s.song && !s.incoming);
+        if (s.stage == Stage::away) {
+            CHECK(s.radioAt < 0 && fading == 0);
+            for (auto v : s.pcm) CHECK(v.left == 0 && v.right == 0);
+            silence += n;
+            return;
+        }
+        CHECK(s.radioAt >= 0 && s.fade > 1 && s.progress + n <= s.fade && fading == s.progress);
+        if (s.progress == 0) {
+            ++(s.stage == Stage::leave ? departures : rejoins);
+            if (s.stage == Stage::rejoin) rejoinFade = s.fade;
+        }
+        for (Frame i = 0; i < n; ++i) {
+            const double x = double(s.progress+i)/(s.fade-1);
+            const double w = (3-2*x)*x*x, gain = s.stage == Stage::rejoin ? w : 1-w;
+            CHECK(std::abs(s.pcm[i].left - std::lround(gain*radio[i].left)) <= 1);
+            CHECK(std::abs(s.pcm[i].right - std::lround(gain*radio[i].right)) <= 1);
+        }
+        fading += n;
+        if (fading == s.fade) fading = 0;
+    }
 
     void read(std::unique_ptr<SongReader>& reader, const Song& song, Frame at, std::span<Stereo> out) {
         if (!reader) {

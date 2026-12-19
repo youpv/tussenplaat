@@ -81,5 +81,11 @@ int Engine::render(std::span<Stereo> out) { return impl->player.render(out); }
 void Engine::skip() { impl->player.skip(); }
 void Engine::live() { impl->player.live(); }
 Snapshot Engine::snapshot() const { return impl->player.snapshot(); }
+void Engine::external(bool available) { impl->player.external(available); }
+External Engine::external() const { return impl->player.external(); }
+bool Engine::externalStarted(int request, int remainingMs) { return impl->player.externalStarted(request, remainingMs); }
+void Engine::externalRemaining(int request, int remainingMs) { impl->player.externalRemaining(request, remainingMs); }
+void Engine::externalEnded(int request) { impl->player.externalEnded(request); }
+void Engine::externalFailed(int request) { impl->player.externalFailed(request); }
 
 } // namespace radio

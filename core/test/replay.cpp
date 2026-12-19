@@ -54,6 +54,15 @@ int main(int argc, char** argv) {
         CHECK(benchmark::overlap(check.skipped, opening) == benchmark::length(opening));
         const auto omitted = benchmark::crop(check.skipped, begin, end);
         CHECK(omitted.size() == 1);
+        const auto hello = benchmark::crop(benchmark::labels("dj"), end, end+60*rate);
+        CHECK(hello.size() == 1 && benchmark::overlap(check.skipped, hello) == 0);
+        const auto exit = benchmark::crop(check.skipped, end, hello.front().begin);
+        CHECK(exit.size() == 1);
+        const Frame margin = hello.front().begin-exit.front().end-rate*3/2;
+        CHECK(margin > 0);
+        std::cout << "First presenter after show: " << benchmark::seconds(benchmark::length(hello))
+                  << " s preserved, return fade complete " << benchmark::seconds(margin)
+                  << " s before the greeting\n";
         std::cout << show.name << ": " << benchmark::seconds(covered)
                   << " s omitted, including music, news and all intervening ads, one return\n";
     } else {

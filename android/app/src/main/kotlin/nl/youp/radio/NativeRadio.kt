@@ -16,6 +16,12 @@ internal class NativeRadio(station: String) {
                           bpm: Float, energy: Float, personal: Boolean): Boolean
     external fun skip()
     external fun live()
+    external fun useExternal(available: Boolean)
+    external fun externalRequest(): Int
+    external fun externalStarted(id: Int): Boolean
+    external fun externalRemaining(id: Int, ms: Int)
+    external fun externalEnded(id: Int)
+    external fun externalFailed(id: Int)
     external fun close()
 
     companion object {

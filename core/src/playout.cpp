@@ -24,6 +24,16 @@ void blend(std::span<Stereo> from, float a, Audio to, float b, Frame offset, Fra
     }
 }
 
+void fade(std::span<Stereo> pcm, bool in, Frame offset, Frame length) {
+    for (size_t i = 0; i < pcm.size(); ++i) {
+        const float x = length < 2 ? 1.f : float(offset+i) / float(length-1);
+        const float weight = x*x*(3-2*x), gain = in ? weight : 1-weight;
+        pcm[i] = {sample(gain*pcm[i].left), sample(gain*pcm[i].right)};
+    }
+}
+
+Frame frames(int ms) { return ms < 0 ? openEnd : Frame(ms) * rate / 1000; }
+
 } // namespace
 
 Playout::Playout(TimeShift& stream, Broadcast& info, AirClock& clock, Breaks& breaks,
@@ -48,7 +58,7 @@ void Playout::programmes(std::vector<Show> ignored) {
     shows.clear();
     for (auto& slot : ignored) shows.push_back({std::move(slot)});
     alignShows();
-    if (song && !current && !toLive) {
+    if ((song || stage == Stage::leave || stage == Stage::away) && !current && !toLive) {
         if (const auto* block = next(cursor); block && block->begin <= cursor) {
             current = block;
             reason = block->type;
@@ -89,7 +99,7 @@ const Break* Playout::next(Frame at) const {
 }
 
 void Playout::skip() {
-    if (stage == Stage::radio && started && library.size()) manual = true;
+    if (stage == Stage::radio && started && (library.size() || source)) manual = true;
 }
 
 void Playout::live() {
@@ -103,18 +113,44 @@ void Playout::transition(Stage next, Frame length) {
     fadeLength = length;
 }
 
-Frame Playout::safeReturn(Frame desired) {
+// Where the radio can resume right now, or openEnd while it can't, and the
+// last block that is skipped on the way there.
+Frame Playout::landing(const Break*& block) const {
+    block = current;
+    // A listener can recognise an ad and press skip before the first marker.
+    // Keep the programme following that break, even if it is already buffered.
+    if (!block && !toLive) {
+        const auto* identified = next(cursor);
+        if (identified && identified->begin <= edge()) block = identified;
+    }
+    Frame desired = toLive || !block ? edge() : block->end;
     // At 09:02 just 1.62 s separated the bulletin and the next Ster marker.
     // A return there leaves only 120 ms to fade out again. Keep both fades
     // intact by waiting for the first gap long enough for the round trip.
     while (desired != openEnd) {
-        auto block = next(desired);
-        if (!block || block->begin >= desired + fadeOut + fadeIn) break;
+        const auto* following = next(desired);
+        if (!following || following->begin >= desired + fadeOut + fadeIn) break;
+        block = following;
+        desired = following->end;
+    }
+    // Allow for the overlapping tails plus up to one socket read of jitter.
+    // Both sides of the fade are already available before it starts.
+    const auto reserve = lead() - fadeIn - fadeOut - rate/2;
+    return desired != openEnd && stream.head() - desired >= reserve ? desired : openEnd;
+}
+
+bool Playout::resume() {
+    const Break* block;
+    const Frame at = landing(block);
+    if (block != current) {
         current = block;
         reason = block->type;
-        desired = block->end;
     }
-    return desired;
+    if (at == openEnd) return false;
+    cursor = at;
+    current = nullptr;
+    toLive = false;
+    return true;
 }
 
 Frame Playout::target() const {
@@ -144,33 +180,21 @@ bool Playout::startMusic(const Break* block) {
     current = block;
     reason = block ? block->type : Content::manual;
     recent = info.recent(cursor, clock.at(cursor));
-    if (!choose(song)) return false;
+    if (source) {
+        localOnly = localFirst = false;
+        ask();
+    } else if (!choose(song)) return false;
     manual = false;
     Frame overlap = block ? std::clamp(block->begin - cursor, Frame(0), fadeIn) : fadeIn;
-    transition(overlap ? Stage::enter : Stage::music, overlap);
+    if (song) transition(overlap ? Stage::enter : Stage::music, overlap);
+    else transition(overlap ? Stage::leave : Stage::away, overlap);
     return true;
 }
 
 bool Playout::finishMusic() {
     // Decide only when all that remains in this song is the final crossfade.
     // Once the first sample of another file is mixed, it too must reach EOF.
-    // A listener can recognise an ad and press skip before the first marker.
-    // Keep the programme following that break, even if it is already buffered.
-    if (!current && !toLive) {
-        const auto* identified = next(cursor);
-        if (identified && identified->begin <= edge()) {
-            current = identified;
-            reason = identified->type;
-        }
-    }
-    const Frame resume = safeReturn(toLive || !current ? edge() : current->end);
-    // Allow for the overlapping tails plus up to one socket read of jitter.
-    // Both sides of the fade are already available before it starts.
-    const auto reserve = lead() - fadeIn - fadeOut - rate/2;
-    if (resume != openEnd && stream.head() - resume >= reserve) {
-        cursor = resume;
-        current = nullptr;
-        toLive = false;
+    if (resume()) {
         transition(Stage::back, song->remaining());
     } else {
         if (!choose(incoming)) return false;
@@ -206,7 +230,7 @@ int Playout::radio(std::span<Stereo> out) {
     }
     if (manual || (block && block->begin - cursor <= fadeIn)) {
         const auto* cause = block && block->begin - cursor <= fadeIn ? block : nullptr;
-        if (startMusic(cause)) return music(out);
+        if (startMusic(cause)) return song ? music(out) : away(out);
         // Startup can coincide with a break before the first file has been scanned.
         if (!cause || cause->end > edge()) return 0;
         cursor = cause->end;
@@ -275,12 +299,115 @@ int Playout::music(std::span<Stereo> out) {
     return int(n);
 }
 
+void Playout::ask() {
+    ++request;
+    outside = Outside::requested;
+    patienceLeft = patience;
+    left = openEnd;
+}
+
+void Playout::fail() {
+    // When nothing of this request was heard, the listener is still owed
+    // music: a local song comes before any return to the radio. Either way
+    // the rest of this filler stays local.
+    localFirst = outside == Outside::requested;
+    localOnly = true;
+    outside = Outside::over;
+    if (stage == Stage::away) settle();
+}
+
+// The other app is silent and owes nothing. Decide once what follows.
+void Playout::settle() {
+    if (localFirst && choose(song)) {
+        outside = Outside::none;
+        transition(Stage::music, 0);
+    } else if (resume()) {
+        outside = Outside::none;
+        transition(Stage::rejoin, fadeIn);
+    } else if (source && !localOnly) {
+        ask();
+    } else if (choose(song)) {
+        outside = Outside::none;
+        transition(Stage::music, 0);
+    }
+    // With no local file either, stay silent until the radio can resume.
+}
+
+void Playout::external(bool available) {
+    source = available;
+    if (!available && outside == Outside::requested) fail();
+}
+
+bool Playout::externalStarted(int id, int remainingMs) {
+    if (id != request || outside != Outside::requested) return false;
+    outside = Outside::playing;
+    left = frames(remainingMs);
+    return true;
+}
+
+void Playout::externalRemaining(int id, int remainingMs) {
+    if (id == request && outside == Outside::playing) left = frames(remainingMs);
+}
+
+void Playout::externalEnded(int id) {
+    if (id != request || outside != Outside::playing) return;
+    outside = Outside::over;
+    if (stage == Stage::away) settle();
+}
+
+void Playout::externalFailed(int id) {
+    if (id == request && (outside == Outside::requested || outside == Outside::playing)) fail();
+}
+
+External Playout::external() const {
+    External view;
+    view.request = request;
+    view.state = outside == Outside::requested ? External::State::requested :
+                 outside == Outside::playing ? External::State::playing :
+                 stage == Stage::rejoin ? External::State::returning :
+                 source ? External::State::idle : External::State::off;
+    const Break* block;
+    view.more = outside == Outside::playing && landing(block) == openEnd;
+    return view;
+}
+
+int Playout::away(std::span<Stereo> out) {
+    if (stage == Stage::away) {
+        if (outside == Outside::requested && patienceLeft <= 0) fail();
+        else if (outside == Outside::over) settle();
+        else if (outside == Outside::playing && left > 0 && left <= fadeOut && resume()) {
+            // Only a reported end time gets here. The radio rises under the
+            // last 1.5 s of the song; a late report keeps the minimum fade.
+            outside = Outside::none;
+            transition(Stage::rejoin, std::max(left, fadeIn));
+        }
+        if (song) return music(out);
+    }
+    if (stage == Stage::away) {
+        std::fill(out.begin(), out.end(), Stereo{});
+        if (monitor) monitor({stage, out});
+    } else {
+        out = out.first(size_t(std::min<Frame>(out.size(), fadeLength - fadePosition)));
+        if (stream.read(cursor, out) != out.size()) return 0;
+        fade(out, stage == Stage::rejoin, fadePosition, fadeLength);
+        if (monitor) monitor({stage, out, cursor, nullptr, -1, nullptr, -1, fadePosition, fadeLength});
+        cursor += Frame(out.size());
+        fadePosition += Frame(out.size());
+        if (fadePosition == fadeLength) transition(stage == Stage::rejoin ? Stage::radio : Stage::away, 0);
+    }
+    // Both countdowns follow the output clock, like the app that is playing.
+    if (outside == Outside::requested) patienceLeft -= Frame(out.size());
+    if (outside == Outside::playing && left != openEnd) left -= Frame(out.size());
+    return int(out.size());
+}
+
 int Playout::render(std::span<Stereo> out) {
     alignShows();
     int written = 0;
     while (!out.empty()) {
         auto part = out.first(std::min(out.size(),size_t(quantum)));
-        int n = stage == Stage::radio ? radio(part) : stage == Stage::jump ? jump(part) : music(part);
+        int n = stage == Stage::radio ? radio(part) : stage == Stage::jump ? jump(part) :
+                song ? music(part) : away(part);
         if (n <= 0) break;
         written += n;
         out = out.subspan(n);
@@ -289,7 +416,7 @@ int Playout::render(std::span<Stereo> out) {
     // closer to the live broadcast. Only use this clock for the display.
     // All reads and transitions still require audio actually received.
     onAir = std::max(stream.head(), onAir + written);
-    if (current && current->type == Content::show && stage != Stage::enter) {
+    if (current && current->type == Content::show && stage != Stage::enter && stage != Stage::leave) {
         // A two-hour show would otherwise retain ~173 MB of discarded radio.
         // Keep the protected live edge and everything following the show.
         cursor = std::max(cursor, std::min(edge(), current->end));
@@ -306,14 +433,18 @@ Snapshot Playout::snapshot() const {
     state.librarySize = int(library.size());
     state.buffering = !song && waiting;
     state.bufferedMs = millis(std::min(lead(), stream.head() - cursor));
-    state.pendingLive = toLive && song;
+    const bool elsewhere = stage == Stage::leave || stage == Stage::away;
+    state.pendingLive = toLive && (song || elsewhere);
     state.delayMs = millis(std::max<Frame>(0, std::max(onAir, stream.head()) - lead() - cursor));
-    if (song) {
+    if (song || elsewhere) {
         state.filler = true;
-        state.artist = song->song.track.artist;
-        state.title = song->song.track.title;
-        state.elapsedMs = millis(song->position());
-        state.durationMs = millis(song->song.frames);
+        state.external = !song;
+        if (song) {
+            state.artist = song->song.track.artist;
+            state.title = song->song.track.title;
+            state.elapsedMs = millis(song->position());
+            state.durationMs = millis(song->song.frames);
+        }
         switch (reason) {
         case Content::ad: state.status = "Reclame overslaan"; break;
         case Content::news: state.status = "Nieuws overslaan"; break;

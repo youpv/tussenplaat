@@ -50,6 +50,12 @@ class MainActivity : ComponentActivity() {
     private val chooseSongs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
         if (files.isNotEmpty()) import(files)
     }
+    private var refreshSource: (() -> Unit)? = null
+    private val requestMusicAccess = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (hasMusicAccess()) settings.edit { putBoolean(SPOTIFY_SOURCE, true) }
+        else Toast.makeText(this, "Zonder toegang gebruikt Radio lokale muziek.", Toast.LENGTH_SHORT).show()
+        refreshSource?.invoke()
+    }
     private val sleeve by lazy { findViewById<Sleeve>(R.id.cover) }
     private val play by lazy { findViewById<ImageButton>(R.id.play) }
     private val skip by lazy { findViewById<TextView>(R.id.skip) }
@@ -117,6 +123,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        refreshSource?.invoke()
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
         val future = MediaController.Builder(this, token).setListener(object : MediaController.Listener {
             override fun onExtrasChanged(controller: MediaController, extras: Bundle) {
@@ -183,7 +190,8 @@ class MainActivity : ComponentActivity() {
         }
         status.text = when {
             state.status.contains("verbinding", true) || state.status.contains("geluid", true) -> state.status
-            state.filler -> "${duration(state.elapsed)} / ${duration(state.total)}"
+            state.filler && state.total > 0 -> "${duration(state.elapsed)} / ${duration(state.total)}"
+            state.filler -> state.artist
             waiting -> "Buffer ${state.buffered / 1000} van ${options.lookahead} s"
             !active && player?.playbackState == Player.STATE_READY ->
                 if (state.delay >= 1000) "${duration(state.delay)} achter live" else "Live"
@@ -241,6 +249,60 @@ class MainActivity : ComponentActivity() {
         }
         toggle(R.string.news, options.news, "news")
         toggle(R.string.talk, options.talk, "talk")
+        val source = Switch(this).apply {
+            setText(R.string.spotify)
+            textSize = 17f
+            minimumHeight = dp(52)
+            switchPadding = dp(12)
+        }
+        val sourceDetails = TextView(this).apply {
+            textSize = 15f
+            setTextColor(getColor(R.color.muted))
+            setPadding(0, 0, 0, dp(8))
+        }
+        val openSpotify = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            setText(R.string.open_spotify)
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            isAllCaps = false
+            setTextColor(getColor(R.color.ink))
+            setPadding(0, 0, 0, 0)
+            setOnClickListener {
+                val launch = packageManager.getLaunchIntentForPackage(SPOTIFY_PACKAGE)
+                if (launch != null) startActivity(launch)
+                else Toast.makeText(this@MainActivity, R.string.spotify_missing, Toast.LENGTH_SHORT).show()
+            }
+        }
+        fun updateSource() {
+            val requested = settings.getBoolean(SPOTIFY_SOURCE, false)
+            source.isChecked = requested && hasMusicAccess()
+            sourceDetails.text = when {
+                source.isChecked -> sourceHint()
+                requested -> getString(R.string.spotify_revoked)
+                else -> getString(R.string.spotify_off)
+            }
+            openSpotify.visibility = if (source.isChecked) View.VISIBLE else View.GONE
+        }
+        refreshSource = ::updateSource
+        updateSource()
+        source.setOnClickListener {
+            if (!source.isChecked || hasMusicAccess()) {
+                settings.edit { putBoolean(SPOTIFY_SOURCE, source.isChecked) }
+                updateSource()
+            } else {
+                source.isChecked = false
+                AlertDialog.Builder(this).setTitle(R.string.spotify_access)
+                    .setMessage(R.string.spotify_consent)
+                    .setNegativeButton("Annuleren", null)
+                    .setPositiveButton("Naar instellingen") { _, _ ->
+                        val intent = musicAccessIntent()
+                        if (intent.resolveActivity(packageManager) != null) requestMusicAccess.launch(intent)
+                        else Toast.makeText(this, R.string.spotify_settings_missing, Toast.LENGTH_LONG).show()
+                    }.show()
+            }
+        }
+        column.addView(source)
+        column.addView(sourceDetails)
+        column.addView(openSpotify, ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
         if (selected.guide != null) {
             val guide = ProgrammeGuide(this, selected)
             val summary = TextView(this).apply {
@@ -309,11 +371,12 @@ class MainActivity : ComponentActivity() {
             setPadding(0, dp(12), 0, dp(8))
             textSize = 15f
             setTextColor(getColor(R.color.muted))
-            text = if (count == 0) "Tijdens reclame hoor je een van de meegeleverde nummers. Je kunt ook je eigen mp3’s toevoegen."
+            text = if (count == 0) "Radio heeft 13 nummers aan boord. Je kunt ook je eigen mp3’s toevoegen."
                 else if (count == 1) "1 eigen nummer toegevoegd" else "$count eigen nummers toegevoegd"
         })
         val dialog = AlertDialog.Builder(this).setTitle(R.string.settings)
             .setView(ScrollView(this).apply { addView(column) }).setPositiveButton("Klaar", null).create()
+        dialog.setOnDismissListener { refreshSource = null }
         fun action(label: String, onClick: () -> Unit) {
             column.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
                 isAllCaps = false

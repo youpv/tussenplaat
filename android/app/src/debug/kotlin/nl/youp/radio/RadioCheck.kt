@@ -9,14 +9,20 @@ import android.media.browse.MediaBrowser
 import android.media.session.MediaController
 import android.media.session.PlaybackState
 import android.os.Bundle
+import androidx.core.content.edit
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 /** Exercises the public platform browser/session bridge used by car hosts, in the debug APK only. */
 @androidx.media3.common.util.UnstableApi
 class RadioCheck : Instrumentation() {
+    private var spotify = false
+    private var fast = false
+
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        fast = arguments?.getString("spotify") == "last15"
+        spotify = fast || arguments?.getString("spotify") == "one"
         start()
     }
 
@@ -26,7 +32,28 @@ class RadioCheck : Instrumentation() {
         var browser: MediaBrowser? = null
         var controls: MediaController.TransportControls? = null
         val report = StringBuilder()
+        var probe: SpotifyProbe? = null
+        val saved = context.settings
+        val hadSource = saved.contains(SPOTIFY_SOURCE)
+        val previous = saved.getBoolean(SPOTIFY_SOURCE, false)
+        var changed = false
+        fun sourceStatus(): ExternalStatus {
+            lateinit var status: ExternalStatus
+            runOnMainSync {
+                val source = ExternalPlayer.spotify(context) {}
+                status = try { source.status() } finally { source.release() }
+            }
+            return status
+        }
         val result = runCatching {
+            if (spotify) {
+                val status = sourceStatus()
+                check(status.ready) { "Spotify not ready: ${status.reason}" }
+                check((status.track?.durationMs ?: 0L) in 15_000L..900_000L)
+                if (fast) runOnMainSync { probe = SpotifyProbe(context) }
+                report.appendLine("Local paused Spotify session ready")
+            }
+            check(spotify || !previous) { "Local test requires local music" }
             val parsed = npoTracks("""{"data":[{},{"artist":"A","title":"B","startdatetime":"2026-12-19T08:55:06","enddatetime":"2026-12-19T08:57:51","image_url_400x400":"https://example.org/cover"}]}""")
             check(parsed.single().startMs == 1797666906000L && parsed.single().artwork.isEmpty())
             report.appendLine("Playlist OK")
@@ -83,30 +110,64 @@ class RadioCheck : Instrumentation() {
             report.appendLine("Actions $actions")
             check(actions.containsAll(listOf(skipCommand.customAction, liveCommand.customAction)))
             until("Playable library", 40) { (controller.extras?.getInt("librarySize") ?: 0) >= 13 }
+            check(controller.extras?.getBoolean("filler") == false) { "Start outside a break" }
+            if (spotify) {
+                changed = true
+                runOnMainSync { saved.edit { putBoolean(SPOTIFY_SOURCE, true) } }
+                waitForIdleSync()
+            }
             val requestedAt = System.nanoTime()
             remote.sendCustomAction(skipCommand.customAction, Bundle.EMPTY)
-            until("Full song") { controller.extras?.getBoolean("filler") == true }
+            until("Full song") {
+                controller.extras?.run { getBoolean("filler") && getInt("total") > 0 } == true
+            }
+            if (spotify) {
+                check(controller.extras?.getString("status") == "Spotify") { "Used local fallback" }
+                check(sourceStatus().reason == ExternalReason.ALREADY_PLAYING)
+                // This run has permission for one song only. Disarming must
+                // leave that song running to its end, even during a new break.
+                runOnMainSync { saved.edit { putBoolean(SPOTIFY_SOURCE, false) } }
+                report.appendLine("Spotify PLAYING, disarmed for subsequent breaks")
+            }
             val name = checkNotNull(controller.metadata).getString(MediaMetadata.METADATA_KEY_TITLE)
             remote.sendCustomAction(liveCommand.customAction, Bundle.EMPTY)
             until("Live queued") { controller.extras?.getBoolean("pendingLive") == true }
             check(checkNotNull(controller.metadata).getString(MediaMetadata.METADATA_KEY_TITLE) == name)
             val duration = checkNotNull(controller.extras).getInt("total")
-            report.appendLine("Song $name ($duration ms)")
+            report.appendLine("Song ${if (spotify) "Spotify" else name} ($duration ms)")
             check(duration >= 15000)
-            until("Return to radio", duration / 1000 + 25) {
+            if (fast) {
+                val p = checkNotNull(probe)
+                check(p.startedAt > 0)
+                runOnMainSync { p.seekToLastSeconds() }
+                until("Seek confirmed", 5) { (controller.extras?.getInt("elapsed") ?: 0) >= duration - 16_000 }
+                until("Track end", 23) { p.pausedAfterEnd > 0L || p.safetyPause }
+                check(!p.safetyPause) { "Automatic pause failed, test guard stopped following track" }
+                check(p.pausedAfterEnd-p.userSeekAt >= 14_500L)
+            }
+            until("Return to radio", if (fast) 4 else duration / 1000 + 25) {
                 controller.extras?.getBoolean("filler") == false &&
                     controller.playbackState?.state == PlaybackState.STATE_PLAYING
             }
             val played = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - requestedAt)
             report.appendLine("Return after $played ms, including the final crossfade")
-            check(played >= duration - 750)
+            if (!fast) check(played >= duration - 750)
+            if (spotify) {
+                until("Spotify stopped or paused", 4) {
+                    sourceStatus().reason != ExternalReason.ALREADY_PLAYING
+                }
+            }
             remote.pause()
             until("Pause") { controller.playbackState?.state == PlaybackState.STATE_PAUSED }
         }
         runOnMainSync {
+            probe?.done(report)
             controls?.stop()
             browser?.disconnect()
             activity?.finish()
+            if (changed) saved.edit(commit = true) {
+                if (hadSource) putBoolean(SPOTIFY_SOURCE, previous) else remove(SPOTIFY_SOURCE)
+            }
         }
         result.exceptionOrNull()?.let { report.appendLine(it.stackTraceToString()) }
         finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED,
