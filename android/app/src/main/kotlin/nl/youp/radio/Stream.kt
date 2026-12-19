@@ -26,7 +26,10 @@ internal class Stream(
 ) {
     private val radio = NativeRadio(station.id)
     private val main = Handler(Looper.getMainLooper())
-    private val workers = object : ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS, LinkedBlockingQueue()) {
+    // Audio output, stream and playlist occupy three workers. The history
+    // socket must open alongside the initial MP3 scan, within the same burst.
+    private val workers = object : ThreadPoolExecutor(5, 5, 5, TimeUnit.SECONDS, LinkedBlockingQueue()) {
+        init { allowCoreThreadTimeOut(true) }
         override fun terminated() = radio.close()
     }
     @Volatile private var closed = false
@@ -108,15 +111,16 @@ internal class Stream(
                         val n = input.read(buffer)
                         if (n < 0) throw EOFException()
                         if (firstPacketAt == 0L) {
-                            firstPacketAt = SystemClock.elapsedRealtime()
-                            // Bound the extra work within the normal startup wait.
+                            // Receiving the prefix took up to 818 ms in the live test.
+                            // Start the primary burst timer only when decoding can begin.
                             try {
-                                earlier?.get(450, TimeUnit.MILLISECONDS)?.let(radio::history)
+                                earlier?.get(1, TimeUnit.SECONDS)?.let(radio::history)
                             } catch (_: TimeoutException) {
                                 earlier?.cancel(true)
                             } catch (error: ExecutionException) {
                                 Log.w("Radio", "Eerdere audio niet beschikbaar", error.cause)
                             }
+                            firstPacketAt = SystemClock.elapsedRealtime()
                         }
                         radio.feed(buffer, n)
                         reconnecting = false

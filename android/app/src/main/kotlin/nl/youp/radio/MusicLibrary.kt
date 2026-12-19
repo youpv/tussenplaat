@@ -16,6 +16,7 @@ internal class MusicLibrary(private val context: Context) {
     private val bundled = File(context.noBackupFilesDir, "music")
     private val registered = mutableSetOf<String>()
 
+    @Synchronized
     fun load(radio: NativeRadio) {
         bundled.mkdirs()
         context.assets.open("catalog.tsv").bufferedReader().useLines { rows ->
