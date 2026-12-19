@@ -10,14 +10,20 @@ constexpr Frame ms(int value) { return Frame(value) * rate / 1000; }
 
 // Only station-specific timing and evidence live here. See docs/break-analysis.md
 // for the calibration intervals and examples that look like the opposite jingle.
-class Radio2 final : public Detector {
+class SterStation final : public Detector {
 public:
-    using Detector::Detector;
-    const StationProfile& profile() const override {
-        static const StationProfile data{"NPO Radio 2", npo2Signatures(), ms(157078), ms(211080),
-                                          ms(125575), ms(20875)};
-        return data;
+    SterStation(Breaks& target, std::string name)
+        : Detector(target), data{std::move(name), npo2Signatures(), ms(157078), ms(211080),
+                                 ms(125575), ms(20875)} {
+        // With a queue of full releases, falling short can cost an extra
+        // four minutes. The ninth shortest of the 12 Radio 2 blocks was 209.131 s.
+        if (data.name == "NPO Radio 2") data.queueAd = ms(209131);
+        if (data.name == "NPO Radio 5") {
+            // 19 December: from the Ster opening through De Luisterlijn.
+            data.beforeHourAd = data.longestAd = ms(253790);
+        }
     }
+    const StationProfile& profile() const override { return data; }
 
     void observe(Signal s, bool programme) override {
         // Keep the strongest alignment of a jingle instead of its first rising edge.
@@ -36,6 +42,7 @@ public:
     }
 
 private:
+    StationProfile data;
     struct Peak {
         Signal hit{};
         bool programme = false;
@@ -143,6 +150,7 @@ private:
         case Cue::traffic:
             if (s.score >= 420) closeNews(now - ms(1480));
             break;
+        case Cue::radio10:
         case Cue::speech: break;
         }
     }
@@ -197,7 +205,10 @@ private:
 } // namespace
 
 std::unique_ptr<Detector> detectorFor(std::string_view station, Breaks& target) {
-    if (station == "npo2") return std::make_unique<Radio2>(target);
+    if (station == "npo2") return std::make_unique<SterStation>(target, "NPO Radio 2");
+    if (station == "npo5") return std::make_unique<SterStation>(target, "NPO Radio 5");
+    if (station == "klassiek") return std::make_unique<SterStation>(target, "NPO Klassiek");
+    if (station == "radio10") return radio10Detector(target);
     throw std::invalid_argument("No detector registered for this station");
 }
 

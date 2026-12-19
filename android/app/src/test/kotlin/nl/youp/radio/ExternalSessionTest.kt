@@ -6,6 +6,8 @@ import org.junit.Test
 class ExternalSessionTest {
     private val song = ExternalTrack("spotify:track:a", "A", "Artist", "Album", 180_000)
     private val next = ExternalTrack("spotify:track:b", "B", "Artist", "Album", 200_000)
+    private val firstChoice = SpotifyChoice(song.key, "Artist", "A", 180_000, 104, "pop", 1970, .5f)
+    private val secondChoice = firstChoice.copy(uri = next.key, title = "B", durationMs = 200_000)
 
     private class FakeClock : ExternalClock {
         var now = 1_000_000L
@@ -29,6 +31,9 @@ class ExternalSessionTest {
         var observer: ExternalObserver? = null
         override fun snapshot() = snapshot
         override fun play() { commands += "play" }
+        override fun queue() = emptyList<SpotifyChoice>()
+        override fun playTrack(choice: SpotifyChoice) { commands += "track:${choice.uri}" }
+        override fun next() { commands += "next" }
         override fun pause() { commands += "pause" }
         override fun seekTo(positionMs: Long) { commands += "seek:$positionMs" }
         override fun observe(observer: ExternalObserver) { this.observer = observer }
@@ -64,6 +69,83 @@ class ExternalSessionTest {
         port.commands.clear()
         events.clear()
         return port to player
+    }
+
+    @Test fun matchingUriReplacesPausedSongThenSkipRearmsTheThreeSecondBoundary() {
+        val port = FakePort(ExternalPlayer.SPOTIFY_PACKAGE, snap(ExternalState.PAUSED, 150_000, next))
+        val player = ExternalSession(FakeSource(port), clock, { events += it }, endLeadMs = ExternalPlayer.SPOTIFY_TAIL_MS,
+            select = { current, _ -> if (current?.key == next.key) firstChoice else secondChoice })
+        player.start(7)
+        assertEquals(listOf("track:${song.key}"), port.commands)
+        port.push(snap(ExternalState.PLAYING, 150_000, next))
+        assertTrue(events.isEmpty()) // the old title sometimes outlasts the first PLAYING event
+        port.push(snap(ExternalState.PLAYING, track = song))
+        clock.advance(140_000)
+        assertFalse(player.next(8))
+        assertTrue(player.next(7))
+        assertFalse(player.next(7))
+        assertEquals("track:${next.key}", port.commands.last())
+        assertNull(player.remainingMs(7))
+        port.push(snap(ExternalState.TRANSITION, 140_000))
+        port.push(snap(ExternalState.PLAYING, 0, next))
+        assertEquals(next, player.status().track)
+        assertEquals(listOf(ExternalEvent.Started(7, song, true), ExternalEvent.Stalled(7, true),
+            ExternalEvent.Metadata(7, next), ExternalEvent.Stalled(7, false)), events)
+        clock.advance(196_999)
+        assertEquals(3_001L, player.remainingMs(7))
+        assertFalse("pause" in port.commands)
+        clock.advance(1)
+        assertEquals(1, port.commands.count { it == "pause" })
+        assertEquals(ExternalEvent.Finished(7, ExternalEnd.TAIL, next), events.last())
+        assertNull(port.observer)
+    }
+
+    @Test fun spotifyCutFollowsSeeksPausesBufferingAndRealSpeed() {
+        val port = FakePort(ExternalPlayer.SPOTIFY_PACKAGE, snap(ExternalState.PAUSED))
+        val player = ExternalSession(FakeSource(port), clock, { events += it }, endLeadMs = ExternalPlayer.SPOTIFY_TAIL_MS)
+        player.start(1)
+        port.push(snap(ExternalState.PLAYING))
+        port.push(snap(ExternalState.PLAYING, 165_000))
+        clock.advance(9_000)
+        port.push(snap(ExternalState.TRANSITION, 174_000))
+        clock.advance(14_000)
+        port.push(snap(ExternalState.PLAYING, 174_000))
+        port.push(snap(ExternalState.PAUSED, 174_000))
+        clock.advance(14_000)
+        port.push(snap(ExternalState.PLAYING, 174_000))
+        clock.advance(2_000)
+        port.push(snap(ExternalState.PLAYING, 165_000).copy(speed = 2f))
+        clock.advance(5_999)
+        assertEquals(listOf("play"), port.commands)
+        clock.advance(1)
+        assertEquals(listOf("play", "pause"), port.commands)
+        assertEquals(ExternalEvent.Finished(1, ExternalEnd.TAIL, song), events.last())
+    }
+
+    @Test fun spotifyNeverStopsAnotherDeviceOrAPreviouslyReplacedSong() {
+        val port = FakePort(ExternalPlayer.SPOTIFY_PACKAGE, snap(ExternalState.PAUSED))
+        val player = ExternalSession(FakeSource(port), clock, { events += it }, endLeadMs = ExternalPlayer.SPOTIFY_TAIL_MS)
+        player.start(2)
+        port.push(snap(ExternalState.PLAYING, 165_000).copy(canNext = true))
+        assertTrue(player.next(2))
+        port.push(snap(ExternalState.PLAYING, track = next))
+        assertEquals(listOf("play", "next"), port.commands)
+        clock.advance(12_000)
+        port.snapshot = snap(ExternalState.PLAYING, 197_000, next, local = false)
+        clock.advance(185_000)
+        assertEquals(listOf("play", "next"), port.commands)
+        assertEquals(ExternalEvent.Finished(2, ExternalEnd.REMOTE, next), events.last())
+    }
+
+    @Test fun wrongQueueEntryCannotConfirmTheRequestedRecording() {
+        val port = FakePort(ExternalPlayer.SPOTIFY_PACKAGE, snap(ExternalState.PAUSED, track = next))
+        val player = ExternalSession(FakeSource(port), clock, { events += it }, endLeadMs = ExternalPlayer.SPOTIFY_TAIL_MS,
+            select = { _, _ -> firstChoice })
+        player.start(1)
+        port.push(snap(ExternalState.PLAYING, track = next))
+        clock.advance(5_000)
+        assertEquals(listOf("track:${song.key}", "pause"), port.commands)
+        assertEquals(ExternalEvent.Rejected(1, ExternalReason.NO_CONFIRMATION), events.single())
     }
 
     @Test fun startSeeksToBeginningPlaysAndConfirms() {

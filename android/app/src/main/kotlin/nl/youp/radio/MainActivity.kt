@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -76,7 +77,7 @@ class MainActivity : ComponentActivity() {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        station.setOnClickListener { showStations() }
+        addStationTiles()
         findViewById<View>(R.id.settings).setOnClickListener { showSettings() }
         findViewById<Switch>(R.id.filter).apply {
             isChecked = Options(settings).ads
@@ -96,6 +97,41 @@ class MainActivity : ComponentActivity() {
         live.setOnClickListener { controller?.sendCustomCommand(liveCommand, Bundle.EMPTY) }
         if (savedInstanceState == null) playRequest(intent)
         render()
+    }
+
+    /** One large tile per station: a single tap switches and keeps playing. */
+    private fun addStationTiles() {
+        val row = findViewById<LinearLayout>(R.id.stations)
+        stations.forEachIndexed { i, item ->
+            row.addView(LinearLayout(this).apply {
+                tag = item.id
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                minimumHeight = dp(104)
+                setPadding(dp(4), dp(10), dp(4), dp(8))
+                setBackgroundResource(R.drawable.station_tile)
+                contentDescription = item.name
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(item.icon)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(dp(52), dp(52)))
+                addView(TextView(this@MainActivity).apply {
+                    text = item.name.removePrefix("NPO ")
+                    textSize = 13f
+                    maxLines = 2
+                    gravity = Gravity.CENTER
+                    setTextColor(getColor(R.color.ink))
+                    setPadding(0, dp(6), 0, 0)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+                setOnClickListener {
+                    requestedStation = item
+                    playRequestedStation()
+                }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (i > 0) marginStart = dp(8)
+            })
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -164,9 +200,17 @@ class MainActivity : ComponentActivity() {
     private fun render() {
         val player = controller
         val active = player?.playWhenReady == true
-        val selected = stations.find { it.id == player?.currentMediaItem?.mediaId } ?: stations.first()
+        val selected = currentStation()
         val options = Options(settings)
         station.text = selected.name
+        findViewById<LinearLayout>(R.id.stations).let { row ->
+            for (i in 0 until row.childCount) row.getChildAt(i).apply { isSelected = tag == selected.id }
+        }
+        sleeve.stationId = selected.id
+        findViewById<Switch>(R.id.filter).apply {
+            isEnabled = selected.autoAds
+            text = if (selected.autoAds) getString(R.string.ads) else getString(R.string.ads_unavailable, selected.name)
+        }
         play.isEnabled = player != null
         play.setImageResource(if (active) R.drawable.ic_pause else R.drawable.ic_play)
         play.contentDescription = getString(if (active) R.string.pause else R.string.play)
@@ -200,7 +244,14 @@ class MainActivity : ComponentActivity() {
         }
         sleeve.filler = state.filler
         scale.update(state, options.lookahead)
-        skip.isEnabled = active && !waiting && !state.filler && state.librarySize > 0
+        val spotify = settings.getBoolean(SPOTIFY_SOURCE, false)
+        skip.setCompoundDrawablesWithIntrinsicBounds(0, if (state.spotify) R.drawable.ic_next else R.drawable.ic_music, 0, 0)
+        skip.setText(when {
+            state.spotify -> R.string.next_track
+            spotify -> R.string.to_spotify
+            else -> R.string.skip
+        })
+        skip.isEnabled = active && !waiting && (state.spotify || !state.filler && (spotify || state.librarySize > 0))
         live.isEnabled = active && !state.pendingLive && (state.delay >= 1000 || state.filler)
         skip.alpha = if (skip.isEnabled) 1f else .42f
         live.alpha = if (live.isEnabled) 1f else .42f
@@ -220,19 +271,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun showStations() {
-        val index = stations.indexOfFirst { it.id == controller?.currentMediaItem?.mediaId }
-        AlertDialog.Builder(this).setTitle("Zenders")
-            .setSingleChoiceItems(stations.map { it.name }.toTypedArray(), index) { dialog, which ->
-                requestedStation = stations[which]
-                playRequestedStation()
-                dialog.dismiss()
-            }.show()
+    private fun currentStation(): Station {
+        val id = controller?.currentMediaItem?.mediaId ?: settings.getString(STATION_KEY, null)
+        return stations.find { it.id == id } ?: stations.first()
     }
 
     private fun showSettings() {
         val options = Options(settings)
-        val selected = stations.find { it.id == controller?.currentMediaItem?.mediaId } ?: stations.first()
+        val selected = currentStation()
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(12), dp(24), dp(12))
@@ -249,6 +295,15 @@ class MainActivity : ComponentActivity() {
         }
         toggle(R.string.news, options.news, "news")
         toggle(R.string.talk, options.talk, "talk")
+        if (!selected.newsAndTalk) {
+            for (i in 0 until column.childCount) column.getChildAt(i).isEnabled = false
+            column.addView(TextView(this).apply {
+                text = getString(R.string.news_talk_unavailable, selected.name)
+                textSize = 15f
+                setTextColor(getColor(R.color.muted))
+                setPadding(0, 0, 0, dp(8))
+            })
+        }
         val source = Switch(this).apply {
             setText(R.string.spotify)
             textSize = 17f
@@ -276,7 +331,7 @@ class MainActivity : ComponentActivity() {
             val requested = settings.getBoolean(SPOTIFY_SOURCE, false)
             source.isChecked = requested && hasMusicAccess()
             sourceDetails.text = when {
-                source.isChecked -> sourceHint()
+                source.isChecked -> sourceHint() + "\n\n" + getString(R.string.spotify_crossfade)
                 requested -> getString(R.string.spotify_revoked)
                 else -> getString(R.string.spotify_off)
             }

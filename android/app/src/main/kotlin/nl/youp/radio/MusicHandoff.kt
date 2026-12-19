@@ -69,9 +69,7 @@ internal class MusicHandoff(
         val left = player.remainingMs(id.toLong())
         if (duration != null && left != null && left in 0..duration && duration in 1..Int.MAX_VALUE.toLong()) {
             elapsed = (duration - left).toInt()
-            // This controls only our fade. Only the player's track transition
-            // or actual EOF can cause a pause command to the next item.
-            radio.externalRemaining(id, left.toInt())
+            radio.externalRemaining(id, (left - ExternalPlayer.SPOTIFY_TAIL_MS).coerceAtLeast(0).toInt())
         } else radio.externalRemaining(id, -1)
     }
 
@@ -103,7 +101,7 @@ internal class MusicHandoff(
                 // A manual switch in the music app belongs to the listener.
                 // Don't grab focus back from the song they selected.
                 if (event.end == ExternalEnd.SKIPPED || event.end == ExternalEnd.REMOTE) pauseFromSource()
-                complete(event.end == ExternalEnd.NATURAL || event.end == ExternalEnd.TRACK_CHANGED)
+                complete(event.end == ExternalEnd.TAIL || event.end == ExternalEnd.NATURAL || event.end == ExternalEnd.TRACK_CHANGED)
             }
         }
     }
@@ -133,7 +131,7 @@ internal class MusicHandoff(
                 stalled -> "Spotify laadt…"
                 else -> "Spotify"
             },
-            filler = true, buffering = false, elapsed = elapsed,
+            filler = true, spotify = song != null, buffering = false, elapsed = elapsed,
             total = song?.durationMs?.coerceIn(0, Int.MAX_VALUE.toLong())?.toInt() ?: 0,
         )
     }
@@ -144,6 +142,17 @@ internal class MusicHandoff(
         radio.useExternal(value)
         if (!enabled && id != 0 && track == null) player.finish(id.toLong())
         schedule()
+    }
+
+    fun next(): Boolean {
+        if (id == 0) return false
+        if (!paused && track != null && !stalled && radio.canReplace(id) && !player.next(id.toLong())) {
+            // The queue may have ended or have no compatible track left.
+            // The requested skip ends this song. The engine can use local music if needed.
+            player.pause(id.toLong())
+            player.finish(id.toLong())
+        }
+        return true
     }
 
     private fun schedule() {

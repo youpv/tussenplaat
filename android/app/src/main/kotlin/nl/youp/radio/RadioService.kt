@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -21,6 +22,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
@@ -32,17 +34,29 @@ import com.google.common.util.concurrent.ListenableFuture
 
 internal val skipCommand = SessionCommand("nl.youp.radio.SKIP", Bundle.EMPTY)
 internal val liveCommand = SessionCommand("nl.youp.radio.LIVE", Bundle.EMPTY)
+internal const val STATION_KEY = "station"
+
+/** Big car and notification buttons. Next/previous station stay on the steering-wheel keys. */
+@UnstableApi
+internal fun mediaButtons(spotify: Boolean, enabled: Boolean = false): List<CommandButton> = listOf(
+    CommandButton.Builder(if (spotify) CommandButton.ICON_NEXT else CommandButton.ICON_SKIP_FORWARD)
+        .setDisplayName(if (spotify) "Volgend nummer" else if (enabled) "Naar Spotify" else "Naar muziek")
+        .setCustomIconResId(if (spotify) R.drawable.ic_next else R.drawable.ic_music).setSessionCommand(skipCommand)
+        .setSlots(CommandButton.SLOT_FORWARD, CommandButton.SLOT_OVERFLOW).build(),
+    CommandButton.Builder(CommandButton.ICON_RADIO).setDisplayName("Naar live")
+        .setCustomIconResId(R.drawable.ic_live).setSessionCommand(liveCommand)
+        .setSlots(CommandButton.SLOT_BACK, CommandButton.SLOT_OVERFLOW).build()
+)
 
 @UnstableApi
 class RadioService : MediaLibraryService() {
     private lateinit var session: MediaLibrarySession
     private lateinit var player: RadioPlayer
-    private val controls = listOf(
-        CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD).setDisplayName("Naar muziek")
-            .setCustomIconResId(R.drawable.ic_music).setSessionCommand(skipCommand).build(),
-        CommandButton.Builder(CommandButton.ICON_RADIO).setDisplayName("Naar live")
-            .setCustomIconResId(R.drawable.ic_live).setSessionCommand(liveCommand).build()
-    )
+    private var spotifyButtons = false
+    private val sourceChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == SPOTIFY_SOURCE)
+            session.setMediaButtonPreferences(mediaButtons(spotifyButtons, settings.getBoolean(SPOTIFY_SOURCE, false)))
+    }
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) player.pause()
@@ -51,13 +65,20 @@ class RadioService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
-        player = RadioPlayer(this) { session.setSessionExtras(it.asExtras()) }
+        player = RadioPlayer(this) {
+            session.setSessionExtras(it.asExtras())
+            if (it.spotify != spotifyButtons) {
+                spotifyButtons = it.spotify
+                session.setMediaButtonPreferences(mediaButtons(spotifyButtons, settings.getBoolean(SPOTIFY_SOURCE, false)))
+            }
+        }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaLibrarySession.Builder(this, player, Browser())
             .setSessionActivity(open)
-            .setMediaButtonPreferences(controls)
+            .setMediaButtonPreferences(mediaButtons(spotifyButtons, settings.getBoolean(SPOTIFY_SOURCE, false)))
             .build()
+        settings.registerOnSharedPreferenceChangeListener(sourceChanged)
         ContextCompat.registerReceiver(this, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
             ContextCompat.RECEIVER_NOT_EXPORTED)
     }
@@ -65,6 +86,7 @@ class RadioService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     override fun onDestroy() {
+        settings.unregisterOnSharedPreferenceChangeListener(sourceChanged)
         unregisterReceiver(noisy)
         session.release()
         player.release()
@@ -75,12 +97,20 @@ class RadioService : MediaLibraryService() {
         private fun folder(id: String, name: String) = MediaItem.Builder().setMediaId(id).setMediaMetadata(
             MediaMetadata.Builder().setTitle(name).setIsBrowsable(true).setIsPlayable(false)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS).build()).build()
+        private val grid = Bundle().apply {
+            putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+            putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+        }
         private val root = folder("radio", "Radio")
-        private val stationsTab = folder("stations", "Zenders")
+        // A single tab holding every station as a large tile, so none sits behind a further page.
+        private val stationsTab = folder("stations", "Zenders").let { tab ->
+            tab.buildUpon().setMediaMetadata(tab.mediaMetadata.buildUpon().setExtras(grid).build()).build()
+        }
 
         override fun onGetLibraryRoot(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
-        ) = Futures.immediateFuture(LibraryResult.ofItem(root, params))
+        ) = Futures.immediateFuture(LibraryResult.ofItem(root,
+            LibraryParams.Builder().setExtras(Bundle(grid)).setOffline(params?.isOffline == true).build()))
 
         override fun onGetChildren(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo,
@@ -128,9 +158,14 @@ class RadioService : MediaLibraryService() {
                 .buildUpon().add(skipCommand).add(liveCommand).build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(commands)
-                .setMediaButtonPreferences(controls)
+                .setMediaButtonPreferences(mediaButtons(spotifyButtons, settings.getBoolean(SPOTIFY_SOURCE, false)))
                 .build()
         }
+
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = Futures.immediateFuture(
+            MediaSession.MediaItemsWithStartPosition(listOf(player.station.item()), 0, 0))
 
         override fun onCustomCommand(
             session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand, args: Bundle,
@@ -179,7 +214,9 @@ private class RadioPlayer(
     private var playing = false
     private var prepared = false
     private var stream: Stream? = null
-    private var station = stations.first()
+    var station = context.settings.getString(STATION_KEY, null)
+        .let { id -> stations.find { it.id == id } } ?: stations.first()
+        private set
     private var current = NowPlaying()
     private val focus = playbackFocus(
         duck = { stream?.duck(it) },
@@ -211,9 +248,22 @@ private class RadioPlayer(
         Player.COMMAND_GET_METADATA, Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS,
         Player.COMMAND_GET_AUDIO_ATTRIBUTES, Player.COMMAND_RELEASE
     ).build()
+    // Steering-wheel keys. During Spotify, next means the next Spotify song.
+    // Own music keeps playing: no station key can cut it off by accident.
+    private val stationKeys = Player.Commands.Builder().addAll(
+        Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
+    ).build()
+    private val spotifyKeys = Player.Commands.Builder().addAll(
+        Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM
+    ).build()
 
     override fun getState(): State {
-        val filter = if (context.settings.getBoolean("ads", true)) "Filter aan" else "Filter uit"
+        val filter = when {
+            !station.autoAds -> "Zonder reclamefilter"
+            context.settings.getBoolean("ads", true) -> "Filter aan"
+            else -> "Filter uit"
+        }
         val status = when {
             current.pendingLive -> "Na dit nummer live"
             current.filler -> current.status.ifEmpty { "Eigen muziek" }
@@ -234,17 +284,27 @@ private class RadioPlayer(
         if (!current.filler && current.artwork.isNotEmpty()) info.setArtworkUri(current.artwork.toUri())
         val metadata = info.build()
         val item = station.item().buildUpon().setMediaMetadata(metadata).build()
-        val data = MediaItemData.Builder(station.id).setMediaItem(item).setMediaMetadata(metadata)
-            .setIsDynamic(true).setIsSeekable(false)
-            .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build()).build()
-        return State.Builder().setAvailableCommands(supported)
+        // Every station sits in the playlist so next/previous move through them, wrapping around.
+        val playlist = stations.map {
+            val entry = if (it == station) item else it.item()
+            MediaItemData.Builder(it.id).setMediaItem(entry).setMediaMetadata(entry.mediaMetadata)
+                .setIsDynamic(true).setIsSeekable(false)
+                .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build()).build()
+        }
+        val keys = when {
+            current.spotify -> spotifyKeys
+            current.filler -> Player.Commands.EMPTY
+            else -> stationKeys
+        }
+        return State.Builder().setAvailableCommands(supported.buildUpon().addAll(keys).build())
+            .setRepeatMode(Player.REPEAT_MODE_ALL)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(when {
                 !prepared -> Player.STATE_IDLE
                 playing && current.buffering -> Player.STATE_BUFFERING
                 else -> Player.STATE_READY
             })
-            .setPlaylist(listOf(data)).setCurrentMediaItemIndex(0)
+            .setPlaylist(playlist).setCurrentMediaItemIndex(stations.indexOf(station))
             .setContentPositionMs(0).build()
     }
 
@@ -255,14 +315,32 @@ private class RadioPlayer(
 
     override fun handleSetMediaItems(items: List<MediaItem>, index: Int, positionMs: Long): ListenableFuture<*> {
         val next = stations.find { it.id == items.getOrNull(index.coerceAtLeast(0))?.mediaId }
-        if (next != null && next != station) {
-            stopStream()
-            station = next
+        if (next != null) switchTo(next)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+        val next = stations.getOrNull(mediaItemIndex)
+        when {
+            current.spotify -> fill()
+            next != null -> switchTo(next)
         }
         return Futures.immediateVoidFuture()
     }
 
+    /** Changes station and keeps playing when the previous one was audible. */
+    private fun switchTo(next: Station) {
+        if (next == station) return
+        val resume = playing
+        stopStream()
+        station = next
+        context.settings.edit { putString(STATION_KEY, next.id) }
+        publish(current)
+        if (resume) handleSetPlayWhenReady(true)
+    }
+
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        if (playWhenReady && playing) return Futures.immediateVoidFuture()
         resumeAfterFocus = false
         if (playWhenReady) {
             if (externalFocus || requestRadioFocus()) {
@@ -317,10 +395,12 @@ private class RadioPlayer(
         }
     }
 
-    fun fill() { if (playing && !current.filler) stream?.skip() }
+    // Radio song → music, or Spotify song → next Spotify song. Own music is never cut short.
+    fun fill() { if (playing && (!current.filler || current.spotify)) stream?.skip() }
     fun goLive() { stream?.live() }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+        if (key == STATION_KEY) return
         if (key == "library") stream?.reload() else stream?.configure()
         invalidateState()
     }

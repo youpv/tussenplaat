@@ -10,6 +10,9 @@ namespace {
 // Billy Ocean ended early, 35 s before the listed end. The conflicting
 // publications during INXS and Ashe overlapped the real songs by 63–161 s.
 constexpr int64_t overlapMs = 40'000;
+// The first strong 3 s speech score lagged the host by 3–5 s on Radio 5
+// and Klassiek. Leave room for his first words in the return fade.
+constexpr Frame speechLead = rate * 11 / 2;
 
 bool sameSong(const Track& entry, std::string_view artist, std::string_view title) {
     if (key(artist) != key(entry.artist)) return false;
@@ -67,9 +70,15 @@ void Broadcast::title(Frame at, std::string text, int64_t utcMs) {
                 if (entry.startMs <= utcMs && entry.endMs > utcMs + overlapMs &&
                     corroborates(current, entry)) return;
         }
-        if (!current.speechSlot) current.track.vibe = meter.measure(current.track.vibe);
+        if (!current.speechSlot) {
+            current.track.vibe = meter.measure(current.track.vibe);
+            if (programme && current.presenter < 0 && speechSince >= 0 &&
+                at - speechSince >= rate * 3 / 2)
+                current.presenter = std::max(current.start, speechSince - speechLead);
+        }
     }
     meter = {};
+    speechSince = -1;
     if (programme && !title.empty() && title != station) {
         const auto label = key(std::string_view(title).substr(0, title.rfind(" - ")));
         if (showNames.empty() || showNames.back().second != label)
@@ -80,6 +89,28 @@ void Broadcast::title(Frame at, std::string text, int64_t utcMs) {
 
 void Broadcast::audio(Audio samples) {
     if (!marks.empty() && !marks.back().speechSlot) meter.feed(samples);
+}
+
+void Broadcast::speech(Frame at, int score, int64_t utcMs) {
+    if ((station != "NPO Klassiek" && station != "NPO Radio 5") ||
+        marks.empty() || marks.back().speechSlot) return;
+    if (score < 1280) {
+        speechSince = -1;
+        return;
+    }
+    if (speechSince < 0) speechSince = at;
+    // At the end of De bard, the programme title arrived almost a minute
+    // after the presenter. Require sustained speech AND a matching schedule.
+    auto& song = marks.back();
+    if (station != "NPO Klassiek" || song.presenter >= 0 || at - speechSince < 5 * rate) return;
+    for (const auto& entry : tracks) {
+        if (entry.startMs <= song.announcedMs && song.announcedMs < entry.endMs &&
+            entry.endMs >= utcMs && entry.endMs - utcMs <= 60'000 &&
+            sameSong(song.track, entry.artist, entry.title)) {
+            song.presenter = std::max(song.start, speechSince - speechLead);
+            break;
+        }
+    }
 }
 
 void Broadcast::adStarted(Frame start) {
@@ -155,7 +186,71 @@ Vibe Broadcast::recent(Frame cursor, int64_t utcMs) const {
             })) continue;
         played.push_front({it->artist, it->title, trackProfile(it->artist, it->title)});
     }
+    // Radio 5, Radio 10 and the classical station often play artists the
+    // profiles don't know. The station itself then stands in as the oldest song.
+    if (const auto prior = stationVibe(station)) {
+        const auto known = std::count_if(played.begin(), played.end(), [](const Track& track) {
+            return track.vibe.style != Style::unknown && track.vibe.style != Style::excluded;
+        });
+        if (known < 3) played.push_front({station, "", *prior});
+    }
     return recentVibe(played);
+}
+
+std::optional<Remainder> Broadcast::remainder(Frame cursor, int64_t utcMs) const {
+    auto label = std::find_if(marks.begin(), marks.end(),
+                              [cursor](const Programme& p) { return p.start > cursor; });
+    if (label == marks.begin()) return {};
+    const auto now = at(cursor, utcMs);
+    Track song = now.track;
+    // The title trails the playlist by 5-9 s. A title that is still ahead can
+    // belong to the song the listener already hears.
+    const bool ahead = label != marks.end() && !label->speechSlot &&
+        std::any_of(tracks.begin(), tracks.end(), [&](const Metadata& entry) {
+            return entry.startMs <= utcMs && corroborates(*label, entry);
+        });
+    if (ahead) song = (label++)->track;
+    else if (now.speechSlot) return {};
+    const auto& heard = *(label - 1);
+    Remainder rest{heard.start};
+    // On Klassiek, one title can be an entire work. Winterdromen ran for
+    // 43:04, with the same composer and work on ICY and in the playlist.
+    const int64_t maxDurationMs = station == "NPO Klassiek" ? 3 * 60 * 60'000 : 10 * 60'000;
+    for (const auto& entry : tracks) {
+        // Only an entry that was on air when its title appeared counts. A
+        // repeated or stale entry, or one in another time zone, fails this.
+        if (sameSong(song, entry.artist, entry.title) && entry.endMs - entry.startMs <= maxDurationMs &&
+            entry.startMs <= heard.announcedMs && heard.announcedMs < entry.endMs)
+            rest.endMs = entry.endMs;
+    }
+    if (label != marks.end()) {
+        rest.next = label->start;
+        for (const auto& entry : tracks)
+            if (!label->speechSlot && corroborates(*label, entry)) rest.nextMs = entry.startMs;
+    }
+    if (heard.presenter >= 0) rest.next = heard.presenter;
+    return rest;
+}
+
+Frame Broadcast::estimatedSongEnd(Frame cursor, int64_t utcMs) const {
+    const auto heard = at(cursor, utcMs);
+    if (heard.speechSlot) return -1;
+    std::vector<int64_t> intervals;
+    int64_t start = 0, later = 0;
+    for (auto it = tracks.rbegin(); it != tracks.rend() && intervals.size() < 10; ++it) {
+        if (it->startMs > utcMs) continue;
+        if (!start && sameSong(heard.track, it->artist, it->title) && utcMs - it->startMs <= 8 * 60'000)
+            start = it->startMs;
+        const auto end = it->endMs > it->startMs ? it->endMs : later;
+        const auto length = end - it->startMs;
+        if (end <= utcMs && length >= 60'000 && length <= 6 * 60'000) intervals.push_back(length);
+        later = it->startMs;
+    }
+    if (intervals.size() < 3) return -1;
+    auto median = intervals.begin() + intervals.size()/2;
+    std::nth_element(intervals.begin(), median, intervals.end());
+    const auto first = start ? cursor - (utcMs - start) * rate / 1000 : heard.start;
+    return first + *median * rate / 1000;
 }
 
 void Broadcast::discardBefore(Frame cursor) {

@@ -33,6 +33,14 @@ static void icyPackets() {
         CHECK(sound == "abcdefghijkl");
         CHECK(song == "Guns N' Roses - November Rain");
     }
+    for (const std::string name : {"Muziekcaf\xe9", "Muziekcafé"}) {
+        std::string bytes = "a\x04StreamTitle='NPO Radio 2 - " + name + " - AVROTROS';";
+        bytes.resize(66);
+        Broadcast radio("NPO Radio 2");
+        Icy(1).feed(Bytes(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()),
+                    [](Bytes) {}, [&](const auto& title) { radio.title(0, title); });
+        CHECK(radio.show("Muziekcafé", rate));
+    }
 }
 
 static void streamClock() {

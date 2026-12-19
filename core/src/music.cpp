@@ -34,6 +34,44 @@ Style styleOf(std::string_view genre) {
     return Style::unknown;
 }
 
+std::optional<Vibe> stationVibe(std::string_view station) {
+    const auto name = key(station);
+    // Evergreens of the sixties to eighties, the hits of the eighties and
+    // nineties, and calm instrumental music for the classical station.
+    if (name.ends_with("radio5")) return Vibe{Style::pop, 1975, 108, .52f};
+    if (name.ends_with("radio10")) return Vibe{Style::pop, 1988, 114, .60f};
+    if (name.find("klassiek") != std::string::npos) return Vibe{Style::acoustic, 0, 88, .30f};
+    return {};
+}
+
+bool classical(std::string_view artist, std::string_view title) {
+    // Whole words only: "bach" must not match Bacharach, nor "ravel" Travel.
+    static constexpr std::string_view names[] = {
+        "bach", "mozart", "beethoven", "chopin", "vivaldi", "handel", "händel", "haendel", "schubert",
+        "brahms", "tchaikovsky", "tsjaikovski", "debussy", "satie", "haydn", "mahler", "dvorak", "dvořák",
+        "liszt", "mendelssohn", "schumann", "verdi", "puccini", "rachmaninoff", "rachmaninov", "ravel",
+        "grieg", "sibelius", "wagner", "strauss", "pärt", "einaudi", "elgar", "fauré", "faure", "purcell",
+        "monteverdi", "telemann", "shostakovich", "sjostakovitsj", "prokofiev", "stravinsky", "bruckner",
+        "rossini", "bizet", "albinoni", "pachelbel", "saëns", "saens", "scarlatti", "paganini", "berlioz"};
+    static constexpr std::string_view ensembles[] = {
+        "orchestra", "orkest", "philharmonic", "philharmonisch", "philharmoniker", "symphoniker",
+        "symphony", "symfonie", "quartet", "kwartet", "concertgebouw", "sinfonietta", "kamerkoor",
+        "concerto", "sonata", "sonate", "bwv", "requiem", "adagio", "allegro", "andante", "cantata",
+        "cantate", "nocturne", "variations"};
+    const auto has = [](std::string_view text, std::span<const std::string_view> words) {
+        std::string word;
+        for (size_t i = 0; i <= text.size(); ++i) {
+            unsigned char c = i < text.size() ? text[i] : ' ';
+            if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+            if ((c >= 'a' && c <= 'z') || c >= 128) { word += char(c); continue; }
+            if (std::find(words.begin(), words.end(), word) != words.end()) return true;
+            word.clear();
+        }
+        return false;
+    };
+    return has(artist, names) || has(title, names) || has(artist, ensembles) || has(title, ensembles);
+}
+
 Vibe trackProfile(std::string_view artist, std::string_view title) {
     // Broad style periods, not discography dates. Observed tempo/energy override these priors.
     static const std::unordered_map<std::string, Vibe> artists = [] {

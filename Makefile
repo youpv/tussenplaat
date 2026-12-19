@@ -3,7 +3,7 @@ CXXFLAGS += -std=c++20 -Wall -Wextra -Wpedantic -Icore/src -Icore/test
 CORE = $(patsubst core/src/%.cpp,build/%.o,$(wildcard core/src/*.cpp))
 
 .PHONY: test android clean
-test: build/audio_test build/music_test build/detection_test build/vibe_test build/playout_test build/external_test build/join_test
+test: build/audio_test build/music_test build/detection_test build/vibe_test build/playout_test build/external_test build/join_test build/select_test build/stations_test
 	./build/audio_test assets/music/*.mp3
 	./build/music_test assets/music/*.mp3
 	./build/detection_test
@@ -11,6 +11,8 @@ test: build/audio_test build/music_test build/detection_test build/vibe_test bui
 	./build/vibe_test
 	./build/playout_test
 	./build/external_test
+	./build/select_test
+	./build/stations_test
 
 android:
 	cd android && ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
@@ -50,6 +52,10 @@ build/join_test: core/test/benchmark.hpp core/test/fixtures.hpp
 
 build/vibe_test: core/test/benchmark.hpp core/test/fixtures.hpp
 
+build/select_test: core/test/benchmark.hpp core/test/fixtures.hpp
+
+build/stations_test: core/test/fixtures.hpp
+
 build/playout_test: core/test/output.hpp core/test/benchmark.hpp core/test/fixtures.hpp
 
 build/external_test: core/test/output.hpp core/test/benchmark.hpp core/test/fixtures.hpp
@@ -67,6 +73,19 @@ replay-joins: build/join_test
 replay: build/replay build/recording_test
 	./build/recording_test captures/replay
 	./build/replay captures/replay
+
+RADIO10 = captures/stations/radio10-replay.mp3
+.PHONY: replay-radio10
+replay-radio10: build/stations_test build/fingerprints
+	echo '7cbfd227f759037440bce20ce2aad2eac017acbbef148e4bf6b12d76241dbdd6  $(RADIO10)' | sha256sum -c -
+	./build/fingerprints $(RADIO10) $(RADIO10) docs/data/radio10-acoustics.tsv > build/radio10.inc
+	cmp build/radio10.inc core/src/radio10.inc
+	./build/stations_test radio10
+
+.PHONY: replay-stations
+replay-stations: build/stations_test replay-radio10
+	sha256sum -c docs/data/stations.sha256
+	./build/stations_test manual
 
 # These checks need the privately held audio. make test only needs the published measurements.
 verify-capture: build/fingerprints build/measure build/profile

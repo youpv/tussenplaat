@@ -30,7 +30,17 @@ struct Song {
     bool personal = false;
 };
 
+// A track of the listener's own music app, with its full duration.
+struct Candidate {
+    std::string artist, title;
+    int durationMs = 0;
+    Vibe tags{};
+};
+
 std::string key(std::string_view text);
+// What a station plays when its own titles say too little about it.
+std::optional<Vibe> stationVibe(std::string_view station);
+bool classical(std::string_view artist, std::string_view title);
 Style styleOf(std::string_view genre);
 Vibe trackProfile(std::string_view artist, std::string_view title = {});
 

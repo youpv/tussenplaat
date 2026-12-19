@@ -14,6 +14,7 @@ internal data class ExternalSnapshot(
     val canPause: Boolean,
     val canSeek: Boolean,
     val track: ExternalTrack?,
+    val canNext: Boolean = false,
 ) {
     fun positionAt(nowMs: Long): Long? {
         val base = positionMs ?: return null
@@ -33,6 +34,9 @@ internal interface ExternalPort {
     val packageName: String
     fun snapshot(): ExternalSnapshot?
     fun play()
+    fun queue(): List<SpotifyChoice>
+    fun playTrack(choice: SpotifyChoice)
+    fun next()
     fun pause()
     fun seekTo(positionMs: Long)
     fun observe(observer: ExternalObserver)
@@ -58,6 +62,8 @@ internal class ExternalSession(
     private val clock: ExternalClock,
     private val listener: ExternalListener,
     private val startTimeoutMs: Long = 5_000,
+    private val endLeadMs: Long = 0,
+    private val select: ((ExternalTrack?, List<SpotifyChoice>) -> SpotifyChoice?)? = null,
 ) : ExternalPlayer {
     private enum class Phase { STARTING, PLAYING, PAUSED }
 
@@ -71,6 +77,8 @@ internal class ExternalSession(
         var sentAtMs = 0L
         var cancelTimeout: () -> Unit = {}
         var overlap: Overlap? = null
+        var wanted: SpotifyChoice? = null
+        var switching = false
 
         override fun changed() { if (active === this) onChanged(this) }
         override fun gone() { if (active === this) onGone(this) }
@@ -104,18 +112,49 @@ internal class ExternalSession(
         readiness(found.snapshot)?.let { return reject(requestId, it) }
         val snapshot = found.snapshot ?: return reject(requestId, ExternalReason.NOT_PAUSED)
         val request = Request(requestId, found.port)
+        val queue = if (select != null) request.port.queue() else emptyList()
+        val choice = select?.invoke(snapshot.track, queue)
+        if (select != null && choice == null) return reject(requestId, ExternalReason.NO_TRACK)
         request.track = snapshot.track
         active = request
         request.port.observe(request)
         request.sentAtMs = clock.now()
-        if (snapshot.canSeek && (snapshot.positionMs ?: 0) > FRESH_MS) command(request) { it.seekTo(0) }
-        command(request) { it.play() }
+        request.wanted = choice
         request.cancelTimeout = clock.after(startTimeoutMs) {
             if (active === request && request.phase == Phase.STARTING) end(request, ExternalReason.NO_CONFIRMATION, ExternalEnd.CALLER)
+        }
+        if (choice != null) {
+            command(request) { it.playTrack(choice) }
+        } else {
+            if (snapshot.canSeek && (snapshot.positionMs ?: 0) > FRESH_MS) command(request) { it.seekTo(0) }
+            command(request) { it.play() }
         }
         // A session may already report PLAYING synchronously (in-process sessions).
         if (active === request) onChanged(request)
         return null
+    }
+
+    override fun next(requestId: Long): Boolean {
+        checkThread()
+        val request = active?.takeIf { it.id == requestId && it.phase == Phase.PLAYING && !it.switching } ?: return false
+        val state = request.port.snapshot()?.takeIf { it.local && it.state == ExternalState.PLAYING } ?: return false
+        val choice = select?.invoke(state.track, request.port.queue())
+        if (choice == null && (select != null || !state.canNext)) return false
+        request.cancelTimeout()
+        request.switching = true
+        request.wanted = choice
+        request.overlap = null
+        request.stalled = true
+        emit(ExternalEvent.Stalled(request.id, true))
+        request.cancelTimeout = clock.after(startTimeoutMs) {
+            if (active === request && request.switching) {
+                request.switching = false
+                request.wanted = null
+                request.changed()
+            }
+        }
+        command(request) { if (choice != null) it.playTrack(choice) else it.next() }
+        return true
     }
 
     override fun pause(requestId: Long): Boolean {
@@ -143,7 +182,7 @@ internal class ExternalSession(
 
     override fun remainingMs(requestId: Long): Long? {
         checkThread()
-        val request = active?.takeIf { it.id == requestId && it.phase == Phase.PLAYING } ?: return null
+        val request = active?.takeIf { it.id == requestId && it.phase == Phase.PLAYING && !it.switching } ?: return null
         val snapshot = request.port.snapshot()?.takeIf { it.state == ExternalState.PLAYING && it.speed > 0f } ?: return null
         val position = snapshot.positionAt(clock.now()) ?: return null
         request.overlap?.let {
@@ -169,12 +208,34 @@ internal class ExternalSession(
             Phase.STARTING -> onStarting(request, snapshot)
             Phase.PLAYING, Phase.PAUSED -> onRunning(request, snapshot)
         }
+        if (active === request && request.phase == Phase.PLAYING && !request.switching && endLeadMs > 0) {
+            // Handler time only schedules the next sample. Confirm the player, song,
+            // route and playback position again before sending any pause.
+            request.cancelTimeout()
+            if (snapshot.state != ExternalState.PLAYING || !snapshot.speed.isFinite() || snapshot.speed <= 0 ||
+                request.pauseRequested || !snapshot.canPause || snapshot.updatedAtMs <= 0) return
+            val position = snapshot.positionAt(clock.now()) ?: return
+            val overlap = request.overlap
+            val key = overlap?.nextKey ?: request.track?.key ?: return
+            if (snapshot.track?.key != key) return
+            val duration = overlap?.finishAtMs ?: snapshot.track.durationMs ?: return
+            val left = duration - position - endLeadMs
+            if (left > 0) {
+                request.cancelTimeout = clock.after((left / snapshot.speed).toLong().coerceAtLeast(1)) { request.changed() }
+            } else {
+                detach(request)
+                command(request) { it.pause() }
+                emit(ExternalEvent.Finished(request.id, ExternalEnd.TAIL, request.track))
+            }
+        }
     }
 
     private fun onStarting(request: Request, snapshot: ExternalSnapshot) {
         when (snapshot.state) {
             ExternalState.PLAYING -> {
                 val track = snapshot.track ?: return
+                if (request.wanted?.matches(track) == false) return
+                request.wanted = null
                 request.cancelTimeout()
                 request.phase = Phase.PLAYING
                 request.track = track
@@ -194,6 +255,23 @@ internal class ExternalSession(
         val previous = request.lastPlaying
         val track = snapshot.track
         val now = clock.now()
+        if (request.switching) {
+            if (snapshot.state == ExternalState.PLAYING && track != null && track.key != request.track?.key &&
+                request.wanted?.matches(track) != false) {
+                request.cancelTimeout()
+                request.switching = false
+                request.wanted = null
+                request.track = track
+                request.lastPlaying = snapshot
+                request.stalled = false
+                emit(ExternalEvent.Metadata(request.id, track))
+                emit(ExternalEvent.Stalled(request.id, false))
+                return
+            }
+            if (!request.pauseRequested && snapshot.state != ExternalState.ERROR) return
+            request.switching = false
+            request.cancelTimeout()
+        }
         val endKnown = previous?.track?.durationMs != null
         val left = previous?.let { old ->
             old.track?.durationMs?.minus(old.positionAt(now) ?: return@let null)
@@ -233,7 +311,7 @@ internal class ExternalSession(
         }
         // Same track restarting from near its end: repeat-one or the same track queued twice.
         if (request.overlap == null && snapshot.state == ExternalState.PLAYING && nearEnd &&
-            previous != null && snapshot.updatedAtMs > previous.updatedAtMs && (snapshot.positionMs ?: Long.MAX_VALUE) < REPEAT_WINDOW_MS) {
+            snapshot.updatedAtMs > previous.updatedAtMs && (snapshot.positionMs ?: Long.MAX_VALUE) < REPEAT_WINDOW_MS) {
             pauseFollowing(request, snapshot)
             return finish(request, ExternalEnd.NATURAL)
         }

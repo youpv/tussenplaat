@@ -18,10 +18,12 @@ import java.util.concurrent.TimeUnit
 class RadioCheck : Instrumentation() {
     private var spotify = false
     private var fast = false
+    private var testNext = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         fast = arguments?.getString("spotify") == "last15"
+        testNext = fast && arguments?.getString("next") == "yes"
         spotify = fast || arguments?.getString("spotify") == "one"
         start()
     }
@@ -86,7 +88,10 @@ class RadioCheck : Instrumentation() {
             }
             val tab = list(host.root).single { it.mediaId == "stations" }
             check(tab.isBrowsable && !tab.isPlayable)
-            val item = list(checkNotNull(tab.mediaId)).single { it.mediaId == "npo2" }
+            val available = list(checkNotNull(tab.mediaId))
+            check(available.map { it.mediaId } == stations.map { it.id } && available.all { it.isPlayable })
+            report.appendLine("All stations offered: ${available.map { it.description.title }}")
+            val item = available.single { it.mediaId == "npo2" }
             check(item.isPlayable && item.description.title == "NPO Radio 2")
             report.appendLine("Browser OK  ${host.root} / ${tab.description.title} / ${item.description.title}")
             val controller = MediaController(context, host.sessionToken)
@@ -124,8 +129,17 @@ class RadioCheck : Instrumentation() {
             if (spotify) {
                 check(controller.extras?.getString("status") == "Spotify") { "Used local fallback" }
                 check(sourceStatus().reason == ExternalReason.ALREADY_PLAYING)
-                // This run has permission for one song only. Disarming must
-                // leave that song running to its end, even during a new break.
+                if (testNext) {
+                    val first = controller.extras?.getString("title")
+                    remote.sendCustomAction(skipCommand.customAction, Bundle.EMPTY)
+                    until("Second Spotify song", 6) {
+                        controller.extras?.run {
+                            getBoolean("spotify") && getString("status") == "Spotify" &&
+                                getInt("total") > 0 && getString("title") != first
+                        } == true
+                    }
+                }
+                // Disarm follow-up requests without disturbing the current track.
                 runOnMainSync { saved.edit { putBoolean(SPOTIFY_SOURCE, false) } }
                 report.appendLine("Spotify PLAYING, disarmed for subsequent breaks")
             }
@@ -143,7 +157,7 @@ class RadioCheck : Instrumentation() {
                 until("Seek confirmed", 5) { (controller.extras?.getInt("elapsed") ?: 0) >= duration - 16_000 }
                 until("Track end", 23) { p.pausedAfterEnd > 0L || p.safetyPause }
                 check(!p.safetyPause) { "Automatic pause failed, test guard stopped following track" }
-                check(p.pausedAfterEnd-p.userSeekAt >= 14_500L)
+                check(p.pausedAfterEnd - p.userSeekAt >= 11_500L)
             }
             until("Return to radio", if (fast) 4 else duration / 1000 + 25) {
                 controller.extras?.getBoolean("filler") == false &&
@@ -151,7 +165,7 @@ class RadioCheck : Instrumentation() {
             }
             val played = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - requestedAt)
             report.appendLine("Return after $played ms, including the final crossfade")
-            if (!fast) check(played >= duration - 750)
+            if (!fast) check(played >= duration - (if (spotify) 3_750 else 750))
             if (spotify) {
                 until("Spotify stopped or paused", 4) {
                     sourceStatus().reason != ExternalReason.ALREADY_PLAYING

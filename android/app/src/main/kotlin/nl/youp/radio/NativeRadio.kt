@@ -12,6 +12,9 @@ internal class NativeRadio(station: String) {
     external fun render(output: ShortArray): Int
     external fun metadata(artist: String, title: String, artwork: String, start: Long, end: Long)
     external fun snapshot(): NowPlaying
+    external fun rank(choices: Array<SpotifyChoice>): IntArray
+    external fun targetMs(): Int
+    external fun lastReturnFrame(): Long
     external fun register(path: String, artist: String, title: String, style: String, year: Int,
                           bpm: Float, energy: Float, personal: Boolean): Boolean
     external fun skip()
@@ -19,6 +22,7 @@ internal class NativeRadio(station: String) {
     external fun useExternal(available: Boolean)
     external fun externalRequest(): Int
     external fun externalStarted(id: Int): Boolean
+    external fun canReplace(id: Int): Boolean
     external fun externalRemaining(id: Int, ms: Int)
     external fun externalEnded(id: Int)
     external fun externalFailed(id: Int)

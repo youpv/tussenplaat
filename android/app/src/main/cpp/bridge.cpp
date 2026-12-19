@@ -7,7 +7,10 @@
 
 namespace {
 struct Player {
-    explicit Player(const std::string& id) : engine(id) {}
+    explicit Player(const std::string& id) : engine(id, [this](const radio::Rendered& part) {
+        if (part.stage == radio::Stage::rejoin && part.progress == 0) lastReturn = part.radioAt;
+    }) {}
+    radio::Frame lastReturn = -1;
     radio::Engine engine;
     std::mutex mutex;
 };
@@ -22,7 +25,7 @@ std::string value(JNIEnv* env, jstring input) {
     return result;
 }
 
-// Icecast sends ordinary UTF-8. NewStringUTF expects JNI modified UTF-8, which can
+// The core uses ordinary UTF-8. NewStringUTF expects JNI modified UTF-8, which can
 // reject otherwise valid four-byte characters and malformed network input.
 jstring display(JNIEnv* env, const std::string& value) {
     const auto type = env->FindClass("java/lang/String");
@@ -136,6 +139,50 @@ RADIO_JNI(void, live)(JNIEnv* env, jobject self) {
     locked(env, self, [](auto& radio) { radio.live(); });
 }
 
+// Keep UTF-8 conversion outside the audio lock. The indices refer to the
+// caller's exact selection, without keeping any Java references in the DSP.
+RADIO_JNI(jintArray, rank)(JNIEnv* env, jobject self, jobjectArray choices) {
+    auto type = env->FindClass("nl/youp/radio/SpotifyChoice");
+    static const auto artist = env->GetFieldID(type, "artist", "Ljava/lang/String;");
+    static const auto title = env->GetFieldID(type, "title", "Ljava/lang/String;");
+    static const auto duration = env->GetFieldID(type, "durationMs", "I");
+    static const auto bpm = env->GetFieldID(type, "bpm", "I");
+    static const auto style = env->GetFieldID(type, "style", "Ljava/lang/String;");
+    static const auto era = env->GetFieldID(type, "era", "I");
+    static const auto energy = env->GetFieldID(type, "energy", "F");
+    const auto count = env->GetArrayLength(choices);
+    std::vector<radio::Candidate> songs;
+    songs.reserve(count);
+    for (jsize i = 0; i < count; ++i) {
+        if (env->PushLocalFrame(16) != JNI_OK) return nullptr;
+        const auto row = env->GetObjectArrayElement(choices, i);
+        const auto field = [&](jfieldID name) {
+            return value(env, static_cast<jstring>(env->GetObjectField(row, name)));
+        };
+        songs.push_back({field(artist), field(title), env->GetIntField(row, duration),
+            {radio::styleOf(field(style)), env->GetIntField(row, era), float(env->GetIntField(row, bpm)),
+             env->GetFloatField(row, energy)}});
+        env->PopLocalFrame(nullptr);
+    }
+    const auto ranked = locked(env, self, [&](auto& radio) { return radio.rank(songs); });
+    const auto out = env->NewIntArray(jsize(ranked.order.size()));
+    if (out && !ranked.order.empty())
+        env->SetIntArrayRegion(out, 0, jsize(ranked.order.size()), ranked.order.data());
+    return out;
+}
+
+// Debug instrumentation needs the exact decoded sample, not the display delay
+// or the number of compressed bytes buffered by the MP3 decoder.
+RADIO_JNI(jlong, lastReturnFrame)(JNIEnv* env, jobject self) {
+    auto* p = player(env, self);
+    std::scoped_lock lock(p->mutex);
+    return p->lastReturn;
+}
+
+RADIO_JNI(jint, targetMs)(JNIEnv* env, jobject self) {
+    return locked(env, self, [](auto& radio) { return radio.rank({}).targetMs; });
+}
+
 RADIO_JNI(void, useExternal)(JNIEnv* env, jobject self, jboolean available) {
     locked(env, self, [&](auto& radio) { radio.external(available); });
 }
@@ -147,6 +194,16 @@ RADIO_JNI(jint, externalRequest)(JNIEnv* env, jobject self) {
 
 RADIO_JNI(jboolean, externalStarted)(JNIEnv* env, jobject self, jint id) {
     return locked(env, self, [&](auto& radio) { return radio.externalStarted(id); });
+}
+
+RADIO_JNI(jboolean, canReplace)(JNIEnv* env, jobject self, jint id) {
+    return locked(env, self, [&](auto& radio) {
+        const auto source = radio.external();
+        if (source.request != id || source.state != radio::External::State::playing) return false;
+        // Stop the pending fade before the controller looks up another song.
+        radio.externalRemaining(id, -1);
+        return true;
+    });
 }
 
 RADIO_JNI(void, externalRemaining)(JNIEnv* env, jobject self, jint id, jint ms) {
@@ -165,8 +222,8 @@ RADIO_JNI(jobject, snapshot)(JNIEnv* env, jobject self) {
     const auto state = locked(env, self, [](auto& radio) { return radio.snapshot(); });
     const auto type = env->FindClass("nl/youp/radio/NowPlaying");
     static const auto init = env->GetMethodID(type, "<init>",
-        "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIIIIZZZ)V");
+        "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIIIIZZZZ)V");
     return env->NewObject(type, init, display(env, state.artist), display(env, state.title),
         display(env, state.artwork), display(env, state.status), state.delayMs,
-        state.bufferedMs, state.elapsedMs, state.durationMs, state.librarySize, state.filler, state.pendingLive, state.buffering);
+        state.bufferedMs, state.elapsedMs, state.durationMs, state.librarySize, state.filler, state.pendingLive, state.buffering, state.external);
 }

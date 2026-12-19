@@ -21,6 +21,7 @@ struct Engine::Impl {
     void analyse(Audio data) {
         auto observe = [&](Signal s) {
             s.time -= prefix;
+            if (s.cue == Cue::speech && s.time >= 0) info.speech(s.time, s.score, clock.at(s.time));
             const bool programme = s.time >= 0 && info.at(s.time, clock.at(s.time)).speechSlot;
             const auto previous = breaks.active(Content::ad);
             detector->observe(s, programme);
@@ -72,7 +73,14 @@ void Engine::feed(Bytes bytes, int64_t receivedAtMs, bool eof) {
         p.clock.observe(start, start + Frame(data.size()), receivedAtMs);
         p.info.audio(data);
         p.analyse(data);
-    }, [&](Frame at, std::string title) { p.info.title(at, std::move(title), p.clock.at(at)); }, eof);
+    }, [&](Frame at, std::string title) {
+        const auto previous = p.breaks.active(Content::ad);
+        p.detector->title(at, title);
+        if (!previous) {
+            if (auto* ad = p.breaks.active(Content::ad)) p.info.adStarted(ad->begin);
+        }
+        p.info.title(at, std::move(title), p.clock.at(at));
+    }, eof);
 }
 
 void Engine::metadata(Metadata track) { impl->info.playlist(std::move(track)); }
@@ -80,6 +88,7 @@ void Engine::add(Song song) { impl->player.add(std::move(song)); }
 int Engine::render(std::span<Stereo> out) { return impl->player.render(out); }
 void Engine::skip() { impl->player.skip(); }
 void Engine::live() { impl->player.live(); }
+Ranking Engine::rank(const std::vector<Candidate>& tracks) const { return impl->player.rank(tracks); }
 Snapshot Engine::snapshot() const { return impl->player.snapshot(); }
 void Engine::external(bool available) { impl->player.external(available); }
 External Engine::external() const { return impl->player.external(); }

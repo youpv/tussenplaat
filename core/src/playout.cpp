@@ -88,6 +88,26 @@ void Playout::alignShows() {
     }
 }
 
+// Where the song at a position ends, at or after from. openEnd while only a
+// new title can tell. Empty when there is no song to replace: the plain button.
+std::optional<Frame> Playout::songEnd(Frame at, int64_t utcMs, Frame from) const {
+    const auto rest = info.remainder(at, utcMs);
+    if (!rest) return {};
+    Frame end = openEnd;
+    if (rest->endMs) end = clock.position(rest->endMs);
+    if (rest->next >= 0) end = std::min(end, rest->next);
+    if (rest->nextMs) end = std::min(end, clock.position(rest->nextMs));
+    for (const auto& part : breaks.entries()) {
+        if (part.begin == part.end || part.end <= at) continue;
+        // Pressed during a break that was recognised later, or not filtered.
+        if (part.begin <= at) return {};
+        end = std::min(end, part.begin);
+    }
+    // The playlist says the song is over, or the title is older than any song.
+    if (end == openEnd ? std::max(edge(), from) - rest->title >= longestSong : end <= at) return {};
+    return end == openEnd ? end : std::max(end, from);
+}
+
 const Break* Playout::next(Frame at) const {
     auto* block = breaks.next(at, options);
     for (const auto& choice : shows) {
@@ -153,12 +173,13 @@ bool Playout::resume() {
     return true;
 }
 
-Frame Playout::target() const {
+Frame Playout::target(bool queue) const {
     if (!current) return 0;
     Frame finish = current->end;
     if (reason == Content::show && (finish == openEnd || finish - edge() > 4*60*rate)) return 0;
     if (finish == openEnd) {
-        const Frame predicted = reason == Content::ad ? profile.expectedAd :
+        if (reason == Content::manual) return 0;
+        const Frame predicted = reason == Content::ad ? profile.adDuration(clock.at(current->begin), queue) :
                                 reason == Content::news ? profile.expectedNews : profile.expectedTalk;
         finish = current->begin + predicted;
     }
@@ -177,6 +198,15 @@ bool Playout::choose(std::unique_ptr<SongReader>& reader) {
 }
 
 bool Playout::startMusic(const Break* block) {
+    const Frame overlap = block ? std::clamp(block->begin - cursor, Frame(0), fadeIn) : fadeIn;
+    if (!block) {
+        skipAt = cursor;
+        skipMs = clock.at(cursor);
+        if (const auto end = songEnd(skipAt, skipMs, cursor + overlap)) {
+            skipped = {Content::manual, cursor + overlap, *end};
+            block = &skipped;
+        }
+    }
     current = block;
     reason = block ? block->type : Content::manual;
     recent = info.recent(cursor, clock.at(cursor));
@@ -185,7 +215,6 @@ bool Playout::startMusic(const Break* block) {
         ask();
     } else if (!choose(song)) return false;
     manual = false;
-    Frame overlap = block ? std::clamp(block->begin - cursor, Frame(0), fadeIn) : fadeIn;
     if (song) transition(overlap ? Stage::enter : Stage::music, overlap);
     else transition(overlap ? Stage::leave : Stage::away, overlap);
     return true;
@@ -403,6 +432,10 @@ int Playout::away(std::span<Stereo> out) {
 
 int Playout::render(std::span<Stereo> out) {
     alignShows();
+    if (current == &skipped) {
+        if (const auto end = songEnd(skipAt, skipMs, skipped.begin)) skipped.end = *end;
+        else current = nullptr;
+    }
     int written = 0;
     while (!out.empty()) {
         auto part = out.first(std::min(out.size(),size_t(quantum)));
@@ -426,6 +459,24 @@ int Playout::render(std::span<Stereo> out) {
     info.discardBefore(cursor);
     if (!current || current->type == Content::show) breaks.discardBefore(cursor);
     return written;
+}
+
+Ranking Playout::rank(const std::vector<Candidate>& tracks) const {
+    Frame goal = 0;
+    Vibe vibe = recent;
+    if (song || stage == Stage::leave || stage == Stage::away) {
+        goal = target(true);
+        if (current == &skipped && skipped.end == openEnd) {
+            const auto estimated = info.estimatedSongEnd(skipAt, skipMs);
+            if (estimated >= 0) goal = std::max<Frame>(1, estimated - edge() + fadeOut);
+        }
+    } else {
+        // Not asked yet: what skip() would have to fill at this moment.
+        vibe = info.recent(cursor, clock.at(cursor));
+        const auto end = songEnd(cursor, clock.at(cursor), cursor + fadeIn);
+        if (end && *end != openEnd) goal = std::max<Frame>(1, *end - edge() + fadeOut);
+    }
+    return {radio::rank(tracks, vibe, profile.name, millis(goal)), millis(goal)};
 }
 
 Snapshot Playout::snapshot() const {

@@ -84,11 +84,32 @@ internal class ExternalControllerPort(private val controller: MediaController, p
             canPlay = has(PlaybackState.ACTION_PLAY) || has(PlaybackState.ACTION_PLAY_PAUSE),
             canPause = has(PlaybackState.ACTION_PAUSE) || has(PlaybackState.ACTION_PLAY_PAUSE),
             canSeek = has(PlaybackState.ACTION_SEEK_TO),
+            canNext = has(PlaybackState.ACTION_SKIP_TO_NEXT),
             track = track(controller.metadata),
         )
     }
 
     override fun play() = controller.transportControls.play()
+    override fun queue(): List<SpotifyChoice> {
+        val active = controller.playbackState?.activeQueueItemId
+        val entries = controller.queue.orEmpty()
+        val from = entries.indexOfFirst { it.queueId == active } + 1
+        return entries.asSequence().drop(from).take(32).mapNotNull { item ->
+            val info = item.description
+            val uri = info.mediaId?.takeIf(SpotifyChoice.trackUri::matches) ?: return@mapNotNull null
+            val title = info.title?.toString()?.trim()?.take(240).orEmpty()
+            val artist = info.subtitle?.toString()?.substringBefore(" • ")?.trim()?.take(180).orEmpty()
+            if (item.queueId < 0 || title.isBlank() || artist.isBlank()) return@mapNotNull null
+            val duration = info.extras?.getLong(MediaMetadata.METADATA_KEY_DURATION)
+                ?.takeIf { it in 30_000L..900_000L }?.toInt() ?: 0
+            SpotifyChoice(uri, artist, title, duration, queueId = item.queueId)
+        }.distinctBy { it.uri }.toList()
+    }
+
+    override fun playTrack(choice: SpotifyChoice) {
+        controller.transportControls.skipToQueueItem(choice.queueId)
+    }
+    override fun next() = controller.transportControls.skipToNext()
     override fun pause() = controller.transportControls.pause()
     override fun seekTo(positionMs: Long) = controller.transportControls.seekTo(positionMs)
 
@@ -125,8 +146,8 @@ internal class ExternalControllerPort(private val controller: MediaController, p
         val title = metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
         if (id == null && title == null) return null
-        val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+        val artist = (metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST))?.substringBefore(" • ")
         val album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM)
         val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION).takeIf { it > 0 }
         // Without a media id: title/artist/album only. Duration often arrives later and must not look like a new track.

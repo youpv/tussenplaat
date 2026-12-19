@@ -9,12 +9,12 @@
     <string name="talk">Presentatie overslaan</string>
     <string name="spotify">Spotify als muziekbron</string>
     <string name="open_spotify">Spotify openen</string>
-    <string name="spotify_off">Gebruik tijdens reclame een nummer dat je in Spotify hebt klaargezet.</string>
-    <string name="spotify_on">Pauzeer je afspeellijst aan het begin van een nummer op deze telefoon. Is Spotify niet klaar, dan hoor je lokale muziek.</string>
+    <string name="spotify_off">Laat Radio bij reclame of een overgeslagen nummer muziek kiezen op Spotify.</string>
+    <string name="spotify_on">Pauzeer in Spotify een afspeellijst op deze telefoon. Radio kiest uit de wachtrij. Zonder passend nummer hoor je lokale muziek.</string>
     <string name="spotify_revoked">De toegang is ingetrokken. Radio speelt lokale muziek. Zet de schakelaar aan om opnieuw te koppelen.</string>
     <string name="spotify_missing">Spotify staat niet op deze telefoon.</string>
     <string name="spotify_access">Spotify bedienen</string>
-    <string name="spotify_consent">Android vraagt om meldingstoegang voor Radio. Daarmee kan Radio Spotify starten, de titel en speelduur volgen en na het nummer pauzeren. Radio leest of bewaart geen berichten.\n\nGeef je geen toegang, dan blijft je lokale muziek beschikbaar.</string>
+    <string name="spotify_consent">Android vraagt om meldingstoegang voor Radio. Daarmee kan Radio Spotify starten, de titel en speelduur volgen en de muziek pauzeren. Radio leest of bewaart geen berichten.\n\nGeef je geen toegang, dan blijft je lokale muziek beschikbaar.</string>
     <string name="spotify_settings_missing">Geef Radio meldingstoegang via de instellingen van Android.</string>
     <string name="programmes">Programma’s overslaan</string>
     <string name="programmes_explanation">Kies programma’s die je voortaan helemaal wilt vervangen door muziek, ook tijdens het nieuws.</string>
@@ -22,4 +22,10 @@
     <string name="player_unavailable">Speler niet bereikbaar. Open Radio opnieuw.</string>
     <string name="lookahead">Buffer van %1$d s</string>
     <string name="lookahead_explanation">Met een grotere buffer heeft de app meer tijd om reclame te herkennen. Je hoort de uitzending dan iets later.</string>
+    <string name="stations">Zenders</string>
+    <string name="to_spotify">Naar Spotify</string>
+    <string name="next_track">Volgend nummer</string>
+    <string name="ads_unavailable">Reclame overslaan werkt niet op %1$s</string>
+    <string name="news_talk_unavailable">Nieuws en presentatie overslaan werkt niet op %1$s.</string>
+    <string name="spotify_crossfade">Zet Crossfade in Spotify op 0 s. Radio pauzeert Spotify 3 seconden voor het einde van elk nummer.</string>
 </resources>

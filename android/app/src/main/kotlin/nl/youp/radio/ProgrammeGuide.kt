@@ -15,13 +15,17 @@ internal data class Programme(val name: String, val startMs: Long = 0, val endMs
 
 internal data class Guide(
     val url: String,
-    val catalogue: Int,
+    val catalogue: Int?,
     val parse: (String) -> List<Programme>,
 )
 
-internal fun npoSchedule(page: String): List<Programme> {
+internal fun nextPageProps(page: String): JSONObject {
     val json = page.substringAfter("id=\"__NEXT_DATA__\"", "").substringAfter('>').substringBefore("</script>")
-    val props = JSONObject(json).getJSONObject("props").getJSONObject("pageProps")
+    return JSONObject(json).getJSONObject("props").getJSONObject("pageProps")
+}
+
+internal fun npoSchedule(page: String): List<Programme> {
+    val props = nextPageProps(page)
     val date = LocalDate.parse(props.getString("todayString"),
         DateTimeFormatter.ofPattern("dd-MM-uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT))
     val zone = ZoneId.of("Europe/Amsterdam")
@@ -48,7 +52,7 @@ internal class ProgrammeGuide(context: Context, private val station: Station) {
     private val cache = context.getSharedPreferences("guide", Context.MODE_PRIVATE)
     private val settings = context.settings
     private val key = "skip.${station.id}"
-    private val catalogue = station.guide?.let { context.resources.getStringArray(it.catalogue).toList() }.orEmpty()
+    private val catalogue = station.guide?.catalogue?.let { context.resources.getStringArray(it).toList() }.orEmpty()
     var ignored: Set<String>
         get() = settings.getStringSet(key, emptySet()).orEmpty()
         set(value) { settings.edit { putStringSet(key, value.toSet()) } }

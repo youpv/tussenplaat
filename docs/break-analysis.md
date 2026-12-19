@@ -1,4 +1,4 @@
-# Reclame op NPO Radio 2
+# Reclame op NPO Radio 2 en de andere zenders
 
 **Een programmanaam is geen reclamegrens.** Om 10 uur bleef dezelfde titel staan tijdens twee reclameblokken, het NOS Journaal, het weer en de ANWB. Om 10.57 uur kwam er zelfs een spot vóór de Ster-jingle, met een songtitel in beeld.
 
@@ -61,6 +61,38 @@ De [speellijst](https://www.nporadio2.nl/api/tracks) liet titels tot 161 s overl
 Na de scheider om 11:07:46 zat 31 s tot de volgende. De standaardbuffer van 12 s kan dan te kort zijn. De [96 kbps-stream](https://icecast.omroep.nl/radio2-sb-mp3) leverde bij twee gelijktijdige starts 22,344 en 21,672 s eerdere audio dan de 192 kbps-stream. De speler gebruikt die seconden uitsluitend voor herkenning. Dezelfde 1,5 s scoorde in beide proeven 0,991. Twee verschillende stukken van een herhalend instrumentaal nummer scoorden 0,893. De app vereist minstens 0,94 en een voorsprong van 0,02 op de tweede overeenkomst.
 
 Bij de twee blokken rond het middaguur heb ik beide streams apart opgenomen. Van 383 starts tijdens reclame misten er 21 de reclame op de hoofdstream alleen. Met de eerdere audio begon de speler bij alle 383 starts met muziek. De tweede spot na het nieuws was een goede proef. De scheiders aan weerszijden van Kwantum lagen 26,007 s uit elkaar.
+
+## Radio 10
+
+De [live mp3](https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3) leverde op 19 december 128 kbps stereo met elke 16.000 bytes ruimte voor een titel. Om 15:29:22 en 15:32:04 kwamen expliciet lege titelvelden binnen. Die ontvangsttijden liggen door de eerste audiopakketten van nieuwe verbindingen dichter bij elkaar dan de geluiden in de opname. Voor de duur gebruik ik de audioklok.
+
+Na *Driver’s Seat* hoor je om 310,64 s twee tonen en daarna de VriendenLoterij. Dezelfde tonen volgen 185,965 s later na de laatste spot van UnitedConsumers. De overeenkomst van het [venster van 0,96 s](data/radio10-acoustics.tsv) is bij de uitgang 0,647 op de bandspectra van de speler. Daarna volgen de zenderjingle, Dennis Ruyer en *Love Is Like Oxygen* van Sweet.
+
+De eerste proef op ditzelfde blok gaf 310,490–496,720 s als grenzen. De eerste schatting van de benodigde muziekduur komt uit de tijd tussen de twee herkenningsgeluiden. Bij inschakelen midden in reclame kunnen de eerdere titel en de begintonen ontbreken.
+
+## De uurwisseling van 16.00 uur
+
+De vier opnamen begonnen rond 15:53:34. De tijden hieronder zijn seconden vanaf het eerste mp3-frame per zender. Ze geven de grenzen van het filter aan, inclusief de marge rond de herkenningsgeluiden. Deze extra meting staat los van de twaalf gelabelde blokken hierboven.
+
+| Zender | Van | Tot | Duur | Gehoord |
+|---|---:|---:|---:|---|
+| Radio 10 | 128,410 | 434,280 | 305,870 s | Top 4000-jingle, twee tonen, ‘Even over later’ tot Kruidvat |
+| Radio 10 | 558,330 | 790,770 | 232,440 s | Na de A76 dezelfde twee tonen, Lidl tot Trekpleister, daarna Dennis Verheugd |
+| NPO Radio 5 | 139,300 | 393,090 | 253,790 s | Ster, Preston Palace tot De Luisterlijn, daarna het nieuws |
+| NPO Radio 2 | 203,180 | 391,730 | 188,550 s | Vóór het NOS Journaal |
+| NPO Radio 2 | 566,740 | 724,280 | 157,540 s | Na het nieuws en verkeer, met Sunweb als laatste spot |
+
+Op Radio 10 zaten tussen de blokken 124,050 s met onder meer nieuws en verkeer. Er kwam geen plaat voorbij. De eerste versie verwachtte daar een muziektitel en miste daardoor het tweede blok. Bij de start daarvan gaf de zender om 16:02:24 en 16:02:25 [twee expliciet lege titels](data/station-events.tsv) door op byte 8.944.000 en 8.960.000. De tonen scoorden 0,661. Lege titels kwamen ook tussen spots voor, soms twee keer achter elkaar.
+
+De speler koppelt de tonen daarom aan een leeg titelveld binnen 2,1 s. Voor een nieuw blok moet er een muziektitel aan voorafgaan of moeten er twee lege velden op één seconde afstand zijn. Een pakket zonder titelgegevens telt niet mee. De tijd tussen de tonen was 305,610 s vóór het nieuws, 232,180 s erna en 185,965 s rond het halve uur. Radio gebruikt die waarden voor de muziekkeuze in de laatste tien minuten van het uur, de eerste tien minuten en de rest van het uur. Dit zijn drie afzonderlijke waarnemingen. Het sluitgeluid bepaalt waar de uitzending verdergaat.
+
+Op Radio 5 volgde na het nieuws *Theater van het Sentiment* met *Mighty Joe* van Shocking Blue. Voor een blok vlak voor het uur gebruikt Radio de gemeten 253,790 s. Op NPO Klassiek liep *Winterdromen* door. Die opname laat zien dat het filter de symfonie ongemoeid liet. Een reclameblok op Klassiek is hiermee nog niet getest.
+
+## Terug naar de presentator na een overgeslagen plaat
+
+Op [Radio 5](https://icecast.omroep.nl/radio5-bb-mp3) hoorde ik na *Heaven Must Be Missing an Angel* het gesprek over Ibiza rond 262,7 s in de opname van 15:06:58. De programmanaam kwam pas bij 269,3 s. Op [NPO Klassiek](https://icecast.omroep.nl/radio4-bb-mp3) begon de toelichting op *De bard* rond 337 s in de opname van 15:24:40. De titel veranderde pas bij 396,7 s. De eerste sterke spraakscores van 1,28 volgden bij respectievelijk 267 en 340 s.
+
+Voor handmatig overslaan op deze twee zenders kijkt Radio bij een programmanaam terug naar het begin van de aaneengesloten spraak. De teruggaande mix begint 5,5 s vóór de eerste sterke score. Op Klassiek mag ook minstens vijf seconden aanhoudende spraak in de laatste minuut van een bevestigde compositie de terugkeer inluiden. De opname van *Winterdromen* liet het omgekeerde zien. Eén titel kan [ruim 43 minuten](https://www.npoklassiek.nl/api/tracks) beslaan, van 15:31:24 tot 16:14:28. Een grens van tien minuten zou dan een geldige eindtijd weggooien.
 
 ## Vergelijking
 

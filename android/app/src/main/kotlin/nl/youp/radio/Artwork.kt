@@ -12,11 +12,33 @@ import android.widget.ImageView
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Sleeve mark and colour per station, matching the station's vector icon. */
+internal fun stationMark(id: String) = when (id) {
+    "npo5" -> "5"
+    "klassiek" -> "K"
+    "radio10" -> "10"
+    else -> "2"
+}
+
+internal fun stationColor(id: String) = when (id) {
+    "npo5" -> R.color.station_5
+    "klassiek" -> R.color.station_klassiek
+    "radio10" -> R.color.station_10
+    else -> R.color.logo
+}
+
 internal class Sleeve(context: Context, attrs: AttributeSet) : ImageView(context, attrs) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sideLimit = (resources.displayMetrics.density * 420).roundToInt()
-    private val mark = Typeface.create("sans-serif-black", Typeface.ITALIC)
+    private val face = Typeface.create("sans-serif-black", Typeface.ITALIC)
     var filler = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+    var stationId = "npo2"
         set(value) {
             if (field != value) {
                 field = value
@@ -35,7 +57,8 @@ internal class Sleeve(context: Context, attrs: AttributeSet) : ImageView(context
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val side = minOf(MeasureSpec.getSize(widthMeasureSpec), sideLimit,
-            (resources.displayMetrics.heightPixels * .43f).roundToInt())
+            minOf((resources.displayMetrics.heightPixels * .26f).roundToInt(),
+                ((resources.configuration.screenHeightDp - 612).coerceAtLeast(116) * resources.displayMetrics.density).roundToInt()))
         setMeasuredDimension(side, side)
     }
 
@@ -46,7 +69,9 @@ internal class Sleeve(context: Context, attrs: AttributeSet) : ImageView(context
         }
         // An oversized record sleeve is also the artwork for shows without cover metadata.
         val w = width.toFloat()
-        canvas.drawColor(context.getColor(R.color.logo))
+        val color = context.getColor(stationColor(stationId))
+        val mark = stationMark(stationId)
+        canvas.drawColor(color)
         val cx = w * .61f
         val cy = w * .58f
         paint.style = Paint.Style.FILL
@@ -61,11 +86,12 @@ internal class Sleeve(context: Context, attrs: AttributeSet) : ImageView(context
         paint.style = Paint.Style.FILL
         paint.color = 0xfff7f7f5.toInt()
         canvas.drawCircle(cx, cy, .197f * w, paint)
-        paint.typeface = mark
+        paint.typeface = face
         paint.textAlign = Paint.Align.CENTER
-        paint.color = context.getColor(R.color.logo)
-        paint.textSize = w * .34f
-        canvas.drawText(if (filler) "R" else "2", cx - .013f * w, cy + .12f * w, paint)
+        paint.color = color
+        paint.textSize = w * (if (!filler && mark.length > 1) .25f else .34f)
+        val baseline = cy + (if (!filler && mark.length > 1) .09f else .12f) * w
+        canvas.drawText(if (filler) "R" else mark, cx - .013f * w, baseline, paint)
         paint.color = 0xff18191d.toInt()
         canvas.drawCircle(cx, cy, w * .014f, paint)
     }

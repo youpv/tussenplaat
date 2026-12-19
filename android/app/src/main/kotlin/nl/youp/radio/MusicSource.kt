@@ -17,10 +17,10 @@ internal fun Context.sourceHint(): String {
     val player = ExternalPlayer.spotify(this) {}
     val status = try { player.status() } finally { player.release() }
     return when (status.reason) {
-        null -> status.track?.title?.let { "Klaar voor het volgende blok\n$it" } ?: "Spotify staat klaar."
+        null -> "Spotify staat klaar. Radio kiest uit je wachtrij een nummer dat bij de zender en de beschikbare tijd past."
         ExternalReason.NO_ACCESS -> getString(R.string.spotify_revoked)
         ExternalReason.REMOTE -> "Kies in Spotify deze telefoon als afspeelapparaat."
-        ExternalReason.ALREADY_PLAYING -> "Spotify speelt al. Pauzeer het nummer om het klaar te zetten."
+        ExternalReason.ALREADY_PLAYING -> "Spotify speelt al. Pauzeer Spotify om Radio een nummer te laten kiezen."
         else -> getString(R.string.spotify_on)
     }
 }

@@ -21,6 +21,7 @@ public:
     void add(Song song) { library.add(std::move(song)); }
     void skip();
     void live();
+    Ranking rank(const std::vector<Candidate>& tracks) const;
     Snapshot snapshot() const;
     // The contract of the external source is documented at External in engine.hpp.
     void external(bool available);
@@ -34,6 +35,7 @@ private:
     static constexpr Frame fadeIn = rate * 3 / 4;
     static constexpr Frame fadeOut = rate * 3 / 2;
     static constexpr Frame patience = 3 * rate;
+    static constexpr Frame longestSong = 8 * 60 * rate;
     TimeShift& stream;
     Broadcast& info;
     AirClock& clock;
@@ -53,6 +55,11 @@ private:
         Break interval{Content::show, 0, 0};
     };
     std::vector<Selection> shows;
+    // What is left of the radio song the listener skipped, measured from the
+    // position and time of the button. end stays open until it is known.
+    Break skipped{Content::manual, 0, 0};
+    Frame skipAt = 0;
+    int64_t skipMs = 0;
     Vibe recent;
     std::unique_ptr<SongReader> song, incoming;
     std::array<Stereo, quantum> other{};
@@ -69,6 +76,7 @@ private:
     Frame lead() const { return options.lookahead * rate; }
     Frame edge() const { return std::max<Frame>(0, stream.head() - lead()); }
     void alignShows();
+    std::optional<Frame> songEnd(Frame at, int64_t utcMs, Frame from) const;
     const Break* next(Frame at) const;
     Frame landing(const Break*& block) const;
     bool resume();
@@ -76,7 +84,7 @@ private:
     void fail();
     void settle();
     int away(std::span<Stereo> out);
-    Frame target() const;
+    Frame target(bool queue = false) const;
     bool choose(std::unique_ptr<SongReader>& reader);
     bool startMusic(const Break* block);
     bool finishMusic();

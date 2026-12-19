@@ -12,12 +12,11 @@ interface ExternalPlayer {
     /** Actuele beschikbaarheid, voor UI en voor de keuze vóór [start]. Doet geen commando's. */
     fun status(): ExternalStatus
 
-    /**
-     * Start het klaargezette nummer vanaf het begin (seekTo(0) als dat kan, anders vanaf de huidige
-     * positie; zie [ExternalEvent.Started.fromStart]). Geeft null terug als het play-commando is
-     * verstuurd; anders de reden, die dan ook al als [ExternalEvent.Rejected] is afgeleverd.
-     */
+    /** Vraag een passende opname aan, of gebruik het klaargezette nummer bij een eenvoudige speler. */
     fun start(requestId: Long): ExternalReason?
+
+    /** Vervang het Spotify-nummer binnen hetzelfde radioblok. */
+    fun next(requestId: Long): Boolean
 
     /** Pauzeert alleen als dit verzoek door ons speelt. Event: Paused(REQUESTED). */
     fun pause(requestId: Long): Boolean
@@ -39,10 +38,14 @@ interface ExternalPlayer {
 
     companion object {
         const val SPOTIFY_PACKAGE = "com.spotify.music"
+        const val SPOTIFY_TAIL_MS = 3_000L
 
         /** Productie: alleen [SPOTIFY_PACKAGE], gevonden via [ExternalSessionAccess]. */
-        fun spotify(context: Context, listener: ExternalListener): ExternalPlayer =
-            ExternalSession(ExternalSpotifySource(context.applicationContext), ExternalMainClock(), listener)
+        fun spotify(context: Context, listener: ExternalListener): ExternalPlayer = spotify(context, listener, null)
+
+        internal fun spotify(context: Context, listener: ExternalListener, select: ((ExternalTrack?, List<SpotifyChoice>) -> SpotifyChoice?)?): ExternalPlayer =
+            ExternalSession(ExternalSpotifySource(context.applicationContext), ExternalMainClock(), listener,
+                endLeadMs = SPOTIFY_TAIL_MS, select = select)
 
         /**
          * Debug/test vanuit eigen code: bedient alleen een controller van een eigen [android.media.session.MediaSession]
@@ -96,6 +99,8 @@ enum class ExternalReason {
 }
 
 enum class ExternalEnd {
+    /** Geplande terugkeer, drie seconden voor het einde van een Spotify-nummer. */
+    TAIL,
     /** Nummer liep tot het eind; het volgende nummer of de herhaling is gepauzeerd, of de queue stopte. */
     NATURAL,
     /** Volgende nummer begon maar de duur was onbekend, dus einde niet zeker; wel gepauzeerd. */
@@ -127,7 +132,7 @@ sealed interface ExternalEvent {
     /** PLAYING bevestigd. [fromStart]: positie stond bij bevestiging binnen de eerste seconden. */
     data class Started(override val requestId: Long, val track: ExternalTrack, val fromStart: Boolean) : ExternalEvent
 
-    /** Andere metadata voor hetzelfde nummer (bijv. titel of duur later bekend). */
+    /** Andere metadata, ook bij een volgende keuze binnen hetzelfde verzoek. */
     data class Metadata(override val requestId: Long, val track: ExternalTrack) : ExternalEvent
 
     data class Paused(override val requestId: Long, val cause: ExternalPauseCause) : ExternalEvent

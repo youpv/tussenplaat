@@ -349,6 +349,117 @@ void nothingLocal(const Carrier& carrier) {
     ++cases;
 }
 
+// A song title on the radio and the skip button. The radio stays parked and
+// resumes at the first sample after that song, however long the music lasts.
+struct Skip {
+    int64_t endMs = 0;        // playlist end, with a start that ICY confirms
+    int64_t shiftMs = 0;      // the playlist runs in another time zone
+    Frame nextTitle = 0;      // a later ICY title
+    Frame adBegin = 0, adEnd = 0;
+    Frame titled = 5 * rate;  // where the title of the song began
+    std::string title = "Miss Montreal - Being Alone At Christmas";
+    bool external = true, live = false;
+};
+
+struct Outcome {
+    Frame from = 0, to = 0, pressed = 0, listed = 0;
+    int songs = 0, delayMs = 0, hintMs = 0;
+};
+
+Outcome skipSong(const Carrier& carrier, const Song& song, const Skip& test) {
+    Session s(carrier, &song, test.external);
+    Outcome result;
+    bool titled = false, next = false, begun = false, ended = false, pressed = false;
+    const auto done = [&] {
+        return pressed && !s.player.snapshot().filler && !s.app.playing && !s.app.pending &&
+               s.audit.last == Stage::radio && !s.audit.skipped.empty();
+    };
+    while (!done()) {
+        if (!titled && s.stream.head() >= 6 * rate) {
+            titled = true;
+            const auto heard = s.clock.at(5 * rate);
+            s.info.title(test.titled, test.title, heard - (5 * rate - test.titled) * 1000 / rate);
+            if (test.endMs) s.info.playlist({"Miss Montreal", "Being Alone At Christmas", "",
+                                             heard - 6000 + test.shiftMs, test.endMs + test.shiftMs});
+        }
+        if (test.nextTitle && !next && s.stream.head() >= test.nextTitle) {
+            next = true;
+            s.info.title(test.nextTitle, "Blondie - Atomic", s.clock.at(test.nextTitle));
+        }
+        if (test.adBegin && !begun && s.stream.head() >= test.adBegin + rate * 5/2) {
+            begun = true;
+            s.timeline.begin(Content::ad, test.adBegin);
+        }
+        if (begun && !ended && s.stream.head() >= test.adEnd + rate * 2) {
+            ended = true;
+            s.timeline.finish(Content::ad, test.adEnd);
+        }
+        if (!pressed && s.audit.radioPosition() >= 20 * rate) {
+            pressed = true;
+            result.pressed = s.audit.radioPosition();
+            result.hintMs = s.player.rank({}).targetMs;
+            CHECK(s.player.rank({}).order.empty());
+            s.player.skip();
+        }
+        if (test.live && s.app.playing && s.app.position == 10 * rate) s.player.live();
+        s.step();
+        CHECK(s.delivered < 380 * rate);
+    }
+    for (int i = 0; i < 50; ++i) s.step();
+    CHECK(s.audit.skipped.size() == 1 && !s.player.snapshot().filler);
+    result.from = s.audit.skipped[0].begin;
+    result.to = s.audit.skipped[0].end;
+    result.listed = s.clock.position(test.endMs);
+    result.songs = test.external ? s.app.finished : s.audit.completed;
+    result.delayMs = s.player.snapshot().delayMs;
+    CHECK(test.external ? s.audit.started == 0 && s.app.seen == result.songs : s.app.seen == 0);
+    if (!test.external) s.audit.check();
+    ++cases;
+    return result;
+}
+
+void skips(const Carrier& carrier, const Song& song) {
+    // Confirmed playlist end at 50 s: one 40 s song covers the 30 s that were
+    // left, and the next broadcast is kept from its first sample.
+    auto r = skipSong(carrier, song, {.endMs = 50'000});
+    CHECK(r.from == r.pressed + fadeIn && r.to == r.listed && r.songs == 1);
+    CHECK(r.delayMs > 9'000 && r.delayMs < 13'000);
+    // The preview before the button: the rest of the song plus the fade.
+    CHECK(std::abs(r.hintMs - (30'000 + 1'500)) < 300);
+    // 70 s: the first song ends inside the radio song, so a second one follows.
+    r = skipSong(carrier, song, {.endMs = 70'000});
+    CHECK(r.to == r.listed && r.songs == 2 && r.delayMs > 29'000);
+    // The song ended earlier than listed: the new title wins.
+    r = skipSong(carrier, song, {.endMs = 70'000, .nextTitle = 45 * rate});
+    CHECK(r.to == 45 * rate && r.songs == 1);
+    // No playlist: wait for the new title, with no preference for a length.
+    r = skipSong(carrier, song, {.nextTitle = 75 * rate});
+    CHECK(r.to == 75 * rate && r.songs == 2 && r.hintMs == 0);
+    // Ads straight after the song are part of the same absence.
+    r = skipSong(carrier, song, {.endMs = 50'000, .adBegin = 50 * rate + 4800, .adEnd = 60 * rate});
+    CHECK(r.from == r.pressed + fadeIn && r.to == 60 * rate && r.songs == 1);
+    // An undetected ad under the old title: the break itself decides.
+    r = skipSong(carrier, song, {.adBegin = 18 * rate, .adEnd = 40 * rate});
+    CHECK(r.to == 40 * rate && r.songs == 1);
+    // "Naar live" during the replacement returns to the live edge.
+    r = skipSong(carrier, song, {.endMs = 50'000, .live = true});
+    CHECK(r.songs == 1 && r.delayMs < 100);
+    // Local music replaces the rest in whole files, with the same exact return.
+    r = skipSong(carrier, song, {.endMs = 50'000, .external = false});
+    CHECK(r.to == r.listed && r.songs >= 1);
+    // Plain button, one song and the radio where it is then: a presenter, a
+    // title that is older than any song, a playlist entry that is long over
+    // or in another time zone with a title nobody refreshed.
+    for (const Skip& plain : {Skip{.title = "NPO Radio 2 - Spijkers Met Koppen - BNNVARA"},
+                              Skip{.titled = -470 * rate},
+                              Skip{.endMs = 12'000},
+                              Skip{.endMs = 50'000, .shiftMs = 3'600'000, .titled = -445 * rate},
+                              Skip{.endMs = 50'000, .shiftMs = -7'200'000, .titled = -445 * rate}}) {
+        r = skipSong(carrier, song, plain);
+        CHECK(r.songs == 1 && r.delayMs < 100 && r.to - r.from < 45 * rate);
+    }
+}
+
 void wiring() {
     Engine engine("npo2");
     CHECK(engine.external().state == State::off && engine.external().request == 0);
@@ -359,6 +470,10 @@ void wiring() {
     engine.externalEnded(1);
     engine.externalFailed(1);
     CHECK(engine.external().state == State::idle && !engine.snapshot().external);
+    const auto ranking = engine.rank({{"Queen", "Radio Ga Ga", 343'000}, {"Angerfist", "Raise Your Fist", 240'000}});
+    CHECK(ranking.order == std::vector<int>{0} && ranking.targetMs == 0);
+    CHECK(engine.rank({}).order.empty());
+    engine.skip();
     ++cases;
 }
 
@@ -388,6 +503,7 @@ int main() {
     programme(carrier, *song);
     switchedOff(carrier, *song);
     nothingLocal(carrier);
+    skips(carrier, *song);
     std::cout << cases << " external source cases: whole songs only, no block or local file"
               << " under the other app, exact silence and fades, 0 underflows\n";
 }

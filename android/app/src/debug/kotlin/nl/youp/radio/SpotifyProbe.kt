@@ -13,8 +13,9 @@ internal class SpotifyProbe(context: Context) : ExternalObserver {
     private val origin = SystemClock.elapsedRealtime()
     private val main = Handler(Looper.getMainLooper())
     private val observations = CopyOnWriteArrayList<String>()
-    private val key = requireNotNull(first.track).key
-    private val duration = requireNotNull(first.track?.durationMs)
+    private var key = requireNotNull(first.track).key
+    @Volatile var duration = requireNotNull(first.track?.durationMs)
+        private set
     private var armed = false
     private var guardScheduled = false
     @Volatile var safetyPause = false
@@ -40,9 +41,15 @@ internal class SpotifyProbe(context: Context) : ExternalObserver {
         val current = state.track?.key == key
         val at = state.positionAt(now)
         observations += "${now-origin}ms ${if (current) "original" else "new"} ${state.state} ${state.positionMs}/${state.track?.durationMs} at=$at last=${state.updatedAtMs-origin} pause=${state.canPause}"
-        if (state.state == ExternalState.PLAYING && current && startedAt == 0L) startedAt = now
+        if (!armed && state.state == ExternalState.PLAYING && state.local && state.track != null &&
+            state.track.durationMs != null && state.track.durationMs > 20_000 && state.canSeek) {
+            key = state.track.key
+            duration = state.track.durationMs
+            if (startedAt == 0L) startedAt = now
+        }
         if (!armed) return
-        if (state.state == ExternalState.PAUSED && (!current || (at ?: 0) >= duration - 1000)) pausedAfterEnd = now
+        if (state.state == ExternalState.PAUSED && current && at != null &&
+            duration - at in 2_500L..3_500L && pausedAfterEnd == 0L) pausedAfterEnd = now
         if (!current && state.state == ExternalState.PLAYING && !guardScheduled) {
             guardScheduled = true
             main.postDelayed({

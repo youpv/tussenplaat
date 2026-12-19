@@ -9,6 +9,7 @@ import androidx.media3.common.MediaMetadata
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
@@ -23,11 +24,14 @@ internal data class Station(
     val aliases: Set<String>,
     val historyStream: String? = null,
     val guide: Guide? = null,
+    val autoAds: Boolean = true,
+    val newsAndTalk: Boolean = true,
 ) {
     fun item() = MediaItem.Builder().setMediaId(id).setUri(stream).setMediaMetadata(
         MediaMetadata.Builder().setTitle(name).setIsBrowsable(false).setIsPlayable(true)
             .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
-            .setArtworkUri("android.resource://nl.youp.radio/$icon".toUri()).build()
+            // Car hosts cache artwork across installs. Resource ids can move on every build.
+            .setArtworkUri("android.resource://nl.youp.radio/$icon?station=$id".toUri()).build()
     ).build()
 }
 
@@ -42,7 +46,20 @@ internal val stations = listOf(
         R.drawable.ic_station,
         setOf("radio 2", "radio twee", "npo radio twee", "npo 2"),
         historyStream = "https://icecast.omroep.nl/radio2-sb-mp3",
-        guide = Guide("https://www.nporadio2.nl/programmering", R.array.npo2_programmes, ::npoSchedule))
+        guide = Guide("https://www.nporadio2.nl/programmering", R.array.npo2_programmes, ::npoSchedule)),
+    Station("npo5", "NPO Radio 5", "https://icecast.omroep.nl/radio5-bb-mp3",
+        "https://www.nporadio5.nl/api/tracks", ::npoTracks, R.drawable.ic_station_5,
+        setOf("radio 5", "radio vijf", "npo radio vijf", "npo 5", "npo vijf"),
+        historyStream = "https://icecast.omroep.nl/radio5-sb-mp3",
+        guide = Guide("https://www.nporadio5.nl/programmering", null, ::npoSchedule),
+        newsAndTalk = false),
+    Station("klassiek", "NPO Klassiek", "https://icecast.omroep.nl/radio4-bb-mp3",
+        "https://www.npoklassiek.nl/api/tracks", ::npoTracks, R.drawable.ic_station_klassiek,
+        setOf("klassiek", "npo klassiek", "radio 4", "radio vier", "npo radio vier", "npo radio 4", "npo 4"),
+        historyStream = "https://icecast.omroep.nl/radio4-sb-mp3", newsAndTalk = false),
+    Station("radio10", "Radio 10", "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3",
+        "https://www.radio10.nl/playlist/radio-10", ::radio10Tracks, R.drawable.ic_station_10,
+        setOf("radio tien", "10", "tien"), newsAndTalk = false),
 )
 
 internal fun stationForSearch(query: String): Station? {
@@ -59,7 +76,8 @@ internal fun npoTracks(json: String): List<BroadcastTrack> {
     return buildList {
         for (i in 0 until minOf(12, data.length())) {
             val row = data.optJSONObject(i) ?: continue
-            val artist = row.optString("artist").trim().take(180)
+            val artist = row.optString("artist").takeUnless { row.isNull("artist") || it.isBlank() }
+                .orEmpty().ifBlank { row.optString("composer_name", "") }.trim().take(180)
             val title = row.optString("title").trim().take(240)
             val start = timestamp(row.optString("startdatetime"))
             if (start == 0L || artist.isBlank() || title.isBlank()) continue
@@ -71,11 +89,33 @@ internal fun npoTracks(json: String): List<BroadcastTrack> {
     }.sortedBy { it.startMs }
 }
 
+// Radio 10 publishes UTC starts interleaved with show headers, without a track duration.
+// Never turn a gap in that list (e.g. news) into a made-up song ending.
+internal fun radio10Tracks(page: String): List<BroadcastTrack> {
+    val batches = nextPageProps(page).getJSONArray("initialPlaylist")
+    return buildList {
+        for (i in 0 until minOf(3, batches.length())) {
+            val batch = batches.optJSONArray(i) ?: continue
+            for (j in 0 until minOf(100, batch.length())) {
+                val row = batch.optJSONObject(j) ?: continue
+                if (row.optString("type") != "playout") continue
+                val track = row.optJSONObject("track") ?: continue
+                val artist = track.optString("artistName", "").trim().take(180)
+                val title = track.optString("title", "").trim().take(240)
+                val start = runCatching { Instant.parse(row.optString("broadcastDate")).toEpochMilli() }
+                    .getOrNull() ?: continue
+                if (artist.isNotEmpty() && title.isNotEmpty())
+                    add(BroadcastTrack(artist, title, "", start, 0))
+            }
+        }
+    }.distinctBy { it.startMs }.sortedBy { it.startMs }.takeLast(12)
+}
+
 internal fun connection(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 8_000
     readTimeout = 12_000
     useCaches = false
-    setRequestProperty("User-Agent", "Radio/0.1 (Android)")
+    setRequestProperty("User-Agent", "Radio/0.4 (Android)")
 }
 
 internal val Context.settings: SharedPreferences
@@ -107,6 +147,7 @@ internal data class NowPlaying(
     val filler: Boolean = false,
     val pendingLive: Boolean = false,
     val buffering: Boolean = true,
+    val spotify: Boolean = false,
 ) {
     fun asExtras() = Bundle().apply {
         putString("artist", artist)
@@ -121,12 +162,13 @@ internal data class NowPlaying(
         putBoolean("filler", filler)
         putBoolean("pendingLive", pendingLive)
         putBoolean("buffering", buffering)
+        putBoolean("spotify", spotify)
     }
 
     constructor(b: Bundle) : this(
         b.getString("artist").orEmpty(), b.getString("title").orEmpty(), b.getString("artwork").orEmpty(),
         b.getString("status").orEmpty(), b.getInt("delay"), b.getInt("buffered"),
         b.getInt("elapsed"), b.getInt("total"), b.getInt("librarySize"),
-        b.getBoolean("filler"), b.getBoolean("pendingLive"), b.getBoolean("buffering", true)
+        b.getBoolean("filler"), b.getBoolean("pendingLive"), b.getBoolean("buffering", true), b.getBoolean("spotify")
     )
 }

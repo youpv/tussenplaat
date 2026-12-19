@@ -33,6 +33,21 @@ struct Show {
     int64_t startMs = 0, endMs = 0;
 };
 
+// Which of the tracks the listener's music app can start now (its queue, or
+// tracks it prepared earlier) suits this moment best. order holds indices into
+// the list that was passed, best first, and leaves out known mismatches such as
+// hardcore. Equal scores keep the order of the list. An empty list, or one with
+// only mismatches, gives an empty order so the adapter can use local music.
+// targetMs is how long the music should be heard, 0 when
+// there is no preference: a detected break, or the rest of the radio song that
+// skip() would replace right now. The ranking compares it with durationMs
+// minus the 3 s the adapter stops before the end of a track.
+// Call it once external() shows a new request, or before skip() for a preview.
+struct Ranking {
+    std::vector<int> order;
+    int targetMs = 0;
+};
+
 // leave, away and rejoin only occur with the external source: radio fading to
 // silence, silence while the other app plays, and radio fading back in.
 enum class Stage { radio, enter, music, handoff, back, jump, leave, away, rejoin };
@@ -123,8 +138,17 @@ public:
     void metadata(Metadata track);
     void add(Song song);
     int render(std::span<Stereo> out);
+    // During a song on the radio, skip() replaces all that is left of that
+    // song: the radio stays parked and resumes at the first sample after it,
+    // however long the replacing music lasts. Music that ends sooner is
+    // followed by more music, never by the same song. The end comes from the
+    // playlist once ICY confirmed its start, from the first later title or
+    // detected break, or else from waiting for a new title for at most eight
+    // minutes of that title. With a presenter, a stale title or no title at
+    // all it is the plain button: one song, then the radio where it is then.
     void skip();
     void live();
+    Ranking rank(const std::vector<Candidate>& tracks) const;
     Snapshot snapshot() const;
     void external(bool available);
     External external() const;

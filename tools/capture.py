@@ -10,6 +10,9 @@ import urllib.request
 STREAMS = {
     "npo2": "https://icecast.omroep.nl/radio2-bb-mp3",
     "npo2sb": "https://icecast.omroep.nl/radio2-sb-mp3",
+    "npo5": "https://icecast.omroep.nl/radio5-bb-mp3",
+    "klassiek": "https://icecast.omroep.nl/radio4-bb-mp3",
+    "radio10": "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3",
     "538": "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO538.mp3",
     "sky": "https://playerservices.streamtheworld.com/api/livestream-redirect/SKYRADIO.mp3",
 }
@@ -50,7 +53,11 @@ def record(out, station, stop):
                             if size:
                                 length = 16 * stream.read(1)[0]
                                 if length:
-                                    data = stream.read(length).rstrip(b"\0").decode("utf-8", "replace")
+                                    field = stream.read(length).rstrip(b"\0")
+                                    try:
+                                        data = field.decode("utf-8")
+                                    except UnicodeDecodeError:
+                                        data = field.decode("latin-1")
                                     log(events, offset=audio.tell(), icy=data)
                         log(events, end=audio.tell())
             except Exception as error:
@@ -78,6 +85,8 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--minutes", type=float, default=240)
     parser.add_argument("--compare-minutes", type=float, default=0)
+    parser.add_argument("--extra-minutes", type=float, default=0,
+                        help="Also capture Radio 5, Klassiek and Radio 10 with ICY metadata")
     parser.add_argument("--history-minutes", type=float, default=0,
                         help="Also capture the lower bitrate for late-join tests")
     args = parser.parse_args()
@@ -87,6 +96,8 @@ if __name__ == "__main__":
     threads = [threading.Thread(target=playlist, args=(args.out, stop))]
     for station in STREAMS:
         duration = args.history_minutes if station == "npo2sb" else args.compare_minutes
+        if station in {"npo5", "klassiek", "radio10"}:
+            duration = args.extra_minutes
         end = stop if station == "npo2" else min(stop, start + duration * 60)
         if end > start:
             threads.append(threading.Thread(target=record, args=(args.out, station, end)))

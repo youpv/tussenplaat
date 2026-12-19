@@ -39,6 +39,19 @@ De [muziekproef](../core/test/vibe_test.cpp) gebruikt de [speelgeschiedenis](dat
 
 Van de negen Top 2000-nummers hadden er vier een geluidsfragment bij NPO. Bij de overige vijf gebruikt de proef het profiel van de artiest. De [herkomst per titel](data/history.tsv) staat in de laatste kolom. De test geeft happy hardcore, gabber, hardstyle, techno en een popnummer van 182 bpm een gunstige speelduur en een passend jaartal. Geen van die vijf komt door de selectie.
 
+## Welke Spotify-opname past?
+
+De [keuzeproef](../core/test/select_test.cpp) combineert de twee echte speelgeschiedenissen met de twaalf gemeten bloklengtes. Na de eerste drie nummers beoordeelt hij iedere nieuwe combinatie. De proef kent de werkelijke bloklengte. Dat maakt dit een test van de keuze bij een bekende duur. In de auto kent Radio vooraf alleen een schatting.
+
+De kandidaten zijn de 88 niet-klassieke opnamen uit de [tabel met 108 nummers](../assets/music/spotify.tsv), aangevuld met een perfect getimed happy-hardcorenummer. Dit is een vaste testverzameling, geen kopie van een privéwachtrij. De speelduur en het tempo komen uit de Spotify-catalogus. Stijl, periode en energie zijn handmatig ingedeeld. Pop telt als verwante stijl, net als de combinatie van soul en funk.
+
+| Geschiedenis | Verwante stijl | Binnen 20 jaar | Binnen 20 s | Gemiddelde afwijking in duur | Tempo | Energie op schaal 0–1 |
+|---|---:|---:|---:|---:|---:|---:|
+| NPO Radio 2 | 432/432 | 419/432 | 339/432 | 15,28 s | 10,83 bpm | 0,094 |
+| Laatste negen van de Top 2000 | 72/72 | 72/72 | 58/72 | 12,50 s | 9,98 bpm | 0,145 |
+
+Het hardcorenummer viel bij alle 504 keuzes af. Voor de Top 2000 kwamen alle gekozen nummers uit 2000 of eerder. De test trekt van de speelduur steeds de drie seconden af die Radio aan het eind weglaat. Een aparte proef controleert onder meer dat NPO Klassiek Bach kan kiezen, dat Electric Light Orchestra bij pop en rock blijft en dat een symfonie met een bevestigde eindtijd na 43 minuten helemaal kan worden overgeslagen.
+
 ## Met de originele opname
 
 De mp3-stream bevat 24.000 audiobytes per seconde. ICY geeft om de 64.000 bytes ruimte voor een titel. De recorder haalt de [NPO-speellijst](https://www.nporadio2.nl/api/tracks) ongeveer eens per 15 s op. *Piano Man* stond daarin vanaf 08:27:22, maar verscheen pas om 08:28:04. De opname begint met een pakket oudere audio. Voor de tijdlijn heb ik van elke aankomsttijd de al ontvangen audiolengte afgetrokken en de mediaan genomen, met weglating van de eerste 40 s per verbinding.
@@ -86,6 +99,58 @@ python3 tools/survey.py captures/replay/npo2.mp3 > build/overeenkomsten.tsv
 
 De laatste opdracht vergelijkt fragmenten binnen de oorspronkelijke opname. De [zoektijden](data/probes.tsv) verwijzen naar die uitzending. Gebruik voor een nieuwe opname eigen luistertijden. Bij een herverbinding accepteert de voorbereiding alleen delen waarvan de overlappende bytes overeenkomen. Houd opnames met een gat apart.
 
+## Radio 10 terugluisteren
+
+Met `make replay-radio10` controleer je de SHA-256 van de lokale opname, de twee tonen en de terugkeer via de afspeelmotor. De [proef](../core/test/stations_test.cpp) speelt de drie verbindingen na met de [opgenomen titels](data/station-events.tsv) op hun oorspronkelijke byteposities. De tweede en derde verbinding bevatten respectievelijk 374.950 en 241.423 bytes die al eerder binnenkwamen. Radio herkent die overlap. De afspeelklok volgt de audiobytes, inclusief de overgang tussen de verbindingen.
+
+De overgang naar muziek begon op 309,740 s. De speler mikte op 189,197 s. De gesimuleerde externe speler gaf na 190 s het einde aan. De radio kwam op 496,720 s terug en liep zonder sprong door tot 518,680 s, voorbij de aankondiging en het begin van de volgende plaat. De proef zonder opname in `make test` onderzoekt losse tonen, een lege titel, identieke velden tussen spots en een ontbrekend eindsignaal.
+
+Met `make replay-stations` controleer je ook drie handmatige wissels met de echte uitzending en een gesimuleerde externe speler. De uitvoercontrole volgt elk radiomonster tot de overgang, eist stilte tijdens de vervanging en controleert de doorlopende afspeelpositie vanaf de terugkeer. De [controlesommen](data/stations.sha256) horen bij de lokale opnamen.
+
+| Zender | Wat werd overgeslagen | Overgang vanaf | Terug bij |
+|---|---|---:|---|
+| NPO Radio 5 | Tavares | 85,504 s | 261,500 s, vlak voor de eerste zin van de presentator |
+| NPO Klassiek | Sibelius, *De bard* | 50,504 s | 334,500 s, applaus vóór de toelichting |
+| Radio 10 | Billy Ocean | 40,748 s | 159,765 s, de Top 4000-jingle voor Blondie |
+
+Bij de proef met Sibelius is ook de [gepubliceerde speellengte](https://www.npoklassiek.nl/api/tracks) van 10:35 ingevoerd. Radio vroeg om 344,834 s. De vervanging van 330 s bleek lang genoeg doordat de presentator eerder begon. De andere twee proeven gebruiken alleen de titels in de stream. De aparte keuzeproef controleert de tijdschatting met de speellijst van Radio 10.
+
+Dezelfde opdracht speelt de vier [opnamen rond 16.00 uur](break-analysis.md#de-uurwisseling-van-1600-uur) af met de oorspronkelijke intervallen tussen titelvelden. NPO Radio 2 stuurde iedere 64.000 audiobytes een veld, de andere zenders iedere 16.000 bytes. De test controleert alle posities tussen de overgangen, ook in het nieuws en het verkeersbericht. De onderstaande tijden zijn seconden binnen elke opname. De muziekdoelen houden rekening met de vertraging die het vorige nummer al opleverde.
+
+| Zender | Begin van de overgang | Radio terug | Gewenste speelduur |
+|---|---:|---:|---:|
+| Radio 10 vóór het nieuws | 127,660 s | 434,280 s | 308,757 s |
+| Radio 10 na het verkeer | 557,580 s | 790,770 s | 233,260 s |
+| NPO Radio 5 | 138,550 s | 393,090 s | 256,086 s |
+| NPO Radio 2 vóór het nieuws | 202,430 s | 391,730 s | 212,643 s |
+| NPO Radio 2 na het verkeer | 565,990 s | 724,280 s | 210,851 s |
+
+Op Radio 10 liep de uitzending door van 434,280 tot 558,330 s, inclusief de laatste 0,750 s waarin de radio zachter werd. Op NPO Klassiek liep de speler zonder wissel door tot 850,504 s. De grenzen en de timing voor Radio 10 en Radio 5 zijn op deze opname afgesteld. De proef controleert of de speler die overgangen blijft maken.
+
+Voor een nieuwe opname van alle vier de zenders kun je `uv run --no-project tools/capture.py captures/vier --minutes 60 --extra-minutes 60` gebruiken. De recorder bewaart voor alle zenders de audiobytes en ICY-velden. Voor NPO Radio 2 bewaart hij ook de antwoorden van de speellijst.
+
+## Spotify op de Samsung
+
+Deze proef gebruikt de echte Spotify-app en slaat op verzoek het midden van één nummer over. Zet in Spotify Crossfade op 0 s, pauzeer een afspeellijst op de telefoon en kies Spotify in Radio. De test bewaart de eerste schone radio na het blok. Hij controleert de radio-uitvoer zonder die op de luidspreker te zetten. Spotify is hoorbaar. De eerste proef gebruikt hetzelfde fragment van 330 s als de lokale proef. De tweede proef gebruikt live radio en vraagt met de knop om een volgende Spotify-plaat. Begin de live proef buiten een reclameblok.
+
+```sh
+dd if=captures/replay/npo2.mp3 bs=24000 skip=9624 count=330 status=none | adb -d shell -T run-as nl.youp.radio dd of=cache/campaign-test.mp3 bs=65536
+adb -d shell am instrument -w -r -e spotify last15 nl.youp.radio/.SpotifyBreakCheck
+adb -d shell am instrument -w -r -e spotify last15 -e next yes nl.youp.radio/.RadioCheck
+```
+
+De Samsung bood zowel directe links als zoekopdrachten aan de mediasessie aan. Bij de toestelproef startte geen van beide een nummer. De keuze via `skipToQueueItem` startte het gewenste nummer wel. De proef startte Spotify bij 46,720 s in de opname zonder handmatige opdracht. De laatste spot eindigde op 256,687 s. Bij alle drie de proeven begon de radio op 256,750 s, 63 ms na de laatste spot.
+
+| Wachtrij met bekende duur | Doel | Gekozen lengte | Resterend bij pauze | Eerste radio na doorspoelen |
+|---|---:|---:|---:|---:|
+| 22 van 22 | 211,387 s | 212,946 s | 2,989 s | 11,187 s |
+| 8 van 32 | 211,387 s | 221,053 s | 2,889 s | 10,907 s |
+| 13 van 32 | 211,387 s | 228,320 s | 2,889 s | 11,080 s |
+
+De toestelproef spoelt Spotify door tot 15 s voor het einde en voert de opgenomen radio versneld aan. Hij controleert de radiobuffer, de stilte tijdens het nummer en de eerste radio in de teruggaande mix. De gemeten tijd is die van de mediasessie en de radio-uitvoer. De test meet geen geluidsdruk in een auto. De volledige speelduur zonder doorspoelen wordt in de afspeelproeven op de computer gecontroleerd.
+
+Tijdens de live proef begon na de tweede tik een andere Spotify-plaat. Na de opdracht **Naar live** pauzeerde Spotify op 244,031 van 246,840 s. Radio hervatte de uitzending. Beide proeven eindigden met `INSTRUMENTATION_CODE: -1`. De extra beveiliging van de proef hoefde Spotify niet te stoppen. Laat Crossfade in Spotify op 0 s. Bij een eerdere meting met 6 s kondigde Spotify de volgende titel al 5,95 s voor het einde aan.
+
 ## Samsung en Android Auto
 
 De app is getest op een Samsung SM-S938B met Android 17 (API 37). De test in de debugversie gebruikt de Android-mediabrowser en de publieke afspeelknoppen van de service. Hij controleert het zenderoverzicht, de speellijst, de live audio en de beschikbaarheid van alle dertien nummers. Begin buiten de reclame. De test vraagt tijdens het eerste nummer om terug te gaan naar live en controleert de verstreken tijd voordat hij de radio pauzeert en stopt.
@@ -107,7 +172,7 @@ adb -d shell am instrument -w -r nl.youp.radio/.ReplayCheck
 
 In de Samsung-test begon de overgang naar muziek op 46,710 s in dit fragment. De campagne begint op 47,556 s. De drie nummers speelden uit. De eerste radio in de teruggaande mix lag rond 256,792 s, vlak na de laatste spot op 256,687 s. De extra vertraging bedroeg 12,308 s. De tijd op de telefoon is afgeleid uit de blokken van 20 ms en de mp3-frames van 24 ms. De afspeeltest op de computer controleert de precieze positie.
 
-Versie 0.2.0 op dezelfde Samsung gaf bij de herhaling een terugkeer op 256,776 s en 12,324 s extra vertraging. De proef opende hetzelfde fragment ook op 49,920 s, midden in de spot. Met eerdere audio klonk vanaf de eerste 20 ms muziek. Zonder die context kwam de spot door. Op de telefoon komen beide fragmenten uit één bestand. De afzonderlijke live verbindingen worden op de computer getest.
+Bij de herhaling op dezelfde Samsung met versies 0.2.0 en 0.4.0 kwam de radio terug op 256,776 s met 12,324 s extra vertraging. De proef opende hetzelfde fragment ook op 49,920 s, midden in de spot. Met eerdere audio klonk vanaf de eerste 20 ms muziek. Zonder die context kwam de spot door. Op de telefoon komen beide fragmenten uit één bestand. De afzonderlijke live verbindingen worden op de computer getest.
 
 Voor de volgende proef hoeft geen opname naar de telefoon. Begin midden in een uitzending. De test opent de echte gids en stream. Hij vervangt alleen voor deze sessie het huidige programma door muziek.
 
@@ -130,8 +195,8 @@ adb -d forward --no-rebind tcp:5277 tcp:5277 &&
   LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$auto/desktop-head-unit" --headless -c "$auto/config/default_720p.ini" --adb=127.0.0.1:5277
 ```
 
-1. Open Radio in de appkiezer. Kies **Zenders** en **NPO Radio 2**. Controleer titel, artiest, zender, vertraging en filterstand.
-2. Tik tijdens de radio op de muzieknoot. De titel verandert in die van een nummer uit de lokale bibliotheek. Tik tijdens dat nummer op het antennesymbool. De tekst **Na dit nummer live** verschijnt. Het nummer moet blijven spelen.
+1. Open Radio in de appkiezer. Kies **Zenders**. Speel de vier tegels om de beurt af. Ga steeds met de pijl terug. Controleer titel, artiest, zenderlogo, vertraging en filterstand.
+2. Tik tijdens de radio op de muzieknoot. Bij een gekoppelde Spotify-wachtrij verschijnt de knop voor het volgende nummer. Tik daarop en controleer de titelwissel. Tik daarna op het antennesymbool. De tekst **Na dit nummer live** verschijnt. Zonder Spotify speelt een lokaal nummer tot het einde.
 3. Wacht tot de radio terugkomt en pauzeer met de afspeelknop. Laat voor een proef met automatische herkenning de speler zonder handmatige acties door een uurwissel lopen.
 4. In de console van de simulator werken `tap x y`, `screenshot controle.png` en `quit`. De posities hangen af van de indeling die Android Auto kiest. Verwijder daarna alleen de door deze test gemaakte poortkoppeling.
 
@@ -139,4 +204,6 @@ adb -d forward --no-rebind tcp:5277 tcp:5277 &&
 adb -d forward --remove tcp:5277
 ```
 
-Op de verbonden Samsung en de Desktop Head Unit 2.0 voor Linux werkten zenderkeuze, afspelen, pauzeren en de twee extra knoppen. De eerste handmatige proef om 10.37 uur liet *Pop Star* doorlopen toen ik om live radio vroeg. Na de terugkeer zag ik de titel van de uitzending. Bij de volgende proef toonde de auto **Billy Ocean · NPO Radio 2 · Live · Filter aan**. Dit is een test van de geprojecteerde gebruikersinterface en de mediasessie. De luidsprekers van een echte auto en de beoordeling door Google Play vallen buiten deze meting.
+Op de verbonden Samsung en de Desktop Head Unit 2.0 voor Linux pasten de vier tegels op één scherm. Bij de laatste controle om 15.41 uur klopten de logo’s en titels bij iedere wissel. Radio 10 speelde *The Worker*, NPO Radio 5 gaf *Magical Mystery Tour* door, NPO Klassiek *Winterdromen* en NPO Radio 2 *Treat People With Kindness*. Tijdens de proef met de twee knoppen maakte de muzieknoot bij Radio 10 plaats voor ⏭. Het Spotify-nummer veranderde van *By Your Side* naar *Like a Tattoo*. De pauzeknop pauzeerde beide mediasessies.
+
+De eerste handmatige proef om 10.37 uur liet *Pop Star* doorlopen toen ik om live radio vroeg. Na de terugkeer zag ik de titel van de uitzending. Bij de volgende proef toonde de auto **Billy Ocean · NPO Radio 2 · Live · Filter aan**. Dit is een test van de geprojecteerde gebruikersinterface en de mediasessie. De luidsprekers van een echte auto en de beoordeling door Google Play vallen buiten deze meting.

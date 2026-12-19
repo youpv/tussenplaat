@@ -27,8 +27,11 @@ internal class Stream(
     private val publish: (NowPlaying) -> Unit,
 ) {
     private val radio = NativeRadio(station.id)
+    private val selection = SpotifySelection(station.id == "klassiek", radio::rank)
     private val source = MusicHandoff(radio, transferFocus, pauseFromSource) {
-        ExternalPlayer.spotify(context, it)
+        ExternalPlayer.spotify(context, it) { current, queue ->
+            selection.choose(current, queue).also { prepareSpotify(queue) }
+        }
     }
     private val main = Handler(Looper.getMainLooper())
     // Audio output, stream and playlist occupy three workers. The history
@@ -45,6 +48,7 @@ internal class Stream(
     @Volatile private var libraryError = false
     @Volatile private var firstPacketAt = 0L
     private val library = MusicLibrary(context)
+    private var spotifyEnabled = false
     private val guide = ProgrammeGuide(context, station)
     private var selected = emptyList<Programme>()
     @Volatile private var awaitingGuide = guide.ignored.isNotEmpty() &&
@@ -52,6 +56,13 @@ internal class Stream(
 
     init {
         configure()
+        workers.execute {
+            try {
+                selection.load(context.assets.open("spotify.tsv").reader())
+            } catch (error: IOException) {
+                Log.w("Radio", "Spotify-lijst niet beschikbaar", error)
+            }
+        }
         reload()
         workers.execute { background { readStream() } }
         workers.execute { background { readPlaylist() } }
@@ -70,6 +81,23 @@ internal class Stream(
                 main.postDelayed(this, 500)
             }
         })
+    }
+
+    private fun prepareSpotify(queue: List<SpotifyChoice>? = null) {
+        if (!spotifyEnabled || closed) return
+        workers.execute {
+            try {
+                val upcoming = queue ?: ExternalSpotifySource(context).run {
+                    if (!hasAccess()) return@execute
+                    val port = session() ?: return@execute
+                    if (port.snapshot()?.local != true) return@execute
+                    port.queue()
+                }
+                selection.prepare(upcoming) { !closed && context.settings.getBoolean(SPOTIFY_SOURCE, false) }
+            } catch (_: SecurityException) {
+                // Access was revoked between getting the session and reading its queue.
+            }
+        }
     }
 
     private fun background(work: () -> Unit) {
@@ -170,6 +198,7 @@ internal class Stream(
             try {
                 val tracks = request.inputStream.bufferedReader().use { station.parse(it.readText()) }
                 if (tracks != previous) {
+                    selection.onAir(tracks)
                     for (track in tracks) {
                         val local = CoverProvider.local(context, track.artwork, load = false)
                         radio.metadata(track.artist, track.title, local, track.startMs, track.endMs)
@@ -186,7 +215,7 @@ internal class Stream(
             } finally {
                 request.disconnect()
             }
-            Thread.sleep(20_000)
+            Thread.sleep(if (station.id == "radio10") 60_000 else 20_000)
         }
     }
 
@@ -253,8 +282,13 @@ internal class Stream(
 
     fun configure() {
         val o = Options(context.settings)
-        radio.configure(o.lookahead, o.ads, o.news, o.talk)
-        source.configure(context.settings.getBoolean(SPOTIFY_SOURCE, false))
+        radio.configure(o.lookahead, o.ads && station.autoAds, o.news && station.newsAndTalk, o.talk && station.newsAndTalk)
+        val requested = context.settings.getBoolean(SPOTIFY_SOURCE, false)
+        source.configure(requested)
+        if (spotifyEnabled != requested) {
+            spotifyEnabled = requested
+            if (requested && !paused) prepareSpotify()
+        }
         updateProgrammes()
     }
 
@@ -277,13 +311,16 @@ internal class Stream(
     fun play() {
         source.play()
         paused = false
+        prepareSpotify()
     }
     fun pause() {
         paused = true
         source.pause()
     }
     fun duck(quiet: Boolean) { outputGain = if (quiet) .2f else 1f }
-    fun skip() = radio.skip()
+    fun skip() {
+        if (!paused && !source.next()) radio.skip()
+    }
     fun live() = radio.live()
     fun close() {
         closed = true

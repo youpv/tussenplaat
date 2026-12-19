@@ -97,6 +97,32 @@ Samples Mp3::decode(Bytes data, bool eof, const Packet& onPacket) {
     return result;
 }
 
+// Icecast sent "Muziekcafé" with a single Latin-1 E9. Keep complete UTF-8
+// sequences intact and promote single legacy bytes before matching the guide.
+static std::string icyTitle(std::string_view text) {
+    std::string out;
+    for (size_t i = 0; i < text.size();) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        const size_t count = c < 0x80 ? 1 : c < 0xc2 || c > 0xf4 ? 0 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
+        bool valid = count && i + count <= text.size();
+        for (size_t j = 1; valid && j < count; ++j) {
+            const auto part = static_cast<unsigned char>(text[i + j]);
+            valid = part >= 0x80 && part < 0xc0;
+            if (j == 1 && ((c == 0xe0 && part < 0xa0) || (c == 0xed && part >= 0xa0) ||
+                           (c == 0xf0 && part < 0x90) || (c == 0xf4 && part >= 0x90))) valid = false;
+        }
+        if (valid) {
+            out.append(text.substr(i, count));
+            i += count;
+        } else {
+            out.push_back(char(0xc0 | (c >> 6)));
+            out.push_back(char(0x80 | (c & 63)));
+            ++i;
+        }
+    }
+    return out;
+}
+
 void Icy::feed(Bytes data, const std::function<void(Bytes)>& onAudio,
                const std::function<void(std::string)>& onTitle) {
     if (interval == 0) {
@@ -124,7 +150,7 @@ void Icy::feed(Bytes data, const std::function<void(Bytes)>& onAudio,
                 if (begin != std::string::npos) {
                     const size_t start = begin + key.size();
                     const size_t end = metadata.find("';", start);
-                    if (end != std::string::npos) onTitle(metadata.substr(start, end - start));
+                    if (end != std::string::npos) onTitle(icyTitle(std::string_view(metadata).substr(start, end - start)));
                 }
                 metadata.clear();
                 remaining = interval;
