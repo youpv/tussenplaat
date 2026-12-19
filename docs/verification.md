@@ -1,5 +1,24 @@
 # De speler testen
 
+## Resultaat op de uitzending van 19 december
+
+De eerste twee uur dienden voor de afstelling. Daarna volgde de gemiste campagne van 10.57 uur. De derde rij begint om 11:51:08, na het vastleggen van de aangepaste reclameherkenning in `07a934c`. De opname rond 12 en 13 uur kwam pas daarna binnen. Deze indeling geldt voor reclame. De afbakening van de optionele nieuwsfunctie en de programmafilter zijn later nog aangepast.
+
+| Uitzending | Blokken gevonden | Precisie in tijd | Recall in tijd | Verloren presentatie | Doorgelaten reclame |
+|---|---:|---:|---:|---:|---:|
+| Afstelling, eerste 2 uur | 4/4 | 98,427% | 100% | 0 van 1.319,510 s | 0 van 628,220 s |
+| Herhaling met de gemelde spot | 2/2 | 99,417% | 100% | 0 van 956,574 s | 0 van 454,197 s |
+| Latere uitzending | 4/4 | 98,822% | 100% | 0 van 2.764,854 s | 0 van 837,466 s |
+| Samen | 10/10 | 98,832% | 100% | 0 van 5.040,938 s | 0 van 1.919,883 s |
+
+De standaardinstellingen gaven 100% precisie en recall per blok. Er waren geen extra blokken, 0% onterechte skips tijdens gesprekken en 0 s verlies van het NOS Journaal. De gelabelde presentatie omvat ook interviews en sketches voor publiek. De lagere precisie in tijd komt vooral doordat de speler de Ster-stem en het fluitje ook overslaat. De luisterlabels komen van één zaterdag. Nieuwe campagnes zonder herkenbaar geluid blijven een risico.
+
+De opname van 17.648,832 s leverde 19 volledig afgespeelde nummers en tien overgangen terug naar radio op. Bij 750.807.936 ongemengde stereosamples was het verschil met de uitzending nul. De speler had geen haperingen en eindigde 29,93 s achter de ingestelde buffer. De aparte afspeelproeven telden 70 gevallen, 268 hele nummers en 87 gecontroleerde overgangen naar radio. Geen nummer werd afgebroken.
+
+De aparte nieuwsstand herkende 99,959% van het gelabelde nieuws. Bij lange aankondigingen over de NOS-muziek verdween ook 25,528 s presentatie. De presentatiestand herkende 83,790% van de gesprekken en liet het volledige nieuws staan. Beide opties staan standaard uit.
+
+Bij 396 keuzes op basis van 39 platen uit de uitzending pasten 388 keuzes bij de genrecombinaties uit de test. De gemiddelde absolute verschillen waren 8,5 jaar, 14,8 bpm en 0,050 op de energieschaal van 0 tot 1. In de Top 2000-proef vielen alle 66 keuzes binnen rock of pop. De verschillen waren 5,6 jaar, 17,1 bpm en 0,112 energie. Bij een proef van twee uur na de laatste plaat van de ochtend koos de speler 64 nummers uit acht passende titels. De zes laatst gespeelde nummers kwamen bij de volgende keuze niet terug.
+
 ## Met de gegevens uit de repo
 
 Voer de opdrachten uit vanuit de hoofdmap met Make, een C++20-compiler en Python 3. De [metingen](data/signals.tsv) bevatten de scores van de geluidsherkenning in tijdvolgorde en per meting het soort titel dat de zender op dat moment doorgaf. De [luisterlabels](data/annotations.tsv) zijn de referentie voor de beoordeling. Ze sturen de detector niet aan.

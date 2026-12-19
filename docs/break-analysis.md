@@ -18,13 +18,16 @@ Een blok loopt van de eerste spot tot de gitaar na de laatste. Stiltes en korte 
 | 11:04:23 | 11:08:28 | LOI tot Veneta | 16 | 245,066 s |
 | 11:56:25 | 11:59:50 | Kwantum tot Volero | 16 | 204,968 s |
 | 12:02:53 | 12:05:55 | Vandebron tot Stihl | 12 | 181,172 s |
+| 12:55:36 | 12:58:53 | Designer Outlet tot Eye Wish | 13 | 197,056 s |
+| 13:02:04 | 13:06:18 | ABN AMRO MeesPierson tot Lundify | 15 | 254,270 s |
 
 **Afstelling.** In de eerste twee uur duurden de vier blokken samen 628,220 s. Het minimum was 102,985 s, de mediaan 157,078 s en het maximum 211,080 s. Het tweede blok was de ene keer 24 s korter en de andere keer bijna 24 s langer dan het eerste. De speler gebruikt daarom voor beide één eerste schatting van 157,078 s. Hij trekt de al opgebouwde vertraging daarvan af bij de muziekkeuze. Het echte eindsignaal bepaalt waar de radio verdergaat.
 
 - **09.00 uur**. Tussen de blokken zit 147,765 s. De dj neuriet, noemt de tijd en kondigt de nieuwslezer aan. Vanaf 09:00:21 hoor je het NOS Journaal en het weer. Meteen erna komt de tweede Ster-intro.
 - **10.00 uur**. De tussenruimte duurt 218,150 s. Het journaal begint om 09:59:49. Na het weer volgt om 10:01:54 de ANWB. Vanaf 10:02:41 praat de dj nog 27 s met de verslaggever.
 - **12.00 uur**. Tussen de blokken zit 183,620 s. Tijdens de wissel naar *Spijkers met Koppen* duurt de aankondiging over de NOS-muziek bijna 20 s. De nieuwslezer begint om 12:00:13. Na het verkeer volgt direct een programmajingle van 4,839 s en dan Ster.
-- **Halve uren**. Het nieuws begint om 08:33:01 en 09:29:10 zonder omliggende spots. Om 10.30 uur en 11.30 uur speelt er muziek. Om 11:32:03 begint een orkestfragment voor een prijsvraag.
+- **13.00 uur**. De tussenruimte duurt 191 s. De nieuwslezer begint om 12:59:17. Na het verkeer begint de Ster-gitaar al onder de programmajingle. Midden in de laatste spot valt 1,43 s stilte. Vóór de slotgitaar valt nog eens 1,09 s stilte. Stilte is dus geen betrouwbaar eindsignaal.
+- **Halve uren**. Het nieuws begint om 08:33:01 en 09:29:10 zonder omliggende spots. Om 10.30 uur en 11.30 uur speelt er muziek. Om 11:32:03 begint een orkestfragment voor een prijsvraag. Om 12.30 uur gaat een gesprek over politiek verder.
 - **Korte pauzes**. Na de Spice Girls praat de dj om 08:55:03 nog 14 s. Na Son Mieux hoor je om 09:16:15 een gezongen opener van 13 s. De programmanaam staat 18,67 s in beeld.
 
 ## Welke geluiden werken
