@@ -138,18 +138,24 @@ void MusicMeter::feed(Audio samples) {
         highSum += high * high;
         bassSum += bass * bass;
         peak = std::max(peak, float(std::max(std::abs(int(s.left)), std::abs(int(s.right)))) / 32768);
-        if (++count < rate / 100) continue;
+        if (++count < step) continue;
 
-        auto onset = [](double energy, float& prev) {
-            float value = std::log(float(energy) + .002f);
-            float increase = std::max(0.f, value - prev);
-            prev = value;
-            return std::min(increase, 3.f);
+        // Sample 10 ms attack windows every 2 ms. All five possible alignments
+        // of a 24 ms MP3 packet then contribute to each beat estimate.
+        auto onset = [this](double energy, auto& band) {
+            auto& current = band[ticks % phases];
+            current.power = energy;
+            double power = 0;
+            for (const auto& bin : band) power += bin.power;
+            const float value = std::log(float(power) + .002f);
+            const float rise = value - current.logPower;
+            current.logPower = value;
+            return std::clamp(rise, 0.f, 3.f);
         };
-        const float rise = .45f * onset(highSum, lastHigh) + .35f * onset(bassSum, lastBass) +
-                           .20f * onset(sum, lastFull);
-        // Keep at most one minute for periodicity. Drop the opening fade and DJ back-announcement.
-        if (ticks >= 800 && envelope.size() < 6000) envelope.push_back(rise);
+        // Omit the opening fade and measure the next minute.
+        if (ticks >= 800 * phases && envelope.size() < 6000 * phases)
+            envelope.push_back(.45f * onset(highSum, highs) + .35f * onset(bassSum, lows) +
+                               .20f * onset(sum, full));
         total += sum;
         totalHigh += highSum;
         ++ticks;
@@ -159,16 +165,16 @@ void MusicMeter::feed(Audio samples) {
 }
 
 Vibe MusicMeter::measure(Vibe tags) const {
-    if (envelope.size() < 600 || total < 1e-4) return tags;
+    if (envelope.size() < 600 * phases || total < 1e-4) return tags;
     const auto n = static_cast<int>(envelope.size());
     std::array<float, 202> correlation{};
     float average = 0;
     for (float v : envelope) average += v / n;
     for (int lag = 0; lag <= 201; ++lag) {
         float sum = 0;
-        for (int i = lag; i < n; ++i)
-            sum += (envelope[i] - average) * (envelope[i - lag] - average);
-        correlation[lag] = sum / (n - lag);
+        for (int i = lag * phases; i < n; ++i)
+            sum += (envelope[i] - average) * (envelope[i - lag * phases] - average);
+        correlation[lag] = sum / (n - lag * phases);
     }
     float strongest = 0;
     float tempo = 0;
@@ -204,7 +210,7 @@ Vibe MusicMeter::measure(Vibe tags) const {
 
 float MusicMeter::gain() const {
     if (ticks == 0 || peak == 0) return 1;
-    return std::min({1.8f, .98f / peak, .15f / float(std::sqrt(total / (ticks * 480)))});
+    return std::min({1.8f, .98f / peak, .15f / float(std::sqrt(total / (ticks * step)))});
 }
 
 std::optional<Song> scanSong(const std::string& path, Track track) {

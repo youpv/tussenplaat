@@ -64,11 +64,12 @@ replay: build/replay build/recording_test
 
 # These checks need the privately held audio. make test only needs the published measurements.
 verify-capture: build/fingerprints build/measure build/profile
+	sha256sum -c docs/data/comparison.sha256
 	cmp captures/replay/events.tsv docs/data/events.tsv
 	python3 -c 'import json; print(json.load(open("docs/data/capture.json"))["sha256"], " captures/replay/npo2.mp3")' | sha256sum -c -
 	./build/fingerprints captures/replay/npo2.mp3 captures/live/538-00.mp3 > build/npo2.inc
 	cmp build/npo2.inc core/src/npo2.inc
 	./build/measure captures/replay > build/signals.tsv
 	cmp build/signals.tsv docs/data/signals.tsv
-	python3 tools/history.py --out build/history.tsv
+	python3 tools/history.py --check-tempo --out build/history.tsv
 	cmp build/history.tsv docs/data/history.tsv

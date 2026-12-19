@@ -4,6 +4,7 @@ import csv
 import datetime as dt
 import json
 from pathlib import Path
+import statistics
 import subprocess
 import urllib.request
 from zoneinfo import ZoneInfo
@@ -40,7 +41,7 @@ def chart_samples(folder):
         yield ["top2000", item["broadcastTime"], track["artist"], track["title"], bpm, energy, source]
 
 
-def radio_samples(replay, annotations):
+def radio_samples(replay, annotations, check_tempo):
     audio = replay / "npo2.mp3"
     # A title can remain on screen throughout an ad. Only use music that was
     # on air for at least half the listed slot as a reference for the vibe test.
@@ -75,6 +76,8 @@ def radio_samples(replay, annotations):
                 continue
             selected.pop()
         selected.append(start)
+    deviations = []
+    stable = 0
     for start in selected:
         end, artist, title = tracks[start]
         a, b = (start - origin)/1000, (end - origin)/1000
@@ -86,8 +89,23 @@ def radio_samples(replay, annotations):
         if end_byte > audio.stat().st_size:
             continue
         bpm, energy = profile(audio, artist, begin_byte, end_byte)
+        if check_tempo and end_byte - begin_byte >= 73 * 24_000:
+            # Shift the same song by up to 1.992 s, keeping the duration fixed.
+            tempos = []
+            for packets in (0, 1, 2, 10, 42, 83):
+                offset = begin_byte + packets * 576
+                tempos.append(float(profile(audio, artist, offset, offset + 71 * 24_000)[0]))
+            deviations.append(statistics.pstdev(tempos))
+            stable += max(tempos) - min(tempos) <= 10
         time = dt.datetime.fromtimestamp(start/1000, LOCAL)
         yield ["npo2", time.isoformat(), artist, title, bpm, energy, "icecast"]
+    if check_tempo:
+        if not deviations:
+            raise ValueError("No complete 73 s radio clips")
+        print(f"Tempo: {stable}/{len(deviations)} within 10 bpm over six offsets, "
+              f"mean standard deviation {statistics.mean(deviations):.3f} bpm")
+        if stable < .90 * len(deviations):
+            raise ValueError("Unstable tempo on more than one in ten recordings")
 
 
 if __name__ == "__main__":
@@ -96,9 +114,10 @@ if __name__ == "__main__":
     args.add_argument("--chart", type=Path, default=Path("captures/top2000"))
     args.add_argument("--annotations", type=Path, default=Path("docs/data/annotations.tsv"))
     args.add_argument("--out", type=Path, default=Path("docs/data/history.tsv"))
+    args.add_argument("--check-tempo", action="store_true")
     options = args.parse_args()
     with options.out.open("w") as f:
         writer = csv.writer(f, delimiter="\t", lineterminator="\n", quoting=csv.QUOTE_NONE, escapechar="\\")
         writer.writerow(["set", "start", "artist", "title", "bpm", "energy", "source"])
         writer.writerows(chart_samples(options.chart))
-        writer.writerows(radio_samples(options.replay, options.annotations))
+        writer.writerows(radio_samples(options.replay, options.annotations, options.check_tempo))

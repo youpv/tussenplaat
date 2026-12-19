@@ -1,7 +1,7 @@
 {
   "start": "2026-12-19T08:16:08.415000+01:00",
-  "duration": 11528.832,
-  "sha256": "36f91454adb2af475a7cb4476f63b22f384bd6d58bf25c79b4dd0a7207697250",
+  "duration": 13971.504,
+  "sha256": "e27ad073614e611d4d1306872cd00193f9152f9458d340cdbe9b19e9bb5c9d5e",
   "parts": [
     {
       "path": "2026-12-19/npo2-00.mp3",
@@ -18,12 +18,12 @@
     {
       "path": "live/npo2-00.mp3",
       "offset": 36820224,
-      "size": 239871744,
+      "size": 298495872,
       "overlap": 0
     }
   ],
-  "clocks": 1070,
-  "medianAbsoluteErrorMs": 131.3,
-  "apiRequests": 764,
+  "clocks": 1299,
+  "medianAbsoluteErrorMs": 131.7,
+  "apiRequests": 925,
   "apiErrors": 0
 }

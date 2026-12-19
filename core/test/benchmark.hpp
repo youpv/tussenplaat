@@ -122,7 +122,9 @@ inline std::vector<Measurement> signals() {
 
 inline void report(const Intervals& predictions, Frame last) {
     constexpr Frame calibration = 7200LL*rate;
-    constexpr Frame regression = 10800LL*rate;
+    // 11:51:08 local time, after both the campaign detector and the
+    // Android startup change were committed, before the next break.
+    constexpr Frame regression = 12900LL*rate;
     evaluate(predictions, 0, calibration, "Calibration");
     if (last > calibration + rate*60)
         evaluate(predictions, calibration, std::min(last,regression), "Regression");

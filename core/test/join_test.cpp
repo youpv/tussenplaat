@@ -122,14 +122,15 @@ void paired(const std::string& mainPath, const std::string& historyPath, Frame f
         } else if (got) ++incorrect;
     };
     for (auto section : labels("ad"))
-        for (auto at = section.begin+rate; at+rate < section.end; at+=5*rate) listen(at,true);
+        for (auto at = section.begin+rate; at+rate < section.end; at+=rate) listen(at,true);
     for (auto type : {"news", "dj"})
         for (auto section : labels(type))
             if (section.end-section.begin > 3*rate) listen((section.begin+section.end)/2,false);
     std::cout << "Paired NPO bursts: " << matched << "/" << total << " aligned, "
               << inside << " ad starts, " << missedAlone << " missed alone, " << missed
               << " missed with history, " << incorrect << " false skips on talk/news\n";
-    CHECK(total > inside && inside > 0 && missed < missedAlone && incorrect == 0);
+    CHECK(total > inside && inside > 0 && matched == total);
+    CHECK(missed == 0 && missed < missedAlone && incorrect == 0);
 }
 
 } // namespace

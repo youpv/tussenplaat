@@ -42,6 +42,7 @@ private:
     };
     std::array<Peak, static_cast<int>(Cue::speech)> peaks{};
     Frame lastPing = 0, lastExit = -100 * rate, weatherEnd = openEnd, campaignEnd = openEnd;
+    Frame lastNewsEnd = 0;
     Frame unmatchedTail = -100 * rate;
     Frame speechSince = 0, quietSince = 0, songSince = 0;
     int voiced = 0;
@@ -53,7 +54,9 @@ private:
     }
 
     void closeNews(Frame at) {
+        if (!breaks.active(Content::news)) return;
         breaks.finish(Content::news, at);
+        lastNewsEnd = at;
         weatherEnd = openEnd;
     }
 
@@ -134,7 +137,8 @@ private:
             break;
         }
         case Cue::weather:
-            if (s.score >= 310 && breaks.active(Content::news)) weatherEnd = now + ms(10900);
+            // The two standalone bulletins ended 11.076 and 11.800 s later.
+            if (s.score >= 310 && breaks.active(Content::news)) weatherEnd = now + ms(11438);
             break;
         case Cue::traffic:
             if (s.score >= 420) closeNews(now - ms(1480));
@@ -166,7 +170,9 @@ private:
             return;
         }
         if (const auto* news = breaks.active(Content::news)) {
-            if (now >= weatherEnd) closeNews(weatherEnd);
+            // Give the ANWB ident time to replace the estimate with its
+            // measured start. Its recognition window alone takes 1.48 s.
+            if (now - ms(3500) >= weatherEnd) closeNews(weatherEnd);
             else if (songSince && now - songSince > ms(3000) && now > news->begin)
                 closeNews(songSince);
             else if (now - news->begin > ms(190000)) closeNews(now);
@@ -178,7 +184,8 @@ private:
         if (programme && s.score >= 1050) {
             if (!voiced) speechSince = now;
             quietSince = 0;
-            if (++voiced == 4) breaks.begin(Content::talk, std::max(lastExit, speechSince - ms(1800)));
+            if (++voiced == 4)
+                breaks.begin(Content::talk, std::max({lastExit, lastNewsEnd, speechSince - ms(1800)}));
         } else {
             if (!quietSince) quietSince = now;
             if (!programme || now - quietSince >= ms(1500)) closeTalk(quietSince - ms(1000));

@@ -50,8 +50,12 @@ int main() {
     const auto dj = benchmark::labels("dj");
     const auto newsRecall = double(benchmark::overlap(news,nos)) / benchmark::length(nos);
     const auto talkRecall = double(benchmark::overlap(talk,dj)) / benchmark::length(dj);
-    std::cout << "Optional news recall " << newsRecall*100 << "%, presentation recall " << talkRecall*100 << "%\n";
+    std::cout << "Optional news recall " << newsRecall*100 << "%, "
+              << benchmark::seconds(benchmark::overlap(news,dj)) << " s of presentation included. "
+              << "Presentation recall " << talkRecall*100 << "%, "
+              << benchmark::seconds(benchmark::overlap(talk,nos)) << " s of news included\n";
     CHECK(newsRecall >= .90 && talkRecall >= .65);
+    CHECK(benchmark::overlap(talk, news) == 0);
     CHECK(benchmark::overlap(talk, nos) < benchmark::length(nos)*.05);
     campaignCheck(input);
 }

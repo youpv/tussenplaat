@@ -16,25 +16,38 @@ Een tweede decoder leest beide bronnen van begin tot eind. De [controle](../core
 
 De [muziekproef](../core/test/vibe_test.cpp) gebruikt de [speelgeschiedenis](data/history.tsv) en de laatste negen platen van de [Top 2000 van 2025](https://www.nporadio2.nl/api/charts/npo-radio-2-top-2000-van-2025-12-25). De eerste proef begint na vier titels. Daarna schuift het venster telkens één titel op. De speler vergelijkt iedere beschikbare plaat met de recente stijl, periode, het tempo en de energie, voor de verwachte én alle gemeten bloklengtes. De controle vergelijkt de gekozen plaat met het gemiddelde van de bibliotheek. Dat meet de aansluiting op de gekozen kenmerken. Hoe iemand een overgang beleeft blijft persoonlijk.
 
+Van de negen Top 2000-nummers hadden er vier een geluidsfragment bij NPO. Bij de overige vijf gebruikt de proef het profiel van de artiest. De [herkomst per titel](data/history.tsv) staat in de laatste kolom. De test geeft happy hardcore, gabber, hardstyle, techno en een popnummer van 182 bpm een gunstige speelduur en een passend jaartal. Geen van die vijf komt door de selectie.
+
 ## Met de originele opname
+
+De mp3-stream bevat 24.000 audiobytes per seconde. ICY geeft om de 64.000 bytes ruimte voor een titel. De recorder haalt de [NPO-speellijst](https://www.nporadio2.nl/api/tracks) ongeveer eens per 15 s op. *Piano Man* stond daarin vanaf 08:27:22, maar verscheen pas om 08:28:04. De opname begint met een pakket oudere audio. Voor de tijdlijn heb ik van elke aankomsttijd de al ontvangen audiolengte afgetrokken en de mediaan genomen, met weglating van de eerste 40 s per verbinding.
 
 De mp3’s van de radio staan alleen op de meetcomputer. De [opnamegegevens](data/capture.json) vermelden de delen, de overlap in bytes en de SHA-256 van het samengevoegde bestand. De afspeeltest leest de echte audio en voegt de ICY-velden op de oorspronkelijke byteposities in. De speellijst komt pas beschikbaar op het moment dat de opnamecomputer het antwoord van NPO binnenkreeg.
 
 ```sh
 make -j2 verify-capture
 make -j2 replay
+make -j2 replay-joins
 ```
 
 De eerste opdracht controleert de hash en maakt de vingerafdrukken, detectiescores en muziekmetingen opnieuw. De tweede speelt de uitzending met de standaardinstellingen af door dezelfde C++-code die de telefoon aanroept. Iedere stap voert 20 ms radio aan en vraagt 20 ms stereogeluid op. De controle eindigt bij de laatste uitgegeven radiosample, omdat de speler altijd een stukje vooruitkijkt.
 
+Bij de tempocontrole begint hetzelfde fragment van 71 s op zes plaatsen, met 0, 1, 2, 10, 42 en 83 mp3-frames verschil. Bij de eerste 39 platen versprong de oude schatting zes keer meer dan 10 bpm. Bij *On My Soul* telde de speler soms 65 en soms 130 bpm. Een mp3-frame duurt 24 ms. De speler meet nu elke 2 ms hoeveel het volume in 10 ms stijgt. Zo wegen alle vijf mogelijke posities van de framegrens mee. Bij dezelfde 39 platen bleef het verschil steeds onder 10 bpm. Dit meet de herhaalbaarheid. Een regelmatige dubbele of halve tel kan nog steeds een verkeerd tempo geven.
+
 De precisie per seconde is het aantal terecht overgeslagen reclameseconden gedeeld door alle overgeslagen seconden. Ook de overgeslagen Ster-jingle drukt deze score. De recall deelt dezelfde teller door de werkelijke reclameduur. Een blok telt als gevonden bij een unieke overeenkomst met minimaal de helft van het gelabelde blok. Het percentage onterecht overgeslagen presentatietijd gebruikt alleen de handmatig gelabelde dj-fragmenten als noemer. Nieuwstijd en doorgelaten reclame staan apart in seconden.
+
+## Afstemmen midden in een blok
+
+De [opstartproef](../core/test/join_test.cpp) zonder opnames begint elke seconde met een lege detector. Per start voert hij alleen signalen in die volledig binnen de beschikbare audio vallen. Bij de tweede meting ziet de detector ook de voorafgaande 21,5 s, zonder titel. De proef telt of de eerste hoorbare sample binnen een spot, presentatie of journaal valt. Een gemiste start telt hier één keer. In de doorlopende afspeelproef telt de tijd in seconden.
+
+`make replay-joins` gebruikt twee echte, afzonderlijk gecodeerde live opnames en de afspeelmotor van de app. Frame 0 van de 96 kbps-opname komt overeen met mp3-frame 451.913 van de 192 kbps-opname. Dat is 10.845,912 s na het begin. De controle gebruikt de gemeten onderlinge voorsprong van 903 mp3-frames bij het verbinden. Elke seconde binnen een reclameblok begint een nieuwe sessie, vanaf één seconde na de eerste spotgrens. Ook het midden van ieder gesprek en bulletin langer dan drie seconden komt aan bod. Bij radio vergelijkt de test de eerste 20 ms per sample met de 192 kbps-bron.
 
 ## Zelf een uitzending opnemen
 
 Kies voor elke opname een nieuwe map. Voor de onafhankelijke vergelijking van herkenningsgeluiden zijn ook FFmpeg en NumPy nodig. De code bewaart de Icecast- en speellijstgegevens naast de muziek.
 
 ```sh
-python3 tools/capture.py captures/nieuw --minutes 180 --compare-minutes 45
+python3 tools/capture.py captures/nieuw --minutes 180 --compare-minutes 45 --history-minutes 60
 python3 tools/prepare.py captures/nieuw-samen captures/nieuw
 make -j2 build/measure
 ./build/measure captures/nieuw-samen > captures/nieuw-samen/signals.tsv
@@ -63,6 +76,8 @@ adb -d shell am instrument -w -r nl.youp.radio/.ReplayCheck
 ```
 
 In de Samsung-test begon de overgang naar muziek op 46,710 s in dit fragment. De campagne begint op 47,556 s. De drie nummers speelden uit. De eerste radio in de teruggaande mix lag rond 256,792 s, vlak na de laatste spot op 256,687 s. De extra vertraging bedroeg 12,308 s. De tijd op de telefoon is afgeleid uit de blokken van 20 ms en de mp3-frames van 24 ms. De afspeeltest op de computer controleert de precieze positie.
+
+De uitgebreidere versie van deze proef opent hetzelfde fragment ook op 49,920 s, midden in de spot. Hij vergelijkt de eerste uitvoer met en zonder eerdere audio. Op de telefoon komen beide fragmenten uit één bestand. De afzonderlijke live verbindingen worden op de computer getest.
 
 Voor de [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu) heb je een telefoon met USB-foutopsporing en een werkende Android Auto-testserver nodig. Start de server in de ontwikkelaarsopties van Android Auto. De telefoon moet de lokaal geïnstalleerde media-app kunnen tonen. Kijk bij een ontbrekende app naar de instelling voor onbekende bronnen in die ontwikkelaarsopties. Voor distributie via Google Play geldt de [controle voor auto-apps](https://developer.android.com/training/cars/distribute).
 

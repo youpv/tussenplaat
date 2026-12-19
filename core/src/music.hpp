@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio.hpp"
+#include <array>
 #include <deque>
 #include <optional>
 
@@ -42,7 +43,10 @@ public:
     float gain() const;
 private:
     int count = 0;
-    float previous = 0, bass = 0, lastHigh = 0, lastBass = 0, lastFull = 0;
+    static constexpr int phases = 5, step = rate / (100 * phases);
+    struct Band { double power = 0; float logPower = 0; };
+    std::array<Band, phases> highs{}, lows{}, full{};
+    float previous = 0, bass = 0;
     double sum = 0, highSum = 0, bassSum = 0, total = 0, totalHigh = 0;
     float peak = 0;
     size_t ticks = 0;

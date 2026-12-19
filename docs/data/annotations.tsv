@@ -1,14 +1,14 @@
 start_s	end_s	label	time	description
-238.600	245.800	station	08:20:07.015	Er is maar één. NPO Radio 2. Annie Lennox > Bruno Mars
-408.200	480.300	dj	08:22:56.615	Gesprek over de tour van Bruno Mars en de overgang naar Avril Lavigne. Vanaf 451 muziekbedding.
-668.000	676.000	station	08:27:16.415	De T van Tannaz en NPO Radio 2 > Piano Man
-1005.350	1012.900	dj	08:32:53.765	Introductie NOS na Piano Man
-1012.900	1016.000	newsIntro	08:33:01.315	ruis, laag op 62 Hz, 277/310/277/495/467/371 Hz, 1109Hz piep van 1015.1-1015.9
-1012.900	1112.700	news	08:33:01.315	Intro NOS vanaf 1012.90, laatste nieuws onderbreking 1100.2 dan weer t/m 1108.4, bed en dankwoord vanaf 1108.9, afsluiter ruis en 440/587Hz vanaf 1110.6
-1112.750	1143.000	dj	08:34:41.165	Spel Het Geheel, vraag over champagne, over muziekbed
-1143.000	1148.400	station	08:35:11.415	NPO Radio 2 gezongen
-1148.500	1157.100	dj	08:35:16.915	Appen voor spel
-1157.100	1171.000	promo	08:35:25.515	NPO Radio 2 nieuwe Nederlandse muziek > Di-rect
+238.600	245.800	station	08:20:07.015	Gezongen ‘Er is maar één. NPO Radio 2’ tussen Annie Lennox en Bruno Mars.
+408.200	480.300	dj	08:22:56.615	Gesprek over de tour van Bruno Mars en de overgang naar Avril Lavigne. Vanaf 451 s praat de dj over muziek.
+668.000	676.000	station	08:27:16.415	De T van Tannaz en NPO Radio 2, voor Piano Man.
+1005.350	1012.900	dj	08:32:53.765	Aankondiging van het NOS Journaal na Piano Man.
+1012.900	1016.000	newsIntro	08:33:01.315	Ruis, laag op 62 Hz, een reeks rond 277, 310, 277, 495, 467 en 371 Hz en een piep op 1109 Hz van 1015,1 tot 1015,9 s.
+1012.900	1112.700	news	08:33:01.315	De weerjingle begint op 1100,2 s. De afkondiging vanaf 1110,6 s bevat ruis en tonen op 440 en 587 Hz.
+1112.750	1143.000	dj	08:34:41.165	Vraag over champagne in het spel Het Geheel. De dj praat over de muziek.
+1143.000	1148.400	station	08:35:11.415	Gezongen NPO Radio 2.
+1148.500	1157.100	dj	08:35:16.915	De dj vraagt luisteraars om een bericht te sturen.
+1157.100	1171.000	promo	08:35:25.515	Promo van NPO Radio 2 voor nieuwe Nederlandse muziek, gevolgd door DI-RECT.
 1908.176	2143.276	dj	08:47:56.591	Quiz Het Geheel met een luisteraar. Kort fragment van UB40 en muziek onder het gesprek.
 2334.576	2348.676	dj	08:55:02.991	Afkondiging van de Spice Girls en einde van De T van Tannaz. Racoon verschijnt al tijdens de afkondiging in de titel.
 2496.726	2505.876	station	08:57:45.141	Samen MAX, Dit is NPO Radio 2 na No Mercy
@@ -107,3 +107,28 @@ start_s	end_s	label	time	description
 11404.826	11413.476	dj	11:26:13.241	Van Inkel over de pet van de zanger van Scorpions.
 11413.476	11429.286	station	11:26:21.891	Kinderen zingen over de winter.
 11429.286	11468.426	dj	11:26:37.701	Weerbericht vanaf de zendmast en een verhaal over morgen tijdens het intro van Maybe Tomorrow.
+11709.936	11754.826	dj	11:31:18.351	Van Inkel vraagt of de albumversie van Maybe Tomorrow in de Top 2000 staat. Hij kondigt het spel Van Orkest tot Verpest aan.
+11777.746	11873.316	dj	11:32:26.161	Prijsvraag met een luisteraar over het orkestfragment, kersteten en de afkondiging over de intro van Oasis.
+12146.906	12155.176	station	11:38:35.321	Gezongen Rinkeldekinkel na Oasis.
+12155.176	12169.656	dj	11:38:43.591	‘Zijn wij uiteindelijk niet allemaal op zoek naar iets?’ over de intro van Karma.
+12341.636	12349.416	dj	11:41:50.051	De dj reageert op Karma van MEAU.
+12349.416	12351.536	station	11:41:57.831	Gezongen ‘Good morning’.
+12351.536	12430.356	dj	11:41:59.951	Kaarten voor het Top 2000 Café en de uitzending rond oud en nieuw, met een aankondiging over de intro van Hold the Line.
+12651.716	12659.896	station	11:47:00.131	Gezongen NPO Radio 2 na Hold the Line, voor Feliz Navidad.
+12836.356	12954.136	dj	11:50:04.771	Gesprek over een kriebelende snor, een fragment uit Vandaag Inside en de aankondiging van Michael McDonald over de muziek.
+13086.136	13197.476	dj	11:54:14.551	Jeroen van Inkel imiteert auto’s en belt met de presentator van Spijkers met Koppen over de voorstelling en de uitzending.
+13197.476	13212.496	station	11:56:05.891	Gezongen ‘Goodbye’, Rinkeldekinkel, BNNVARA en ‘Oké, doei’.
+13212.496	13216.461	sterIntro	11:56:20.911	Na 0,15 s stilte de gitaar, de stem ‘Ster’ en het fluitje.
+13216.461	13421.429	ad	11:56:24.876	16 spots van Kwantum tot Volero, met 15 scheiders. Na de eerste Kwantum komt een spot van KRO-NCRV voor de eigen programma’s.
+13421.429	13424.680	sterOut	11:59:49.844	De gitaar en de uitklank van het fluitje, geen Ster-stem.
+13424.680	13444.574	newsIntro	11:59:53.095	De aanloop tot het journaal duurt hier langer. De presentator van Spijkers met Koppen praat door de nieuwsmuziek.
+13425.906	13444.574	dj	11:59:54.321	De presentator noemt de tijd, kondigt de onderwerpen van Spijkers met Koppen aan en geeft het woord aan de nieuwslezer.
+13444.574	13555.549	news	12:00:12.989	NOS Journaal met Clemens Peters over het UMC Groningen, een arrestatie in België en het weer.
+13555.549	13596.226	traffic	12:02:03.964	ANWB over files op onder andere de A12 en de A76 bij de Duitse grens.
+13596.226	13601.065	station	12:02:44.641	‘Zometeen op NPO Radio 2, Spijkers met Koppen’.
+13601.065	13605.049	sterIntro	12:02:49.480	Gitaar, ‘Ster’, bel en fluitje.
+13605.049	13786.221	ad	12:02:53.464	12 spots van Vandebron tot Stihl. De tweede spot, van Kwantum, duurt 25 s. De scheiders eromheen liggen 26,007 s uit elkaar.
+13786.221	13789.666	sterOut	12:05:54.636	De gitaar en het fluitje zonder de Ster-stem.
+13789.666	13812.336	station	12:05:58.081	Aftellen naar de Top 2000, applaus, de titel van Spijkers met Koppen en de kerstjingle.
+13812.336	13832.226	dj	12:06:20.751	Openingswoorden van Spijkers met Koppen in de zaal en aankondiging van Clean Pete.
+13832.226	13835.536	station	12:06:40.641	Gesproken ‘Spijkers met Koppen’ op het intro van het live optreden.
