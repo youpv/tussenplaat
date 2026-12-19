@@ -1,0 +1,10 @@
+.scratch/
+captures/
+__pycache__/
+.DS_Store
+*.apk
+.gradle/
+.kotlin/
+local.properties
+.cxx/
+build/

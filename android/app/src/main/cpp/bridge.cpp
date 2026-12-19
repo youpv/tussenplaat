@@ -1,0 +1,130 @@
+#include "engine.hpp"
+
+#include <jni.h>
+#include <array>
+#include <chrono>
+#include <mutex>
+
+namespace {
+struct Player {
+    explicit Player(const std::string& id) : engine(id) {}
+    radio::Engine engine;
+    std::mutex mutex;
+};
+
+std::string value(JNIEnv* env, jstring input) {
+    static const auto getBytes = env->GetMethodID(env->FindClass("java/lang/String"), "getBytes",
+                                                  "(Ljava/lang/String;)[B");
+    const auto bytes = static_cast<jbyteArray>(env->CallObjectMethod(input, getBytes, env->NewStringUTF("UTF-8")));
+    if (!bytes) return {};
+    std::string result(env->GetArrayLength(bytes), '\0');
+    env->GetByteArrayRegion(bytes, 0, result.size(), reinterpret_cast<jbyte*>(result.data()));
+    return result;
+}
+
+// Icecast sends ordinary UTF-8. NewStringUTF expects JNI modified UTF-8, which can
+// reject otherwise valid four-byte characters and malformed network input.
+jstring display(JNIEnv* env, const std::string& value) {
+    const auto type = env->FindClass("java/lang/String");
+    static const auto init = env->GetMethodID(type, "<init>", "([BLjava/lang/String;)V");
+    const auto bytes = env->NewByteArray(value.size());
+    env->SetByteArrayRegion(bytes, 0, value.size(), reinterpret_cast<const jbyte*>(value.data()));
+    return static_cast<jstring>(env->NewObject(type, init, bytes, env->NewStringUTF("UTF-8")));
+}
+
+Player* player(JNIEnv* env, jobject self) {
+    static const jfieldID handle = env->GetFieldID(env->GetObjectClass(self), "handle", "J");
+    return reinterpret_cast<Player*>(env->GetLongField(self, handle));
+}
+
+template<class Call>
+auto locked(JNIEnv* env, jobject self, Call call) {
+    auto* p = player(env, self);
+    std::scoped_lock lock(p->mutex);
+    return call(p->engine);
+}
+
+bool usable(const std::optional<radio::Song>& song) {
+    return song && song->track.vibe.style != radio::Style::unknown &&
+           song->track.vibe.style != radio::Style::excluded && song->track.vibe.bpm <= 165;
+}
+
+} // namespace
+
+#define RADIO_JNI(type, name) extern "C" JNIEXPORT type JNICALL Java_nl_youp_radio_NativeRadio_##name
+
+RADIO_JNI(jlong, create)(JNIEnv* env, jobject, jstring station) {
+    return reinterpret_cast<jlong>(new Player(value(env, station)));
+}
+
+RADIO_JNI(void, close)(JNIEnv* env, jobject self) { delete player(env, self); }
+
+RADIO_JNI(void, configure)(JNIEnv* env, jobject self, jint seconds, jboolean ads, jboolean news, jboolean talk) {
+    locked(env, self, [&](auto& radio) { radio.configure({seconds, bool(ads), bool(news), bool(talk)}); });
+}
+
+RADIO_JNI(void, connect)(JNIEnv* env, jobject self, jint interval) {
+    locked(env, self, [&](auto& radio) { radio.connect(interval); });
+}
+
+RADIO_JNI(void, history)(JNIEnv* env, jobject self, jbyteArray array) {
+    const auto count = env->GetArrayLength(array);
+    if (count < 1 || count > 384*1024) return;
+    std::vector<uint8_t> bytes(count);
+    env->GetByteArrayRegion(array, 0, count, reinterpret_cast<jbyte*>(bytes.data()));
+    locked(env, self, [&](auto& radio) { radio.history(bytes); });
+}
+
+RADIO_JNI(void, feed)(JNIEnv* env, jobject self, jbyteArray array, jint count) {
+    using namespace std::chrono;
+    std::array<uint8_t, 8192> input;
+    if (count <= 0 || count > int(input.size()) || count > env->GetArrayLength(array)) return;
+    env->GetByteArrayRegion(array, 0, count, reinterpret_cast<jbyte*>(input.data()));
+    const auto now = duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
+    locked(env, self, [&](auto& radio) { radio.feed({input.data(), size_t(count)}, now); });
+}
+
+RADIO_JNI(jint, render)(JNIEnv* env, jobject self, jshortArray output) {
+    std::array<radio::Stereo, 960> pcm;
+    const auto count = locked(env, self, [&](auto& radio) { return radio.render(pcm); });
+    if (count > 0) env->SetShortArrayRegion(output, 0, count * 2, reinterpret_cast<const jshort*>(pcm.data()));
+    return count;
+}
+
+RADIO_JNI(void, metadata)(JNIEnv* env, jobject self, jstring artist, jstring title,
+                          jstring artwork, jlong start, jlong end) {
+    radio::Metadata track{value(env, artist), value(env, title), value(env, artwork), start, end};
+    locked(env, self, [&](auto& radio) { radio.metadata(std::move(track)); });
+}
+
+RADIO_JNI(jboolean, playable)(JNIEnv* env, jclass, jstring path, jstring artist, jstring title, jstring genre) {
+    return usable(radio::scanSong(value(env, path), {value(env, artist), value(env, title), {radio::styleOf(value(env, genre))}}));
+}
+
+RADIO_JNI(jboolean, register)(JNIEnv* env, jobject self, jstring path, jstring artist, jstring title,
+                              jstring genre, jint year, jfloat bpm, jfloat energy, jboolean personal) {
+    auto song = radio::scanSong(value(env, path), {value(env, artist), value(env, title),
+        {radio::styleOf(value(env, genre)), year, bpm, energy}});
+    if (!usable(song)) return false;
+    song->personal = personal;
+    locked(env, self, [&](auto& radio) { radio.add(std::move(*song)); });
+    return true;
+}
+
+RADIO_JNI(void, skip)(JNIEnv* env, jobject self) {
+    locked(env, self, [](auto& radio) { radio.skip(); });
+}
+
+RADIO_JNI(void, live)(JNIEnv* env, jobject self) {
+    locked(env, self, [](auto& radio) { radio.live(); });
+}
+
+RADIO_JNI(jobject, snapshot)(JNIEnv* env, jobject self) {
+    const auto state = locked(env, self, [](auto& radio) { return radio.snapshot(); });
+    const auto type = env->FindClass("nl/youp/radio/NowPlaying");
+    static const auto init = env->GetMethodID(type, "<init>",
+        "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IIIIIZZZ)V");
+    return env->NewObject(type, init, display(env, state.artist), display(env, state.title),
+        display(env, state.artwork), display(env, state.status), state.delayMs,
+        state.bufferedMs, state.elapsedMs, state.durationMs, state.librarySize, state.filler, state.pendingLive, state.buffering);
+}

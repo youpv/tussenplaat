@@ -1,0 +1,206 @@
+#include "output.hpp"
+#include "playout.hpp"
+
+#include <cstdio>
+
+using namespace radio;
+using namespace benchmark;
+
+namespace {
+
+// Use a real, redistributable 160 kbit/s MP3 as the radio carrier in the
+// portable tests. make replay instead feeds the original NPO audio and ICY.
+class Carrier {
+public:
+    Song source;
+    Carrier() {
+        source.path = "build/playout-test.mp3";
+        std::ifstream input("assets/music/impactmoderato.mp3", std::ios::binary);
+        std::ofstream output(source.path, std::ios::binary);
+        CHECK(input && output);
+        const std::string part(std::istreambuf_iterator<char>(input), {});
+        CHECK(!part.empty());
+        while (output.tellp() < 1200 * 20000) output << part;
+        source.frames = Frame(output.tellp()) * rate / 20000;
+        CHECK(output);
+    }
+    ~Carrier() { std::remove(source.path.c_str()); }
+};
+
+struct Session {
+    TimeShift stream;
+    Broadcast info{"NPO Radio 2"};
+    AirClock clock;
+    Breaks timeline;
+    std::unique_ptr<Detector> detector = detectorFor("npo2", timeline);
+    Audit audit;
+    Playout player;
+    std::ifstream input;
+    bool audible = false;
+    Frame delivered = 0;
+
+    Session(const Carrier& carrier, const Song& song, Options options)
+        : audit(carrier.source),
+          player(stream, info, clock, timeline, detector->profile(),
+                 [this](const Rendered& data) { audit.observe(data); }),
+          input(carrier.source.path, std::ios::binary) {
+        player.configure(options);
+        player.add(song);
+        stream.connect(0);
+    }
+
+    template<class Receive> void step(Receive receive) {
+        std::array<uint8_t,400> data;
+        std::array<Stereo,960> output;
+        CHECK(input.read(reinterpret_cast<char*>(data.data()), data.size()));
+        delivered += output.size();
+        stream.feed(data, [&](Frame start, Audio pcm) {
+            clock.observe(start, start + pcm.size(), delivered * 1000 / rate);
+        }, {});
+        receive(stream.head());
+        const int n = player.render(output);
+        if (n) audible = true;
+        if (audible) CHECK(n == int(output.size()));
+    }
+};
+
+constexpr Frame start = 25 * rate;
+int cases = 0, songs = 0, returns = 0;
+
+void record(const Session& s) {
+    s.audit.check();
+    ++cases;
+    songs += s.audit.completed;
+    returns += s.audit.returns;
+    CHECK(!s.player.snapshot().filler && !s.player.snapshot().pendingLive);
+}
+
+void isolated(const Carrier& carrier, const Song& song, Frame duration, int ahead) {
+    Session s(carrier, song, {ahead});
+    const Frame finish = start + duration;
+    bool begun = false, ended = false;
+    while (s.audit.radioPosition() < finish + rate * 4) {
+        s.step([&](Frame head) {
+            // Causal recognition. The start and end arrive after their actual audio.
+            if (!begun && head >= start + rate * 5/2) {
+                s.timeline.begin(Content::ad, start);
+                begun = true;
+            }
+            if (!ended && begun && head >= finish + rate * 2) {
+                s.timeline.finish(Content::ad, finish);
+                ended = true;
+            }
+        });
+    }
+    record(s);
+    CHECK(s.audit.skipped.size() == 1 && s.audit.returns == 1);
+    CHECK(s.audit.skipped[0].begin == start && s.audit.skipped[0].end == finish);
+    if (duration <= song.frames) CHECK(s.audit.completed == 1);
+    if (duration > song.frames + 5*rate) CHECK(s.audit.completed > 1);
+}
+
+void controls(const Carrier& carrier, const Song& song) {
+    Session s(carrier, song, {12, false});
+    s.timeline.begin(Content::ad, start);
+    s.timeline.finish(Content::ad, start + 5*rate);
+    while (s.audit.radioPosition() < start + 8*rate) s.step([](Frame){});
+    CHECK(s.audit.skipped.empty() && s.audit.started == 0);
+    s.player.skip();
+    for (int i = 0; i < 250; ++i) s.step([](Frame){});
+    CHECK(s.player.snapshot().filler);
+    s.player.live();
+    s.player.skip();
+    CHECK(s.player.snapshot().pendingLive);
+    while (s.audit.completed == 0) s.step([](Frame){});
+    record(s);
+    CHECK(s.audit.completed == 1 && s.audit.returns == 1);
+    CHECK(s.player.snapshot().delayMs < 100);
+}
+
+void manualBeforeAds(const Carrier& carrier, const Song& song, Frame duration) {
+    Session s(carrier, song, {});
+    const Frame finish = start + duration;
+    while (s.audit.radioPosition() < start - 17*rate) s.step([](Frame){});
+    s.player.skip();
+    bool begun = false, ended = false;
+    while (s.audit.returns == 0 || s.player.snapshot().filler) {
+        s.step([&](Frame head) {
+            if (!begun && head >= start + 2*rate) {
+                CHECK(s.player.snapshot().filler);
+                s.timeline.begin(Content::ad, start);
+                begun = true;
+            }
+            if (!ended && head >= finish + 2*rate) {
+                s.timeline.finish(Content::ad, finish);
+                ended = true;
+            }
+        });
+    }
+    record(s);
+    CHECK(ended && s.audit.skipped.size() == 1 && s.audit.returns == 1);
+    CHECK(s.audit.skipped.front().end == finish);
+}
+
+void broadcast(const Carrier& carrier, const Song& song, const Intervals& ads, bool skipNews) {
+    // Replay the recorded acoustic and speech scores in order across each
+    // sandwich. The labels select the test windows, never the transitions.
+    const auto input = signals();
+    size_t index = 0;
+    Intervals observed, bulletins;
+    const auto news = labels("news");
+    for (size_t i = 0; i < ads.size(); ++i) {
+        const Frame offset = ads[i].begin - 30*rate;
+        while (i+1 < ads.size() && ads[i+1].begin - ads[i].end < 300*rate) ++i;
+        const Frame end = ads[i].end + 5*rate;
+        const auto inside = crop(news, offset, end);
+        bulletins.insert(bulletins.end(), inside.begin(), inside.end());
+        Session s(carrier, song, {12,true,skipNews,false});
+        while (index < input.size() && input[index].signal.time < offset) ++index;
+        while (s.audit.radioPosition() + offset < end) {
+            s.step([&](Frame head) {
+                while (index < input.size() && input[index].signal.time <= head + offset) {
+                    auto [cue, programme] = input[index++];
+                    cue.time -= offset;
+                    s.detector->observe(cue, programme);
+                }
+            });
+        }
+        record(s);
+        CHECK(s.audit.returns > 0);
+        for (auto skip : s.audit.skipped) observed.push_back({skip.begin+offset, skip.end+offset});
+    }
+    CHECK(overlap(ads, observed) == length(ads));
+    if (skipNews) {
+        CHECK(length(bulletins) > 0);
+        CHECK(overlap(observed, bulletins) >= .9*length(bulletins));
+        std::cout << "News option: " << seconds(overlap(observed, bulletins)) << "/"
+                  << seconds(length(bulletins)) << " s of bulletins between ads skipped\n";
+    } else {
+        CHECK(observed.size() == ads.size());
+        CHECK(overlap(observed, labels("dj")) == 0 && overlap(observed, news) == 0);
+    }
+}
+
+} // namespace
+
+int main() {
+    const Carrier carrier;
+    auto song = scanSong("assets/music/beachbum.mp3", {"Kevin MacLeod", "Beach Bum", {Style::rock, 1966}});
+    CHECK(song);
+    const auto ads = labels("ad");
+    const Frame d = song->frames;
+    const Frame simulated[] = {3*rate, 14*rate, d-1, d, d+1, d+4*rate, 5*d/2};
+    for (int ahead : {10,12,15}) {
+        for (Frame duration : simulated) isolated(carrier, *song, duration, ahead);
+        for (auto span : ads) isolated(carrier, *song, span.end - span.begin, ahead);
+    }
+    controls(carrier, *song);
+    manualBeforeAds(carrier, *song, 10*rate);
+    manualBeforeAds(carrier, *song, 70*rate);
+    broadcast(carrier, *song, ads, false);
+    broadcast(carrier, *song, ads, true);
+    std::cout << cases << " playout cases, " << std::size(simulated) << " synthetic and "
+              << ads.size() << " recorded durations, 10/12/15 s lookahead, track " << seconds(d)
+              << " s, " << songs << " full songs, 0 truncated, " << returns
+              << " verified crossfades to radio, 0 PCM discontinuities or underflows\n";
+}

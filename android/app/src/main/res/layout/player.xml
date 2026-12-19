@@ -1,0 +1,67 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/screen" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:clipToPadding="false" android:fillViewport="true"
+    android:scrollbars="none">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingBottom="16dp"
+        android:gravity="center_horizontal">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:gravity="center_vertical">
+            <TextView android:id="@+id/station" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:minHeight="52dp" android:gravity="center_vertical"
+                android:drawablePadding="4dp" android:drawableEnd="@drawable/ic_expand"
+                android:textSize="20sp" android:fontFamily="sans-serif-medium" android:textColor="@color/ink"
+                android:background="?android:attr/selectableItemBackground" />
+            <ImageButton android:id="@+id/settings" android:layout_width="48dp" android:layout_height="48dp"
+                android:layout_marginStart="16dp" android:contentDescription="@string/settings"
+                android:src="@drawable/ic_settings" android:background="?android:attr/selectableItemBackgroundBorderless" />
+        </LinearLayout>
+
+        <Space android:layout_width="1dp" android:layout_height="16dp" android:layout_weight="1" />
+        <nl.youp.radio.Sleeve android:id="@+id/cover" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+
+        <Space android:layout_width="1dp" android:layout_height="24dp" android:layout_weight="1" />
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:textSize="28sp" android:textStyle="bold"
+            android:letterSpacing="-0.025" android:textColor="@color/ink" android:maxLines="3" android:ellipsize="end" />
+        <TextView android:id="@+id/artist" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:gravity="center" android:textSize="17sp" android:textColor="@color/muted"
+            android:maxLines="2" android:ellipsize="end" />
+        <Space android:layout_width="1dp" android:layout_height="24dp" android:layout_weight="1" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <TextView android:id="@+id/position" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/accent" android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum" android:textSize="14sp" />
+            <TextView android:id="@+id/status" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:layout_marginStart="8dp" android:gravity="end"
+                android:fontFeatureSettings="tnum" android:textColor="@color/muted" android:textSize="14sp" />
+        </LinearLayout>
+        <nl.youp.radio.TuningScale android:id="@+id/scale" android:layout_width="match_parent"
+            android:layout_height="40dp" android:layout_marginTop="4dp" android:importantForAccessibility="no" />
+        <Space android:layout_width="1dp" android:layout_height="16dp" android:layout_weight="1" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
+            <TextView android:id="@+id/skip" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:minHeight="64dp" android:paddingVertical="4dp"
+                android:gravity="center" android:text="@string/skip" android:textSize="14sp"
+                android:drawableTop="@drawable/ic_music" android:drawableTint="@color/ink" android:drawablePadding="6dp"
+                android:textColor="@color/ink" android:background="?android:attr/selectableItemBackground" />
+            <ImageButton android:id="@+id/play" android:layout_width="84dp" android:layout_height="84dp"
+                android:layout_marginHorizontal="12dp" android:contentDescription="@string/play"
+                android:src="@drawable/ic_play" android:background="@drawable/play_button" />
+            <TextView android:id="@+id/live" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:minHeight="64dp" android:paddingVertical="4dp"
+                android:gravity="center" android:text="@string/live" android:textSize="14sp"
+                android:drawableTop="@drawable/ic_live" android:drawableTint="@color/ink" android:drawablePadding="6dp"
+                android:textColor="@color/ink" android:background="?android:attr/selectableItemBackground" />
+        </LinearLayout>
+        <Space android:layout_width="1dp" android:layout_height="16dp" android:layout_weight="1" />
+        <Switch android:id="@+id/filter" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:minHeight="52dp" android:gravity="center_vertical" android:text="@string/ads"
+            android:textSize="17sp" android:textColor="@color/ink" android:switchPadding="12dp" />
+    </LinearLayout>
+</ScrollView>

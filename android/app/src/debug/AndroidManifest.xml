@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <instrumentation android:name=".RadioCheck" android:targetPackage="nl.youp.radio" />
+    <instrumentation android:name=".ReplayCheck" android:targetPackage="nl.youp.radio" />
+</manifest>

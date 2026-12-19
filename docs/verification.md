@@ -1,0 +1,87 @@
+# De speler testen
+
+## Met de gegevens uit de repo
+
+Voer de opdrachten uit vanuit de hoofdmap met Make, een C++20-compiler en Python 3. De [metingen](data/signals.tsv) bevatten de scores van de geluidsherkenning in tijdvolgorde en per meting het soort titel dat de zender op dat moment doorgaf. De [luisterlabels](data/annotations.tsv) zijn de referentie voor de beoordeling. Ze sturen de detector niet aan.
+
+```sh
+make -j2 test
+python3 tools/break_stats.py
+python3 tools/break_stats.py --until 86400
+```
+
+In de draagbare afspeeltest loopt een meegeleverd mp3-bestand als radiosignaal door de buffer. De test voert de gemeten signalen van de echte uitzending in, inclusief alle tussenliggende nieuws- en spraakvensters rond de reclameblokken. Daarnaast speelt hij de gemeten bloklengtes afzonderlijk door, met 10, 12 en 15 seconden vooruitkijktijd. De extra proeven gebruiken 3 s, 14 s, de exacte lengte van *Beach Bum* (52,32 s), één sample korter en langer, 4 s langer en tweeënhalf keer de lengte.
+
+Een tweede decoder leest beide bronnen van begin tot eind. De [controle](../core/test/output.hpp) vergelijkt ongewijzigde radio met het origineel en rekent de mix voor links en rechts na, met maximaal één afrondingsstap verschil in 16 bits. Elke overgang naar radio moet de laatste 1,5 s van de uitgaande plaat gebruiken. Ook een plaat die tijdens een vorig nummer begint, moet helemaal uitspelen. Bij een onderbreking met bekende grenzen moet het eerstvolgende radiofragment precies op het eindpunt van de onderbreking beginnen.
+
+De [muziekproef](../core/test/vibe_test.cpp) gebruikt de [speelgeschiedenis](data/history.tsv) en de laatste negen platen van de [Top 2000 van 2025](https://www.nporadio2.nl/api/charts/npo-radio-2-top-2000-van-2025-12-25). De eerste proef begint na vier titels. Daarna schuift het venster telkens één titel op. De speler vergelijkt iedere beschikbare plaat met de recente stijl, periode, het tempo en de energie, voor de verwachte én alle gemeten bloklengtes. De controle vergelijkt de gekozen plaat met het gemiddelde van de bibliotheek. Dat meet de aansluiting op de gekozen kenmerken. Hoe iemand een overgang beleeft blijft persoonlijk.
+
+## Met de originele opname
+
+De mp3’s van de radio staan alleen op de meetcomputer. De [opnamegegevens](data/capture.json) vermelden de delen, de overlap in bytes en de SHA-256 van het samengevoegde bestand. De afspeeltest leest de echte audio en voegt de ICY-velden op de oorspronkelijke byteposities in. De speellijst komt pas beschikbaar op het moment dat de opnamecomputer het antwoord van NPO binnenkreeg.
+
+```sh
+make -j2 verify-capture
+make -j2 replay
+```
+
+De eerste opdracht controleert de hash en maakt de vingerafdrukken, detectiescores en muziekmetingen opnieuw. De tweede speelt de uitzending met de standaardinstellingen af door dezelfde C++-code die de telefoon aanroept. Iedere stap voert 20 ms radio aan en vraagt 20 ms stereogeluid op. De controle eindigt bij de laatste uitgegeven radiosample, omdat de speler altijd een stukje vooruitkijkt.
+
+De precisie per seconde is het aantal terecht overgeslagen reclameseconden gedeeld door alle overgeslagen seconden. Ook de overgeslagen Ster-jingle drukt deze score. De recall deelt dezelfde teller door de werkelijke reclameduur. Een blok telt als gevonden bij een unieke overeenkomst met minimaal de helft van het gelabelde blok. Het percentage onterecht overgeslagen presentatietijd gebruikt alleen de handmatig gelabelde dj-fragmenten als noemer. Nieuwstijd en doorgelaten reclame staan apart in seconden.
+
+## Zelf een uitzending opnemen
+
+Kies voor elke opname een nieuwe map. Voor de onafhankelijke vergelijking van herkenningsgeluiden zijn ook FFmpeg en NumPy nodig. De code bewaart de Icecast- en speellijstgegevens naast de muziek.
+
+```sh
+python3 tools/capture.py captures/nieuw --minutes 180 --compare-minutes 45
+python3 tools/prepare.py captures/nieuw-samen captures/nieuw
+make -j2 build/measure
+./build/measure captures/nieuw-samen > captures/nieuw-samen/signals.tsv
+python3 tools/survey.py captures/replay/npo2.mp3 > build/overeenkomsten.tsv
+```
+
+De laatste opdracht vergelijkt fragmenten binnen de oorspronkelijke opname. De [zoektijden](data/probes.tsv) verwijzen naar die uitzending. Gebruik voor een nieuwe opname eigen luistertijden. Bij een herverbinding accepteert de voorbereiding alleen delen waarvan de overlappende bytes overeenkomen. Houd opnames met een gat apart.
+
+## Samsung en Android Auto
+
+De app is getest op een Samsung SM-S938B met Android 17 (API 37). De test in de debugversie gebruikt de Android-mediabrowser en de publieke afspeelknoppen van de service. Hij controleert het zenderoverzicht, de speellijst, de live audio en de beschikbaarheid van alle dertien nummers. Begin buiten de reclame. De test vraagt tijdens het eerste nummer om terug te gaan naar live en controleert de verstreken tijd voordat hij de radio pauzeert en stopt.
+
+```sh
+make android
+adb -d install --user 0 -r android/app/build/outputs/apk/debug/app-debug.apk
+adb -d shell am instrument -w -r nl.youp.radio/.RadioCheck
+```
+
+In de toesteltest van 10.50 uur was de extra vertraging bij de start 0 ms boven de ingestelde 12 s. *Impact Moderato* duurt 75.624 ms. Na 76.146 ms meldde de mediasessie dat de radio weer speelde. De test slaagde met `INSTRUMENTATION_CODE: -1`. De rapportage van de app ververst elke halve seconde. De controles per sample gebeuren in de afspeeltest op de computer.
+
+De tweede toesteltest stuurt 330 s van de echte opname door dezelfde decoder en mixer in de APK. Hij laat de foutieve titel van Miss Montreal gedurende het hele fragment staan. De telefoon speelt hierbij geen geluid af. De test gebruikt alleen de cache van de debugversie en verwijdert beide tijdelijke bestanden na afloop.
+
+```sh
+dd if=captures/replay/npo2.mp3 bs=24000 skip=9624 count=330 status=none | adb -d shell -T run-as nl.youp.radio dd of=cache/campaign-test.mp3 bs=65536
+adb -d shell am instrument -w -r nl.youp.radio/.ReplayCheck
+```
+
+In de Samsung-test begon de overgang naar muziek op 46,710 s in dit fragment. De campagne begint op 47,556 s. De drie nummers speelden uit. De eerste radio in de teruggaande mix lag rond 256,792 s, vlak na de laatste spot op 256,687 s. De extra vertraging bedroeg 12,308 s. De tijd op de telefoon is afgeleid uit de blokken van 20 ms en de mp3-frames van 24 ms. De afspeeltest op de computer controleert de precieze positie.
+
+Voor de [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu) heb je een telefoon met USB-foutopsporing en een werkende Android Auto-testserver nodig. Start de server in de ontwikkelaarsopties van Android Auto. De telefoon moet de lokaal geïnstalleerde media-app kunnen tonen. Kijk bij een ontbrekende app naar de instelling voor onbekende bronnen in die ontwikkelaarsopties. Voor distributie via Google Play geldt de [controle voor auto-apps](https://developer.android.com/training/cars/distribute).
+
+Zo start je de hier gebruikte Linux-test met de meegeleverde SDK-configuratie van 1280 × 720. De aparte bibliotheekmap is nodig als de Desktop Head Unit op dit systeem de C++-runtime niet kan vinden. Laat `--headless` weg voor een venster.
+
+```sh
+auto="$ANDROID_HOME/extras/google/auto"
+libs="$ANDROID_HOME/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/lib/x86_64-unknown-linux-gnu"
+adb -d forward --no-rebind tcp:5277 tcp:5277 &&
+  LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$auto/desktop-head-unit" --headless -c "$auto/config/default_720p.ini" --adb=127.0.0.1:5277
+```
+
+1. Open Radio in de appkiezer. Kies **Zenders** en **NPO Radio 2**. Controleer titel, artiest, zender, vertraging en filterstand.
+2. Tik tijdens de radio op de muzieknoot. De titel verandert in die van een nummer uit de lokale bibliotheek. Tik tijdens dat nummer op het antennesymbool. De tekst **Na dit nummer live** verschijnt. Het nummer moet blijven spelen.
+3. Wacht tot de radio terugkomt en pauzeer met de afspeelknop. Laat voor een proef met automatische herkenning de speler zonder handmatige acties door een uurwissel lopen.
+4. In de console van de simulator werken `tap x y`, `screenshot controle.png` en `quit`. De posities hangen af van de indeling die Android Auto kiest. Verwijder daarna alleen de door deze test gemaakte poortkoppeling.
+
+```sh
+adb -d forward --remove tcp:5277
+```
+
+Op de verbonden Samsung en de Desktop Head Unit 2.0 voor Linux werkten zenderkeuze, afspelen, pauzeren en de twee extra knoppen. De eerste handmatige proef om 10.37 uur liet *Pop Star* doorlopen toen ik om live radio vroeg. Na de terugkeer zag ik de titel van de uitzending. Bij de volgende proef toonde de auto **Billy Ocean · NPO Radio 2 · Live · Filter aan**. Dit is een test van de geprojecteerde gebruikersinterface en de mediasessie. De luidsprekers van een echte auto en de beoordeling door Google Play vallen buiten deze meting.

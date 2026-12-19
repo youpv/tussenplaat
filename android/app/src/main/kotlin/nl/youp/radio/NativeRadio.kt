@@ -1,0 +1,24 @@
+package nl.youp.radio
+
+/** One engine per playing service. Only close after the network, library and audio workers exit. */
+internal class NativeRadio(station: String) {
+    private val handle = create(station)
+    private external fun create(station: String): Long
+    external fun configure(lookahead: Int, ads: Boolean, news: Boolean, talk: Boolean)
+    external fun connect(icyInterval: Int)
+    external fun history(data: ByteArray)
+    external fun feed(data: ByteArray, length: Int)
+    external fun render(output: ShortArray): Int
+    external fun metadata(artist: String, title: String, artwork: String, start: Long, end: Long)
+    external fun snapshot(): NowPlaying
+    external fun register(path: String, artist: String, title: String, style: String, year: Int,
+                          bpm: Float, energy: Float, personal: Boolean): Boolean
+    external fun skip()
+    external fun live()
+    external fun close()
+
+    companion object {
+        @JvmStatic external fun playable(path: String, artist: String, title: String, genre: String): Boolean
+        init { System.loadLibrary("radio") }
+    }
+}

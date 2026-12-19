@@ -1,0 +1,251 @@
+package nl.youp.radio
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
+import java.io.DataInputStream
+import java.io.EOFException
+import java.io.IOException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+/** The socket keeps advancing independently of the phone screen and the audible playhead. */
+internal class Stream(
+    private val context: Context,
+    private val station: Station,
+    private val publish: (NowPlaying) -> Unit,
+) {
+    private val radio = NativeRadio(station.id)
+    private val main = Handler(Looper.getMainLooper())
+    private val workers = object : ThreadPoolExecutor(4, 4, 0, TimeUnit.MILLISECONDS, LinkedBlockingQueue()) {
+        override fun terminated() = radio.close()
+    }
+    @Volatile private var closed = false
+    @Volatile private var paused = true
+    @Volatile private var reconnecting = false
+    @Volatile private var audioError = false
+    @Volatile private var libraryError = false
+    @Volatile private var firstPacketAt = 0L
+    private val library = MusicLibrary(context)
+
+    init {
+        configure()
+        reload()
+        workers.execute { background { readStream() } }
+        workers.execute { background { readPlaylist() } }
+        workers.execute { background { playAudio() } }
+        main.post(object : Runnable {
+            override fun run() {
+                if (closed) return
+                val state = radio.snapshot()
+                val message = when {
+                    audioError -> "Geen geluidsuitvoer. Opnieuw verbinden…"
+                    reconnecting -> "Verbinding verbroken. Opnieuw verbinden…"
+                    libraryError && state.librarySize == 0 -> "Geen muziek beschikbaar. Controleer de opslagruimte."
+                    else -> state.status
+                }
+                publish(state.copy(status = message))
+                main.postDelayed(this, 500)
+            }
+        })
+    }
+
+    private fun background(work: () -> Unit) {
+        try {
+            work()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    // Icecast sends a fixed-size burst. The lower bitrate contains more of
+    // the recent past, so the detector can hear an earlier ad separator.
+    private fun history(url: String): ByteArray? {
+        val socket = connection(url)
+        return try {
+            socket.connectTimeout = 1_000
+            socket.readTimeout = 1_000
+            socket.setRequestProperty("Accept-Encoding", "identity")
+            socket.inputStream.use { input ->
+                if (socket.responseCode != 200 || socket.contentType?.startsWith("audio/mpeg") != true ||
+                    socket.getHeaderFieldInt("icy-metaint", 0) != 0) return null
+                ByteArray(384 * 1024).also { DataInputStream(input).readFully(it) }
+            }
+        } catch (_: IOException) {
+            null
+        } finally {
+            socket.disconnect()
+        }
+    }
+
+    private fun readStream() {
+        val buffer = ByteArray(8192)
+        var retry = 1_000L
+        while (!closed) {
+            while (paused && !closed) Thread.sleep(100)
+            if (closed) return
+            val earlier = if (firstPacketAt == 0L && Options(context.settings).ads)
+                station.historyStream?.let { url -> workers.submit<ByteArray?> { history(url) } }
+            else null
+            val socket = connection(station.stream)
+            try {
+                socket.setRequestProperty("Icy-MetaData", "1")
+                socket.setRequestProperty("Accept-Encoding", "identity")
+                socket.inputStream.use { input ->
+                    if (socket.responseCode != 200 || socket.contentType?.startsWith("audio/") != true)
+                        throw IOException("Geen audiostream")
+                    radio.connect(socket.getHeaderFieldInt("icy-metaint", 0).coerceIn(0, 1_048_576))
+                    while (!closed && !paused) {
+                        val n = input.read(buffer)
+                        if (n < 0) throw EOFException()
+                        if (firstPacketAt == 0L) {
+                            firstPacketAt = SystemClock.elapsedRealtime()
+                            // Bound the extra work within the normal startup wait.
+                            try {
+                                earlier?.get(450, TimeUnit.MILLISECONDS)?.let(radio::history)
+                            } catch (_: TimeoutException) {
+                                earlier?.cancel(true)
+                            } catch (error: ExecutionException) {
+                                Log.w("Radio", "Eerdere audio niet beschikbaar", error.cause)
+                            }
+                        }
+                        radio.feed(buffer, n)
+                        reconnecting = false
+                        retry = 1_000L
+                    }
+                }
+            } catch (error: IOException) {
+                if (!closed) {
+                    reconnecting = true
+                    Log.w("Radio", "Stream onderbroken", error)
+                }
+            } finally {
+                earlier?.cancel(true)
+                socket.disconnect()
+            }
+            if (!closed && reconnecting) {
+                Thread.sleep(retry)
+                retry = minOf(retry * 2, 15_000L)
+            }
+        }
+    }
+
+    private fun readPlaylist() {
+        var previous: List<BroadcastTrack> = emptyList()
+        while (!closed) {
+            while (paused && !closed) Thread.sleep(250)
+            if (closed) return
+            val request = connection(station.playlist)
+            try {
+                val tracks = request.inputStream.bufferedReader().use { station.parse(it.readText()) }
+                if (tracks != previous) {
+                    for (track in tracks) {
+                        val local = CoverProvider.local(context, track.artwork, load = false)
+                        radio.metadata(track.artist, track.title, local, track.startMs, track.endMs)
+                    }
+                    previous = tracks
+                }
+                tracks.lastOrNull()?.let { track ->
+                    val local = CoverProvider.local(context, track.artwork, load = true)
+                    if (local.isNotEmpty())
+                        radio.metadata(track.artist, track.title, local, track.startMs, track.endMs)
+                }
+            } catch (error: Exception) {
+                if (!closed) Log.w("Radio", "Afspeellijst tijdelijk niet beschikbaar", error)
+            } finally {
+                request.disconnect()
+            }
+            Thread.sleep(20_000)
+        }
+    }
+
+    private fun playAudio() {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+        val pcm = ShortArray(960 * 2)
+        val stereo = AudioFormat.CHANNEL_OUT_STEREO
+        val pcm16 = AudioFormat.ENCODING_PCM_16BIT
+        var position = 0
+        var count = 0
+        while (!closed) {
+            var output: AudioTrack? = null
+            try {
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(audioAttributes)
+                    .setAudioFormat(AudioFormat.Builder().setSampleRate(48000).setEncoding(pcm16)
+                        .setChannelMask(stereo).build())
+                    .setBufferSizeInBytes(maxOf(48_000, 2 * AudioTrack.getMinBufferSize(48000, stereo, pcm16)))
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+                output = track
+                audioError = false
+                while (!closed) {
+                    if (paused) {
+                        if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
+                        Thread.sleep(30)
+                        continue
+                    }
+                    if (position == count) {
+                        // Wait for the initial Icecast burst. Choosing a cursor halfway
+                        // through those ~21 seconds added a second, unwanted buffer.
+                        if (firstPacketAt == 0L || SystemClock.elapsedRealtime() - firstPacketAt < 850) {
+                            Thread.sleep(20)
+                            continue
+                        }
+                        count = radio.render(pcm) * 2
+                        position = 0
+                        if (count == 0) {
+                            Thread.sleep(10)
+                            continue
+                        }
+                    }
+                    if (track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
+                    val written = track.write(pcm, position, count - position, AudioTrack.WRITE_BLOCKING)
+                    if (written < 0) throw IllegalStateException("AudioTrack $written")
+                    position += written
+                }
+            } catch (error: IllegalStateException) {
+                audioError = true
+                Log.w("Radio", "Geluidsuitvoer onderbroken", error)
+                Thread.sleep(1_000)
+            } finally {
+                output?.release()
+            }
+        }
+    }
+
+    fun configure() {
+        val o = Options(context.settings)
+        radio.configure(o.lookahead, o.ads, o.news, o.talk)
+    }
+    fun reload() = workers.execute {
+        try {
+            library.load(radio)
+            libraryError = false
+        } catch (error: IOException) {
+            libraryError = true
+            Log.w("Radio", "Muziekbibliotheek niet beschikbaar", error)
+        }
+    }
+    fun play() { paused = false }
+    fun pause() { paused = true }
+    fun skip() = radio.skip()
+    fun live() = radio.live()
+    fun close() {
+        closed = true
+        workers.shutdownNow()
+    }
+
+    companion object {
+        val audioAttributes: AudioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+    }
+}

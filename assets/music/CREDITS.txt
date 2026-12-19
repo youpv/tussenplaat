@@ -1,0 +1,56 @@
+De nummers hieronder zijn van Kevin MacLeod en Jason Shaw. Ze vallen onder Creative Commons Naamsvermelding 4.0 Internationaal.
+https://creativecommons.org/licenses/by/4.0/
+
+Voor Radio hebben we het volume aangepast en de nummers opnieuw opgeslagen als mp3. Bij het afspelen lopen de radio en de muziek kort in elkaar over.
+
+"Beach Bum" Kevin MacLeod (incompetech.com)
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100347
+
+"Easy Lemon (60 second)" Kevin MacLeod (incompetech.com)
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200077
+
+"Impact Moderato" Kevin MacLeod (incompetech.com)
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100618
+
+"Ticket To Nowhere Man" Jason Shaw (AudionautiX.com)
+https://audionautix.com/free-music/rock
+https://audionautix.com/Music/TicketToNowhereMan.mp3
+
+"90 Seconds Of Funk" Jason Shaw (AudionautiX.com)
+https://audionautix.com/free-music/rock
+https://audionautix.com/Music/90SecondsOfFunk.mp3
+
+"Somewhere Sunny (ver 2)" Kevin MacLeod (incompetech.com)
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100567
+
+"5 Cents Back" Jason Shaw (AudionautiX.com)
+https://audionautix.com/free-music/rock
+https://audionautix.com/Music/5CentsBack.mp3
+
+"Essence (short Version)" Jason Shaw (AudionautiX.com)
+https://audionautix.com/free-music/rock
+https://audionautix.com/Music/Essence.mp3
+
+"Pop Star" Jason Shaw (AudionautiX.com)
+https://audionautix.com/free-music/top-40
+https://audionautix.com/Music/PopStar.mp3
+
+"Skinny Leonard" Jason Shaw (AudionautiX.com)
+https://audionautix.com/free-music/rock
+https://audionautix.com/Music/SkinnyLeonard.mp3
+
+"Cold Morning" Jason Shaw (AudionautiX.com)
+https://audionautix.com/free-music/acoustic
+https://audionautix.com/Music/ColdMorning.mp3
+
+"Acoustic Rock" Jason Shaw (AudionautiX.com)
+https://audionautix.com/free-music/rock
+https://audionautix.com/Music/AcousticRock.mp3
+
+"Soul Groove" Jason Shaw (AudionautiX.com)
+https://audionautix.com/free-music/top-40
+https://audionautix.com/Music/SoulGroove.mp3
+
+De mp3-decoder minimp3 is beschikbaar onder CC0.
+https://github.com/lieff/minimp3
+https://creativecommons.org/publicdomain/zero/1.0/

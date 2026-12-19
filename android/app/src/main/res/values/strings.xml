@@ -1,0 +1,13 @@
+<resources>
+    <string name="settings">Instellingen</string>
+    <string name="skip">Naar muziek</string>
+    <string name="live">Naar live</string>
+    <string name="play">Afspelen</string>
+    <string name="pause">Pauzeren</string>
+    <string name="ads">Reclame overslaan</string>
+    <string name="news">Nieuws overslaan</string>
+    <string name="talk">Presentatie overslaan</string>
+    <string name="player_unavailable">Speler niet bereikbaar. Open Radio opnieuw.</string>
+    <string name="lookahead">Buffer van %1$d s</string>
+    <string name="lookahead_explanation">Met een grotere buffer heeft de app meer tijd om reclame te herkennen. Je hoort de uitzending dan iets later.</string>
+</resources>

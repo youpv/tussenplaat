@@ -1,0 +1,56 @@
+#pragma once
+
+#include "audio.hpp"
+#include <deque>
+#include <optional>
+
+namespace radio {
+
+enum class Style { unknown, pop, rock, acoustic, soul, funk, excluded };
+
+struct Vibe {
+    Style style = Style::unknown;
+    int era = 0;
+    float bpm = 0;
+    float energy = -1;
+};
+
+struct Track {
+    std::string artist;
+    std::string title;
+    Vibe vibe;
+};
+
+struct Song {
+    Track track;
+    std::string path;
+    Frame frames;
+    float gain;
+    bool personal = false;
+};
+
+std::string key(std::string_view text);
+Style styleOf(std::string_view genre);
+Vibe trackProfile(std::string_view artist, std::string_view title = {});
+
+// Measure percussive onsets and tone balance in 10 ms slices. The same meter runs
+// on imported songs and broadcast music so mastering volume has less influence.
+class MusicMeter {
+public:
+    void feed(Audio samples);
+    Vibe measure(Vibe tags = {}) const;
+    float gain() const;
+private:
+    int count = 0;
+    float previous = 0, bass = 0, lastHigh = 0, lastBass = 0, lastFull = 0;
+    double sum = 0, highSum = 0, bassSum = 0, total = 0, totalHigh = 0;
+    float peak = 0;
+    size_t ticks = 0;
+    std::vector<float> envelope;
+};
+
+std::optional<Song> scanSong(const std::string& path, Track track);
+Vibe recentVibe(const std::deque<Track>& history);
+float vibeDistance(Vibe song, Vibe recent);
+
+} // namespace radio
