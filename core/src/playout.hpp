@@ -34,7 +34,7 @@ private:
     Options options;
     Library library;
 
-    Frame cursor = 0, fadePosition = 0, fadeLength = 0;
+    Frame cursor = 0, onAir = 0, fadePosition = 0, fadeLength = 0;
     Stage stage = Stage::radio;
     bool started = false, waiting = true, toLive = false, manual = false;
     Content reason = Content::manual;

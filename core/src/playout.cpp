@@ -33,7 +33,8 @@ Playout::Playout(TimeShift& stream, Broadcast& info, AirClock& clock, Breaks& br
 void Playout::configure(Options value) {
     value.lookahead = std::clamp(value.lookahead, 10, 15);
     if (value.lookahead > options.lookahead && stage == Stage::radio) waiting = true;
-    if (value.lookahead < options.lookahead && stage == Stage::radio) toLive = true;
+    // Reducing the lookahead must never discard already buffered programme.
+    // Only the explicit live command can request a seek.
     options = value;
 }
 
@@ -136,7 +137,7 @@ int Playout::radio(std::span<Stereo> out) {
     if (toLive) {
         const auto dest = edge();
         const auto* there = breaks.next(dest, options);
-        if (dest > cursor + fadeIn && (!there || there->begin >= dest + fadeIn)) {
+        if (dest > cursor + fadeIn && (!there || there->begin >= dest + 2*fadeIn)) {
             const Frame n = block ? std::clamp(block->begin - cursor, Frame(0), fadeIn) : fadeIn;
             departing.resize(n);
             if (n > 0 && stream.read(cursor, departing) != size_t(n)) return 0;
@@ -229,6 +230,10 @@ int Playout::render(std::span<Stereo> out) {
         written += n;
         out = out.subspan(n);
     }
+    // A socket stall consumes the buffer, but it doesn't move a listener
+    // closer to the live broadcast. Only use this clock for the display.
+    // All reads and transitions still require audio actually received.
+    onAir = std::max(stream.head(), onAir + written);
     stream.discardBefore(cursor);
     clock.discardBefore(cursor);
     info.discardBefore(cursor);
@@ -242,7 +247,7 @@ Snapshot Playout::snapshot() const {
     state.buffering = !song && waiting;
     state.bufferedMs = millis(std::min(lead(), stream.head() - cursor));
     state.pendingLive = toLive && song;
-    state.delayMs = millis(std::max<Frame>(0, edge() - cursor));
+    state.delayMs = millis(std::max<Frame>(0, std::max(onAir, stream.head()) - lead() - cursor));
     if (song) {
         state.filler = true;
         state.artist = song->song.track.artist;

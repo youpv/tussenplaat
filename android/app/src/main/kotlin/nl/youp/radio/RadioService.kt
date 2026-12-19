@@ -145,6 +145,25 @@ class RadioService : MediaLibraryService() {
     }
 }
 
+internal fun playbackFocus(
+    duck: (Boolean) -> Unit, pause: () -> Unit, resume: () -> Unit, stop: () -> Unit,
+): AudioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+    .setAudioAttributes(Stream.audioAttributes)
+    // Let Android attenuate media for notifications. Some routes delegate
+    // this to the focus listener, in which case only this AudioTrack changes.
+    .setWillPauseWhenDucked(false)
+    .setOnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> duck(true)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pause()
+            AudioManager.AUDIOFOCUS_LOSS -> stop()
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                duck(false)
+                resume()
+            }
+        }
+    }.build()
+
 @UnstableApi
 private class RadioPlayer(
     private val context: Context,
@@ -159,29 +178,27 @@ private class RadioPlayer(
     private var stream: Stream? = null
     private var station = stations.first()
     private var current = NowPlaying()
-    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-        .setAudioAttributes(Stream.audioAttributes)
-        .setWillPauseWhenDucked(true)
-        .setOnAudioFocusChangeListener { change ->
-            when (change) {
-                AudioManager.AUDIOFOCUS_LOSS -> {
-                    resumeAfterFocus = false
-                    pause()
-                }
-                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                    if (playing) {
-                        resumeAfterFocus = true
-                        setPlaying(false)
-                        invalidateState()
-                    }
-                }
-                AudioManager.AUDIOFOCUS_GAIN -> if (resumeAfterFocus) {
-                    resumeAfterFocus = false
-                    setPlaying(true)
-                    invalidateState()
-                }
+    private val focus = playbackFocus(
+        duck = { stream?.duck(it) },
+        pause = {
+            if (playing) {
+                resumeAfterFocus = true
+                setPlaying(false)
+                invalidateState()
             }
-        }.build()
+        },
+        resume = {
+            if (resumeAfterFocus) {
+                resumeAfterFocus = false
+                setPlaying(true)
+                invalidateState()
+            }
+        },
+        stop = {
+            resumeAfterFocus = false
+            pause()
+        }
+    )
 
     init { context.settings.registerOnSharedPreferenceChangeListener(this) }
 
@@ -275,6 +292,7 @@ private class RadioPlayer(
             stream?.play()
         } else {
             stream?.pause()
+            stream?.duck(false)
             if (wake.isHeld) wake.release()
         }
     }

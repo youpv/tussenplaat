@@ -49,14 +49,16 @@ struct Session {
         stream.connect(0);
     }
 
-    template<class Receive> void step(Receive receive) {
+    template<class Receive> void step(Receive receive, int packets = 1) {
         std::array<uint8_t,400> data;
         std::array<Stereo,960> output;
-        CHECK(input.read(reinterpret_cast<char*>(data.data()), data.size()));
         delivered += output.size();
-        stream.feed(data, [&](Frame start, Audio pcm) {
-            clock.observe(start, start + pcm.size(), delivered * 1000 / rate);
-        }, {});
+        while (packets-- > 0) {
+            CHECK(input.read(reinterpret_cast<char*>(data.data()), data.size()));
+            stream.feed(data, [&](Frame start, Audio pcm) {
+                clock.observe(start, start + pcm.size(), delivered * 1000 / rate);
+            }, {});
+        }
         receive(stream.head());
         const int n = player.render(output);
         if (n) audible = true;
@@ -141,6 +143,44 @@ void manualBeforeAds(const Carrier& carrier, const Song& song, Frame duration) {
     CHECK(s.audit.skipped.front().end == finish);
 }
 
+void delayedBreak(const Carrier& carrier, const Song& song, bool stall, bool adjust) {
+    Session s(carrier, song, {});
+    // Let the first song build 30 s of extra delay. The second ad then
+    // becomes known well before the listener has heard the preceding DJ.
+    const Frame finish = start + song.frames - 30*rate - 9*rate/4;
+    const Frame ad = finish + 52*rate;
+    const Frame end = ad + 17*rate;
+    s.timeline.begin(Content::ad, start);
+    s.timeline.finish(Content::ad, finish);
+    while (s.audit.radioPosition() < ad - 32*rate) s.step([](Frame){});
+    CHECK(s.audit.completed == 1 && s.audit.skipped.size() == 1);
+    int smallest = s.player.snapshot().delayMs;
+    CHECK(smallest >= 29950 && smallest <= 30050);
+    bool seen = false;
+    int held = 0;
+    while (!s.player.snapshot().filler) {
+        int packets = 1;
+        if (stall && held < 1500) { packets = 0; ++held; }
+        else if (stall && held == 1500) { packets += held; ++held; }
+        s.step([&](Frame head) {
+            if (!seen && head >= ad + 3*rate) {
+                s.timeline.begin(Content::ad, ad);
+                seen = true;
+                if (adjust) s.player.configure({11});
+            }
+            if (seen && head >= end + 2*rate) s.timeline.finish(Content::ad, end);
+        }, packets);
+        smallest = std::min(smallest, s.player.snapshot().delayMs);
+    }
+    std::cout << "Delayed ad: network stall=" << stall << " adjust lookahead=" << adjust
+              << ", minimum " << smallest << " ms, jumps before ad=" << s.audit.skipped.size()-1 << std::endl;
+    CHECK(seen && smallest >= 29950 && s.audit.skipped.size() == 1);
+    while (s.audit.radioPosition() < end + 2*rate) s.step([](Frame){});
+    record(s);
+    CHECK(s.audit.skipped.size() == 2 && s.audit.skipped.back().begin == ad &&
+          s.audit.skipped.back().end == end && s.audit.completed == 2);
+}
+
 void broadcast(const Carrier& carrier, const Song& song, const Intervals& ads, bool skipNews) {
     // Replay the recorded acoustic and speech scores in order across each
     // sandwich. The labels select the test windows, never the transitions.
@@ -187,6 +227,9 @@ int main() {
     const Carrier carrier;
     auto song = scanSong("assets/music/beachbum.mp3", {"Kevin MacLeod", "Beach Bum", {Style::rock, 1966}});
     CHECK(song);
+    delayedBreak(carrier, *song, false, false);
+    delayedBreak(carrier, *song, true, false);
+    delayedBreak(carrier, *song, false, true);
     const auto ads = labels("ad");
     const Frame d = song->frames;
     const Frame simulated[] = {3*rate, 14*rate, d-1, d, d+1, d+4*rate, 5*d/2};

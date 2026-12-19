@@ -34,6 +34,7 @@ internal class Stream(
     }
     @Volatile private var closed = false
     @Volatile private var paused = true
+    @Volatile private var outputGain = 1f
     @Volatile private var reconnecting = false
     @Volatile private var audioError = false
     @Volatile private var libraryError = false
@@ -191,6 +192,7 @@ internal class Stream(
                     .build()
                 output = track
                 audioError = false
+                var appliedGain = 1f
                 while (!closed) {
                     if (paused) {
                         if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
@@ -210,6 +212,11 @@ internal class Stream(
                             Thread.sleep(10)
                             continue
                         }
+                    }
+                    val gain = outputGain
+                    if (gain != appliedGain) {
+                        track.setVolume(gain)
+                        appliedGain = gain
                     }
                     if (track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
                     val written = track.write(pcm, position, count - position, AudioTrack.WRITE_BLOCKING)
@@ -241,6 +248,7 @@ internal class Stream(
     }
     fun play() { paused = false }
     fun pause() { paused = true }
+    fun duck(quiet: Boolean) { outputGain = if (quiet) .2f else 1f }
     fun skip() = radio.skip()
     fun live() = radio.live()
     fun close() {
