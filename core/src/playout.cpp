@@ -38,6 +38,56 @@ void Playout::configure(Options value) {
     options = value;
 }
 
+void Playout::programmes(std::vector<Show> ignored) {
+    // Replacing a selection never disposes of a song already in playback.
+    // At EOF the new rules decide where it's safe to return.
+    if (current && current->type == Content::show) {
+        current = nullptr;
+        reason = Content::manual;
+    }
+    shows.clear();
+    for (auto& slot : ignored) shows.push_back({std::move(slot)});
+    alignShows();
+    if (song && !current && !toLive) {
+        if (const auto* block = next(cursor); block && block->begin <= cursor) {
+            current = block;
+            reason = block->type;
+        }
+    }
+}
+
+void Playout::alignShows() {
+    for (auto& [slot, span] : shows) {
+        if (slot.endMs == 0) {
+            const auto heard = info.show(slot.name, cursor);
+            if (heard) {
+                span.begin = heard->first;
+                span.end = heard->second;
+            } else if (current != &span) span.begin = span.end = 0;
+            continue;
+        }
+        span.begin = clock.position(slot.startMs);
+        span.end = clock.position(slot.endMs);
+        // The presenter took over at 11:59:54. The Ster exit was 10.095 s
+        // before noon on the recording clock, immediately before the host.
+        // Include that introduction without skipping the previous DJ.
+        for (const auto& ad : breaks.entries()) {
+            if (ad.type == Content::ad && ad.end <= span.begin &&
+                span.begin - ad.end <= 12*rate) span.begin = ad.end;
+        }
+    }
+}
+
+const Break* Playout::next(Frame at) const {
+    auto* block = breaks.next(at, options);
+    for (const auto& choice : shows) {
+        const auto& span = choice.interval;
+        if (span.end > at && span.end > span.begin && (!block || span.begin <= block->begin))
+            block = &span;
+    }
+    return block;
+}
+
 void Playout::skip() {
     if (stage == Stage::radio && started && library.size()) manual = true;
 }
@@ -53,13 +103,15 @@ void Playout::transition(Stage next, Frame length) {
     fadeLength = length;
 }
 
-Frame Playout::safeReturn(Frame desired) const {
+Frame Playout::safeReturn(Frame desired) {
     // At 09:02 just 1.62 s separated the bulletin and the next Ster marker.
     // A return there leaves only 120 ms to fade out again. Keep both fades
     // intact by waiting for the first gap long enough for the round trip.
     while (desired != openEnd) {
-        auto block = breaks.next(desired, options);
+        auto block = next(desired);
         if (!block || block->begin >= desired + fadeOut + fadeIn) break;
+        current = block;
+        reason = block->type;
         desired = block->end;
     }
     return desired;
@@ -68,6 +120,7 @@ Frame Playout::safeReturn(Frame desired) const {
 Frame Playout::target() const {
     if (!current) return 0;
     Frame finish = current->end;
+    if (reason == Content::show && (finish == openEnd || finish - edge() > 4*60*rate)) return 0;
     if (finish == openEnd) {
         const Frame predicted = reason == Content::ad ? profile.expectedAd :
                                 reason == Content::news ? profile.expectedNews : profile.expectedTalk;
@@ -79,7 +132,8 @@ Frame Playout::target() const {
 }
 
 bool Playout::choose(std::unique_ptr<SongReader>& reader) {
-    const auto* file = library.select(recent, target());
+    const auto duration = target();
+    const auto* file = library.select(recent, duration, reason == Content::show && !duration);
     if (!file) return false;
     reader = std::make_unique<SongReader>(*file);
     library.played(*file);
@@ -103,7 +157,7 @@ bool Playout::finishMusic() {
     // A listener can recognise an ad and press skip before the first marker.
     // Keep the programme following that break, even if it is already buffered.
     if (!current && !toLive) {
-        const auto* identified = breaks.next(cursor, options);
+        const auto* identified = next(cursor);
         if (identified && identified->begin <= edge()) {
             current = identified;
             reason = identified->type;
@@ -133,10 +187,10 @@ int Playout::radio(std::span<Stereo> out) {
         started = true;
         waiting = false;
     }
-    const auto* block = breaks.next(cursor, options);
+    const auto* block = next(cursor);
     if (toLive) {
         const auto dest = edge();
-        const auto* there = breaks.next(dest, options);
+        const auto* there = next(dest);
         if (dest > cursor + fadeIn && (!there || there->begin >= dest + 2*fadeIn)) {
             const Frame n = block ? std::clamp(block->begin - cursor, Frame(0), fadeIn) : fadeIn;
             departing.resize(n);
@@ -222,6 +276,7 @@ int Playout::music(std::span<Stereo> out) {
 }
 
 int Playout::render(std::span<Stereo> out) {
+    alignShows();
     int written = 0;
     while (!out.empty()) {
         auto part = out.first(std::min(out.size(),size_t(quantum)));
@@ -234,10 +289,15 @@ int Playout::render(std::span<Stereo> out) {
     // closer to the live broadcast. Only use this clock for the display.
     // All reads and transitions still require audio actually received.
     onAir = std::max(stream.head(), onAir + written);
+    if (current && current->type == Content::show && stage != Stage::enter) {
+        // A two-hour show would otherwise retain ~173 MB of discarded radio.
+        // Keep the protected live edge and everything following the show.
+        cursor = std::max(cursor, std::min(edge(), current->end));
+    }
     stream.discardBefore(cursor);
     clock.discardBefore(cursor);
     info.discardBefore(cursor);
-    if (!current) breaks.discardBefore(cursor);
+    if (!current || current->type == Content::show) breaks.discardBefore(cursor);
     return written;
 }
 
@@ -258,6 +318,10 @@ Snapshot Playout::snapshot() const {
         case Content::ad: state.status = "Reclame overslaan"; break;
         case Content::news: state.status = "Nieuws overslaan"; break;
         case Content::talk: state.status = "Presentatie overslaan"; break;
+        case Content::show:
+            for (const auto& selection : shows)
+                if (&selection.interval == current) state.status = selection.slot.name + " overslaan";
+            break;
         case Content::manual: state.status = "Eigen muziek"; break;
         }
     } else {

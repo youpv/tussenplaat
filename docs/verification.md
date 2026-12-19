@@ -14,6 +14,8 @@ In de draagbare afspeeltest loopt een meegeleverd mp3-bestand als radiosignaal d
 
 Een tweede decoder leest beide bronnen van begin tot eind. De [controle](../core/test/output.hpp) vergelijkt ongewijzigde radio met het origineel en rekent de mix voor links en rechts na, met maximaal één afrondingsstap verschil in 16 bits. Elke overgang naar radio moet de laatste 1,5 s van de uitgaande plaat gebruiken. Ook een plaat die tijdens een vorig nummer begint, moet helemaal uitspelen. Bij een onderbreking met bekende grenzen moet het eerstvolgende radiofragment precies op het eindpunt van de onderbreking beginnen.
 
+Bij een extra proef bouwt de eerste plaat 30 s vertraging op. Vlak voor het volgende reclameblok houdt de test 30 s aan netwerkpakketten vast en geeft ze daarna tegelijk vrij. De oude tijdsaanduiding viel terug tot nul. Bij een andere proef verkleinde de test de buffer van 12 naar 11 s. De oude speler sprong toen 31,008 s vooruit. In beide gevallen en bij een ongestoorde verbinding bleef de nieuwe speler minstens 29,996 s achter. De controle vond geen ontbrekende samples vóór het blok.
+
 De [muziekproef](../core/test/vibe_test.cpp) gebruikt de [speelgeschiedenis](data/history.tsv) en de laatste negen platen van de [Top 2000 van 2025](https://www.nporadio2.nl/api/charts/npo-radio-2-top-2000-van-2025-12-25). De eerste proef begint na vier titels. Daarna schuift het venster telkens één titel op. De speler vergelijkt iedere beschikbare plaat met de recente stijl, periode, het tempo en de energie, voor de verwachte én alle gemeten bloklengtes. De controle vergelijkt de gekozen plaat met het gemiddelde van de bibliotheek. Dat meet de aansluiting op de gekozen kenmerken. Hoe iemand een overgang beleeft blijft persoonlijk.
 
 Van de negen Top 2000-nummers hadden er vier een geluidsfragment bij NPO. Bij de overige vijf gebruikt de proef het profiel van de artiest. De [herkomst per titel](data/history.tsv) staat in de laatste kolom. De test geeft happy hardcore, gabber, hardstyle, techno en een popnummer van 182 bpm een gunstige speelduur en een passend jaartal. Geen van die vijf komt door de selectie.
@@ -28,6 +30,7 @@ De mp3’s van de radio staan alleen op de meetcomputer. De [opnamegegevens](dat
 make -j2 verify-capture
 make -j2 replay
 make -j2 replay-joins
+make -j2 replay-show
 ```
 
 De eerste opdracht controleert de hash en maakt de vingerafdrukken, detectiescores en muziekmetingen opnieuw. De tweede speelt de uitzending met de standaardinstellingen af door dezelfde C++-code die de telefoon aanroept. Iedere stap voert 20 ms radio aan en vraagt 20 ms stereogeluid op. De controle eindigt bij de laatste uitgegeven radiosample, omdat de speler altijd een stukje vooruitkijkt.
@@ -77,7 +80,17 @@ adb -d shell am instrument -w -r nl.youp.radio/.ReplayCheck
 
 In de Samsung-test begon de overgang naar muziek op 46,710 s in dit fragment. De campagne begint op 47,556 s. De drie nummers speelden uit. De eerste radio in de teruggaande mix lag rond 256,792 s, vlak na de laatste spot op 256,687 s. De extra vertraging bedroeg 12,308 s. De tijd op de telefoon is afgeleid uit de blokken van 20 ms en de mp3-frames van 24 ms. De afspeeltest op de computer controleert de precieze positie.
 
-De uitgebreidere versie van deze proef opent hetzelfde fragment ook op 49,920 s, midden in de spot. Hij vergelijkt de eerste uitvoer met en zonder eerdere audio. Op de telefoon komen beide fragmenten uit één bestand. De afzonderlijke live verbindingen worden op de computer getest.
+Versie 0.2.0 op dezelfde Samsung gaf bij de herhaling een terugkeer op 256,776 s en 12,324 s extra vertraging. De proef opende hetzelfde fragment ook op 49,920 s, midden in de spot. Met eerdere audio klonk vanaf de eerste 20 ms muziek. Zonder die context kwam de spot door. Op de telefoon komen beide fragmenten uit één bestand. De afzonderlijke live verbindingen worden op de computer getest.
+
+Voor de volgende proef hoeft geen opname naar de telefoon. Begin midden in een uitzending. De test opent de echte gids en stream. Hij vervangt alleen voor deze sessie het huidige programma door muziek.
+
+```sh
+adb -d shell am instrument -w -r nl.youp.radio/.ProgrammeCheck
+```
+
+Om 12.57 uur leverde de [NPO-gids](https://www.nporadio2.nl/programmering) op de Samsung *Spijkers Met Koppen* op. Met de drie andere filters uit kwam vanaf het eerste blok van 20 ms *Impact Moderato* uit de mixer. Na het verwijderen van de keuze speelde dat nummer door. Beide stille toestelproeven gaven `INSTRUMENTATION_CODE: -1` terug en ruimden hun bestanden op. De controles veranderden geen voorkeuren.
+
+De [Android-test](../android/app/src/test/kotlin/nl/youp/radio/FocusTest.kt) geeft de geregistreerde luisteraar een melding, een gesprek en blijvend verlies van audiofocus. De melding onderbrak de speler nul keer. Op het toestel is gecontroleerd dat de app [automatische demping](https://developer.android.com/media/optimize/audio-focus) toestaat. Er is geen echt WhatsApp-bericht verstuurd. De [schermtest](../android/app/src/test/kotlin/nl/youp/radio/ProgrammeGuideTest.kt) opent de instellingen en controleert annuleren, opslaan en het verwijderen van een keuze. Beide tests draaien met Robolectric op Android API 36.
 
 Voor de [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu) heb je een telefoon met USB-foutopsporing en een werkende Android Auto-testserver nodig. Start de server in de ontwikkelaarsopties van Android Auto. De telefoon moet de lokaal geïnstalleerde media-app kunnen tonen. Kijk bij een ontbrekende app naar de instelling voor onbekende bronnen in die ontwikkelaarsopties. Voor distributie via Google Play geldt de [controle voor auto-apps](https://developer.android.com/training/cars/distribute).
 

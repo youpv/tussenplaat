@@ -8,7 +8,7 @@ class Library {
 public:
     void add(Song song);
     size_t size() const { return songs.size(); }
-    const Song* select(Vibe recent, Frame target) const;
+    const Song* select(Vibe recent, Frame target, bool extended = false) const;
     void played(const Song& song);
 private:
     std::vector<Song> songs;

@@ -40,6 +40,10 @@ internal class Stream(
     @Volatile private var libraryError = false
     @Volatile private var firstPacketAt = 0L
     private val library = MusicLibrary(context)
+    private val guide = ProgrammeGuide(context, station)
+    private var selected = emptyList<Programme>()
+    @Volatile private var awaitingGuide = guide.ignored.isNotEmpty() &&
+        guide.schedule().none { System.currentTimeMillis() in it.startMs until it.endMs }
 
     init {
         configure()
@@ -149,6 +153,14 @@ internal class Stream(
         while (!closed) {
             while (paused && !closed) Thread.sleep(250)
             if (closed) return
+            try {
+                guide.refresh(System.currentTimeMillis())
+                updateProgrammes()
+            } catch (error: Exception) {
+                if (!closed) Log.w("Radio", "Programmagids tijdelijk niet beschikbaar", error)
+            } finally {
+                awaitingGuide = false
+            }
             val request = connection(station.playlist)
             try {
                 val tracks = request.inputStream.bufferedReader().use { station.parse(it.readText()) }
@@ -202,7 +214,8 @@ internal class Stream(
                     if (position == count) {
                         // Wait for the initial Icecast burst. Choosing a cursor halfway
                         // through those ~21 seconds added a second, unwanted buffer.
-                        if (firstPacketAt == 0L || SystemClock.elapsedRealtime() - firstPacketAt < 850) {
+                        val startup = SystemClock.elapsedRealtime() - firstPacketAt
+                        if (firstPacketAt == 0L || startup < 850 || (awaitingGuide && startup < 2_500)) {
                             Thread.sleep(20)
                             continue
                         }
@@ -236,6 +249,15 @@ internal class Stream(
     fun configure() {
         val o = Options(context.settings)
         radio.configure(o.lookahead, o.ads, o.news, o.talk)
+        updateProgrammes()
+    }
+
+    @Synchronized private fun updateProgrammes() {
+        val next = guide.selected()
+        if (next != selected) {
+            radio.programmes(next.toTypedArray())
+            selected = next
+        }
     }
     fun reload() = workers.execute {
         try {

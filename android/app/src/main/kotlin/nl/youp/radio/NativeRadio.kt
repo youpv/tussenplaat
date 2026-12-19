@@ -5,6 +5,7 @@ internal class NativeRadio(station: String) {
     private val handle = create(station)
     private external fun create(station: String): Long
     external fun configure(lookahead: Int, ads: Boolean, news: Boolean, talk: Boolean)
+    external fun programmes(selected: Array<Programme>)
     external fun connect(icyInterval: Int)
     external fun history(data: ByteArray)
     external fun feed(data: ByteArray, length: Int)

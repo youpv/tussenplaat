@@ -1,0 +1,33 @@
+<resources>
+    <!-- NPO Radio 2 programme list, 19 Dec 2026. Newly scheduled titles are added at runtime. -->
+    <string-array name="npo2_programmes" translatable="false">
+        <item>Aan De Slag!</item>
+        <item>Alles kan op vrijdag</item>
+        <item>Annemiekes A-Lunch</item>
+        <item>Blokhuis</item>
+        <item>DagNacht</item>
+        <item>Daniel &amp; Roelof Zijn al op!</item>
+        <item>De Albumshow</item>
+        <item>De T van Tannaz</item>
+        <item>De Verrukkelijke 15</item>
+        <item>De Wild in de Middag</item>
+        <item>Dit is Jorien!</item>
+        <item>Evelien!</item>
+        <item>Hallo met Daniel</item>
+        <item>Het NPO Radio 2 Soul Night Dossier</item>
+        <item>Het NPO Radio 2 Top 2000 Dossier</item>
+        <item>Het Oor Wil Ook Wat</item>
+        <item>Het Platenpaleis</item>
+        <item>Keur In De Middag</item>
+        <item>Met Morad</item>
+        <item>Muziekcafé</item>
+        <item>PAUL!</item>
+        <item>Pauls 90s</item>
+        <item>RINKELDEKINKEL</item>
+        <item>Soul Night met Corné</item>
+        <item>Soul Night met Shay</item>
+        <item>Spijkers Met Koppen</item>
+        <item>Tijd voor Klaas!</item>
+        <item>Tims Avondslot</item>
+    </string-array>
+</resources>

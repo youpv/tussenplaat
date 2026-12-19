@@ -17,6 +17,7 @@ public:
             const StationProfile& profile, Monitor monitor = {});
     int render(std::span<Stereo> out);
     void configure(Options options);
+    void programmes(std::vector<Show> ignored);
     void add(Song song) { library.add(std::move(song)); }
     void skip();
     void live();
@@ -39,6 +40,11 @@ private:
     bool started = false, waiting = true, toLive = false, manual = false;
     Content reason = Content::manual;
     const Break* current = nullptr;
+    struct Selection {
+        Show slot;
+        Break interval{Content::show, 0, 0};
+    };
+    std::vector<Selection> shows;
     Vibe recent;
     std::unique_ptr<SongReader> song, incoming;
     std::array<Stereo, quantum> other{};
@@ -46,7 +52,9 @@ private:
 
     Frame lead() const { return options.lookahead * rate; }
     Frame edge() const { return std::max<Frame>(0, stream.head() - lead()); }
-    Frame safeReturn(Frame desired) const;
+    void alignShows();
+    const Break* next(Frame at) const;
+    Frame safeReturn(Frame desired);
     Frame target() const;
     bool choose(std::unique_ptr<SongReader>& reader);
     bool startMusic(const Break* block);

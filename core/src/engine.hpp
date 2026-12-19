@@ -23,6 +23,13 @@ struct Metadata {
     int64_t startMs, endMs;
 };
 
+// The station guide uses absolute instants. A name with no times is a
+// fallback for stations that are currently publishing only ICY titles.
+struct Show {
+    std::string name;
+    int64_t startMs = 0, endMs = 0;
+};
+
 enum class Stage { radio, enter, music, handoff, back, jump };
 
 // An observer can verify actual output, including both source positions in an
@@ -46,6 +53,7 @@ public:
     explicit Engine(const std::string& station, Monitor monitor = {});
     ~Engine();
     void configure(Options options);
+    void programmes(std::vector<Show> ignored);
     void connect(int icyInterval);
     void history(Bytes mp3);
     void feed(Bytes data, int64_t receivedAtMs, bool eof = false);

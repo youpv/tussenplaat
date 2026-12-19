@@ -45,6 +45,7 @@ Engine::Engine(const std::string& station, Monitor monitor)
 Engine::~Engine() = default;
 
 void Engine::configure(Options o) { impl->player.configure(o); }
+void Engine::programmes(std::vector<Show> ignored) { impl->player.programmes(std::move(ignored)); }
 
 void Engine::connect(int interval) {
     impl->clock.connect();

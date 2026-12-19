@@ -22,12 +22,14 @@ public:
     void audio(Audio samples);
     void adStarted(Frame start);
     Programme at(Frame cursor, int64_t utcMs) const;
+    std::optional<std::pair<Frame, Frame>> show(std::string_view name, Frame at) const;
     std::string artwork(const Track& track) const;
     Vibe recent(Frame cursor, int64_t utcMs) const;
     void discardBefore(Frame cursor);
 private:
     std::string station;
     std::deque<Programme> marks;
+    std::deque<std::pair<Frame, std::string>> showNames;
     std::deque<Metadata> tracks;
     MusicMeter meter;
 };

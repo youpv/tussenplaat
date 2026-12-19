@@ -63,6 +63,23 @@ RADIO_JNI(void, configure)(JNIEnv* env, jobject self, jint seconds, jboolean ads
     locked(env, self, [&](auto& radio) { radio.configure({seconds, bool(ads), bool(news), bool(talk)}); });
 }
 
+RADIO_JNI(void, programmes)(JNIEnv* env, jobject self, jobjectArray selected) {
+    auto type = env->FindClass("nl/youp/radio/Programme");
+    static const auto name = env->GetFieldID(type, "name", "Ljava/lang/String;");
+    static const auto start = env->GetFieldID(type, "startMs", "J");
+    static const auto end = env->GetFieldID(type, "endMs", "J");
+    std::vector<radio::Show> shows;
+    const auto count = env->GetArrayLength(selected);
+    for (jsize i = 0; i < count; ++i) {
+        if (env->PushLocalFrame(8) != JNI_OK) return;
+        const auto row = env->GetObjectArrayElement(selected, i);
+        shows.push_back({value(env, static_cast<jstring>(env->GetObjectField(row, name))),
+                         env->GetLongField(row, start), env->GetLongField(row, end)});
+        env->PopLocalFrame(nullptr);
+    }
+    locked(env, self, [&](auto& radio) { radio.programmes(std::move(shows)); });
+}
+
 RADIO_JNI(void, connect)(JNIEnv* env, jobject self, jint interval) {
     locked(env, self, [&](auto& radio) { radio.connect(interval); });
 }

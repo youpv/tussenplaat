@@ -224,6 +224,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showSettings() {
         val options = Options(settings)
+        val selected = stations.find { it.id == controller?.currentMediaItem?.mediaId } ?: stations.first()
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(12), dp(24), dp(12))
@@ -240,6 +241,41 @@ class MainActivity : ComponentActivity() {
         }
         toggle(R.string.news, options.news, "news")
         toggle(R.string.talk, options.talk, "talk")
+        if (selected.guide != null) {
+            val guide = ProgrammeGuide(this, selected)
+            val summary = TextView(this).apply {
+                textSize = 15f
+                setTextColor(getColor(R.color.muted))
+            }
+            fun describe() {
+                val names = guide.ignored
+                summary.text = if (names.isEmpty()) getString(R.string.programmes_explanation)
+                    else getString(R.string.skipped_programmes, names.sorted().joinToString(", "))
+            }
+            describe()
+            column.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+                setText(R.string.programmes)
+                setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_expand, 0)
+                compoundDrawablePadding = dp(8)
+                isAllCaps = false
+                textSize = 17f
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setTextColor(getColor(R.color.ink))
+                setPadding(0, 0, 0, 0)
+                setOnClickListener {
+                    val names = guide.choices(System.currentTimeMillis()).toTypedArray()
+                    val checked = BooleanArray(names.size) { i -> guide.ignored.any { it.equals(names[i], true) } }
+                    AlertDialog.Builder(this@MainActivity).setTitle(R.string.programmes)
+                        .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
+                        .setNegativeButton("Annuleren", null)
+                        .setPositiveButton("Opslaan") { _, _ ->
+                            guide.ignored = names.filterIndexed { i, _ -> checked[i] }.toSet()
+                            describe()
+                        }.show()
+                }
+            }, ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
+            column.addView(summary)
+        }
         val label = TextView(this).apply {
             setPadding(0, dp(16), 0, 0)
             textSize = 17f

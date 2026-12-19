@@ -22,6 +22,7 @@ internal data class Station(
     val icon: Int,
     val aliases: Set<String>,
     val historyStream: String? = null,
+    val guide: Guide? = null,
 ) {
     fun item() = MediaItem.Builder().setMediaId(id).setUri(stream).setMediaMetadata(
         MediaMetadata.Builder().setTitle(name).setIsBrowsable(false).setIsPlayable(true)
@@ -40,7 +41,8 @@ internal val stations = listOf(
         "https://www.nporadio2.nl/api/tracks", ::npoTracks,
         R.drawable.ic_station,
         setOf("radio 2", "radio twee", "npo radio twee", "npo 2"),
-        historyStream = "https://icecast.omroep.nl/radio2-sb-mp3")
+        historyStream = "https://icecast.omroep.nl/radio2-sb-mp3",
+        guide = Guide("https://www.nporadio2.nl/programmering", R.array.npo2_programmes, ::npoSchedule))
 )
 
 internal fun stationForSearch(query: String): Station? {

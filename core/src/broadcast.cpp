@@ -1,6 +1,7 @@
 #include "broadcast.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace radio {
 
@@ -69,6 +70,11 @@ void Broadcast::title(Frame at, std::string text, int64_t utcMs) {
         if (!current.speechSlot) current.track.vibe = meter.measure(current.track.vibe);
     }
     meter = {};
+    if (programme && !title.empty() && title != station) {
+        const auto label = key(std::string_view(title).substr(0, title.rfind(" - ")));
+        if (showNames.empty() || showNames.back().second != label)
+            showNames.emplace_back(at, label);
+    }
     marks.push_back({at, {artist, title, trackProfile(artist, title)}, programme, utcMs});
 }
 
@@ -121,6 +127,18 @@ std::string Broadcast::artwork(const Track& track) const {
     return {};
 }
 
+std::optional<std::pair<Frame, Frame>> Broadcast::show(std::string_view name, Frame at) const {
+    // ICY replaces the show name with each track. Only a different
+    // station-prefixed programme title ends it, not a song or an empty tag.
+    const auto wanted = key(name);
+    for (size_t i = 0; i < showNames.size(); ++i) {
+        if (showNames[i].second != wanted) continue;
+        const Frame end = i+1 < showNames.size() ? showNames[i+1].first : std::numeric_limits<Frame>::max();
+        if (end > at) return std::pair{showNames[i].first, end};
+    }
+    return {};
+}
+
 Vibe Broadcast::recent(Frame cursor, int64_t utcMs) const {
     std::deque<Track> played;
     for (auto it = marks.rbegin(); it != marks.rend() && played.size() < 6; ++it) {
@@ -141,6 +159,7 @@ Vibe Broadcast::recent(Frame cursor, int64_t utcMs) const {
 }
 
 void Broadcast::discardBefore(Frame cursor) {
+    while (showNames.size() > 1 && showNames[1].first <= cursor) showNames.pop_front();
     while (marks.size() > 25 && marks[24].start < cursor) marks.pop_front();
     while (tracks.size() > 24) tracks.pop_front();
 }

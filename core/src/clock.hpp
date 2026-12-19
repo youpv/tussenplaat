@@ -12,6 +12,7 @@ public:
     void connect() { joining = true; }
     void observe(Frame start, Frame end, int64_t arrivalMs);
     int64_t at(Frame cursor) const;
+    Frame position(int64_t utcMs) const;
     void discardBefore(Frame cursor);
 private:
     struct Epoch {

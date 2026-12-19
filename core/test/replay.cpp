@@ -4,11 +4,17 @@
 using namespace radio;
 
 int main(int argc, char** argv) {
-    if (argc != 2) return 2;
+    const bool skipShow = argc == 3 && std::string_view(argv[2]) == "--skip-spijkers";
+    if (argc != 2 && !skipShow) return 2;
     fixtures::Recording source(argv[1]);
     benchmark::Audit check({{}, std::string(argv[1]) + "/npo2.mp3", source.frames(), 1}, true);
     Engine player("npo2", [&](const Rendered& data){check.observe(data);});
     player.connect(source.interval);
+    // From the NPO programme guide on 19 December 2026, 12:00–14:00 CET.
+    const Show show{"Spijkers Met Koppen", 1797678000000, 1797685200000};
+    const Frame begin = (show.startMs-source.clock())*rate/1000;
+    const Frame end = (show.endMs-source.clock())*rate/1000;
+    if (skipShow) player.programmes({show});
     for (auto song : fixtures::library()) player.add(std::move(song));
 
     std::array<Stereo,960> pcm;
@@ -35,7 +41,24 @@ int main(int argc, char** argv) {
         }
     }
     check.check();
-    benchmark::report(check.skipped, check.radioPosition());
+    if (skipShow) {
+        CHECK(check.radioPosition() > end + 5*rate);
+        const auto programme = benchmark::Intervals{{begin,end}};
+        const auto covered = benchmark::overlap(check.skipped, programme);
+        const auto ads = benchmark::labels("ad");
+        CHECK(benchmark::length(ads) == benchmark::overlap(check.skipped, ads));
+        CHECK(covered == end-begin);
+        // The first presenter came in just before the nominal start.
+        const auto opening = benchmark::crop(benchmark::labels("dj"), begin-6*rate, begin);
+        CHECK(benchmark::length(opening) > 0);
+        CHECK(benchmark::overlap(check.skipped, opening) == benchmark::length(opening));
+        const auto omitted = benchmark::crop(check.skipped, begin, end);
+        CHECK(omitted.size() == 1);
+        std::cout << show.name << ": " << benchmark::seconds(covered)
+                  << " s omitted, including music, news and all intervening ads, one return\n";
+    } else {
+        benchmark::report(check.skipped, check.radioPosition());
+    }
     std::cout << "Raw PCM: " << check.cleanFrames << " radio frames identical, "
               << check.completed << "/" << check.started << " complete songs, "
               << check.returns << " crossfades to radio, " << underflows << " underflows, "

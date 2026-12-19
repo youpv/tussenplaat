@@ -181,6 +181,64 @@ void delayedBreak(const Carrier& carrier, const Song& song, bool stall, bool adj
           s.audit.skipped.back().end == end && s.audit.completed == 2);
 }
 
+void skipShow(const Carrier& carrier, const Song& song) {
+    Session s(carrier, song, {});
+    s.player.programmes({{"Spijkers Met Koppen", 50'000, 375'000}});
+    s.timeline.begin(Content::ad, start);
+    s.timeline.finish(Content::ad, 45*rate);
+    s.timeline.begin(Content::news, 53*rate);
+    s.timeline.finish(Content::news, 88*rate);
+    s.timeline.begin(Content::ad, 190*rate);
+    s.timeline.finish(Content::ad, 224*rate);
+    while (s.delivered < 330*rate) {
+        s.step([](Frame){});
+        if (s.delivered > 95*rate) {
+            const auto view = s.player.snapshot();
+            CHECK(view.filler && view.status == "Spijkers Met Koppen overslaan");
+        }
+    }
+    // Audio from inside a discarded programme need not occupy memory for hours.
+    std::array<Stereo, 960> inside;
+    CHECK(s.stream.read(210*rate, inside) == 0);
+    while (s.audit.radioPosition() < 380*rate) s.step([](Frame){});
+    record(s);
+    CHECK(s.audit.completed >= 6 && s.audit.returns == 1);
+    CHECK(s.audit.skipped.size() == 1 && s.audit.skipped[0].begin == start);
+    CHECK(s.audit.skipped[0].end == s.clock.position(375'000));
+    std::cout << "Programme with news, speech and ads: " << s.audit.completed
+              << " full songs and a single return at the scheduled end\n";
+}
+
+void changeShow(const Carrier& carrier, const Song& song) {
+    Session s(carrier, song, {});
+    while (s.audit.radioPosition() < 20*rate) s.step([](Frame){});
+    s.player.programmes({{"Spijkers Met Koppen", 1'000, 375'000}});
+    while (s.delivered < 40*rate) s.step([](Frame){});
+    CHECK(s.player.snapshot().filler && !s.player.snapshot().pendingLive);
+    s.player.programmes({});
+    CHECK(s.player.snapshot().filler);
+    while (!s.audit.completed) s.step([](Frame){});
+    record(s);
+    CHECK(s.audit.completed == 1 && s.audit.returns == 1);
+    CHECK(s.player.snapshot().delayMs < 100);
+}
+
+void guideUnavailable(const Carrier& carrier, const Song& song) {
+    Session s(carrier, song, {});
+    s.player.programmes({{"Spijkers met koppen"}});
+    s.info.title(start, "NPO Radio 2 - Spijkers Met Koppen - BNNVARA");
+    for (int i = 0; i < 30; ++i)
+        s.info.title((30+i*3)*rate, "Clean Pete - Track " + std::to_string(i));
+    while (s.delivered < 180*rate) s.step([](Frame){});
+    auto active = s.info.show("Spijkers met koppen", 155*rate);
+    CHECK(active && active->first == start);
+    s.info.title(182*rate, "NPO Radio 2 - Dit is Jorien! - AVROTROS");
+    while (s.audit.radioPosition() < 187*rate && s.delivered < 300*rate) s.step([](Frame){});
+    record(s);
+    CHECK(s.audit.skipped.size() == 1 && s.audit.skipped.front().begin == start);
+    CHECK(s.audit.skipped.front().end == 182*rate && s.audit.returns == 1);
+}
+
 void broadcast(const Carrier& carrier, const Song& song, const Intervals& ads, bool skipNews) {
     // Replay the recorded acoustic and speech scores in order across each
     // sandwich. The labels select the test windows, never the transitions.
@@ -227,6 +285,9 @@ int main() {
     const Carrier carrier;
     auto song = scanSong("assets/music/beachbum.mp3", {"Kevin MacLeod", "Beach Bum", {Style::rock, 1966}});
     CHECK(song);
+    skipShow(carrier, *song);
+    changeShow(carrier, *song);
+    guideUnavailable(carrier, *song);
     delayedBreak(carrier, *song, false, false);
     delayedBreak(carrier, *song, true, false);
     delayedBreak(carrier, *song, false, true);

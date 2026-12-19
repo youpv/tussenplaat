@@ -1,6 +1,7 @@
 #include "benchmark.hpp"
 #include "library.hpp"
 #include <numeric>
+#include <set>
 
 using namespace radio;
 
@@ -70,9 +71,41 @@ static void evaluate(const char* set, const std::vector<Song>& songs, Frame expe
     CHECK(chosen < .72*average);
 }
 
+static void longProgramme(const std::vector<Song>& songs) {
+    Library pool;
+    for (auto song : songs) pool.add(std::move(song));
+    std::deque<Track> morning;
+    for (const auto& row : fixtures::readTable("docs/data/history.tsv", 7)) {
+        if (row[0] != "npo2" || row[1] >= "2026-12-19T12:00") continue;
+        auto profile = trackProfile(row[2], row[3]);
+        profile.bpm = std::stof(row[4]);
+        profile.energy = std::stof(row[5]);
+        morning.push_back({row[2], row[3], profile});
+    }
+    const auto vibe = recentVibe(morning);
+    std::set<std::string> distinct;
+    std::deque<std::string> last;
+    int count = 0;
+    for (Frame t = 0; t < 7200LL*rate; ) {
+        const auto* song = pool.select(vibe, 0, true);
+        CHECK(song && vibeDistance(song->track.vibe, vibe) <= .40f);
+        CHECK(std::find(last.begin(), last.end(), song->path) == last.end());
+        pool.played(*song);
+        t += song->frames - rate*3/2;
+        last.push_front(song->path);
+        if (last.size() > 6) last.pop_back();
+        distinct.insert(song->path);
+        ++count;
+    }
+    CHECK(distinct.size() >= 7);
+    std::cout << "Two-hour rotation after the 11:51 song: " << count << " tracks, "
+              << distinct.size() << " distinct, no repeats within six selections\n";
+}
+
 int main() {
     auto songs = fixtures::library();
     Breaks timeline;
     auto detector = detectorFor("npo2",timeline);
     for (const char* set : {"top2000","npo2"}) evaluate(set, songs, detector->profile().expectedAd);
+    longProgramme(songs);
 }

@@ -7,6 +7,9 @@
     <string name="ads">Reclame overslaan</string>
     <string name="news">Nieuws overslaan</string>
     <string name="talk">Presentatie overslaan</string>
+    <string name="programmes">Programma’s overslaan</string>
+    <string name="programmes_explanation">Kies programma’s die je voortaan helemaal wilt vervangen door muziek, ook tijdens het nieuws.</string>
+    <string name="skipped_programmes">Je hoort muziek in plaats van %1$s.</string>
     <string name="player_unavailable">Speler niet bereikbaar. Open Radio opnieuw.</string>
     <string name="lookahead">Buffer van %1$d s</string>
     <string name="lookahead_explanation">Met een grotere buffer heeft de app meer tijd om reclame te herkennen. Je hoort de uitzending dan iets later.</string>

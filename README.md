@@ -8,6 +8,16 @@ Kies NPO Radio 2 en druk op afspelen. **Reclame overslaan** staat bij de eerste 
 
 Met **Naar muziek** start je zelf een nummer. In Android Auto is dat de muzieknoot. **Naar live** is het antennesymbool. Als je tijdens een nummer naar live wilt, wacht de speler tot het nummer afgelopen is. Tijdens een herkend reclameblok bewaart hij de uitzending vanaf het einde van dat blok. Zo hoor je alsnog het begin van het nieuws of de volgende plaat. De tijd achter live is de extra vertraging boven op de vooruitkijktijd.
 
+Een gewone melding mag de muziek even zachter zetten. Bij een telefoongesprek kan Android het afspelen pauzeren. De app verandert het volume van je telefoon niet.
+
+## Een programma overslaan
+
+Ga op de telefoon naar **Instellingen → Programma’s overslaan**. Vink bijvoorbeeld **Spijkers Met Koppen** aan en tik op **Opslaan**. De keuze blijft per zender bewaard en geldt ook in Android Auto. Het hele tijdvak wordt muziek, inclusief nieuws en liveoptredens. Haal je het vinkje weg, dan speelt het lopende nummer uit.
+
+De speler volgt de [dagindeling van NPO Radio 2](https://www.nporadio2.nl/programmering) op het punt waar jij luistert. Bij vertraging hoor je dus eerst het voorgaande programma af. De lijst bevat ook [programma’s van andere dagen](https://www.nporadio2.nl/programmas). Zonder actuele gids zoekt de app de programmanaam in de stream. Als de zender alleen songtitels doorgeeft, kan de wissel dan te laat komen. Controleer bij een gewijzigde programmanaam het vinkje opnieuw.
+
+## Geluidskwaliteit en dataverbruik
+
 Je hoort de [stereostream van 192 kbps](https://icecast.omroep.nl/radio2-bb-mp3). Dat kost ongeveer 86 MB audio per uur. Als het filter aanstaat, haalt de app bij het inschakelen ook eenmalig tot 384 KiB op uit de [stream van 96 kbps](https://icecast.omroep.nl/radio2-sb-mp3). Daar zit zo’n 22 seconden eerdere uitzending in. De app zoekt daarin naar de vorige reclamejingle. Alleen de 192 kbps-stream gaat naar de luidsprekers.
 
 Een onbekende spot zonder jingle kan nog doorkomen. Ook als de tweede verbinding te laat is, kun je bij het inschakelen een deel van een spot horen. Tik in dat geval op **Naar muziek**. Als de app het blok vervolgens herkent, gaat hij na het nummer verder bij het einde van de reclame.
@@ -15,6 +25,8 @@ Een onbekende spot zonder jingle kan nog doorkomen. Ook als de tweede verbinding
 ## Muziek op je telefoon
 
 De app bevat dertien instrumentale nummers van [Jason Shaw](https://audionautix.com/creative-commons-music.php) en [Kevin MacLeod](https://incompetech.com/music/royalty-free/faq.html). In de [muziekverantwoording](assets/music/CREDITS.txt) staan de links per nummer en de [licentie](https://creativecommons.org/licenses/by/4.0/). Je hebt geen abonnement of thuisserver nodig.
+
+Tijdens een heel programma hoor je na een tijdje dezelfde nummers terug. Bij de muziek van vlak voor twaalf uur pasten acht van de dertien nummers goed genoeg voor de afspeellijst. Voeg voor lange uitzendingen ook eigen muziek toe.
 
 Via de bestandskiezer voeg je eigen mp3’s van 15 seconden tot 15 minuten toe. De app bewaart een kopie in de eigen opslag. Genre, artiest, titel en jaar helpen bij de selectie. De speler meet ook tempo en energie. Bij een onbekende artiest is een ingevuld genre belangrijk. De speler laat onherkenbare stijlen en genres zoals happy hardcore buiten de selectie.
 
@@ -41,6 +53,6 @@ De [testhandleiding](docs/verification.md) beschrijft de afspeelproeven, de opna
 
 ## Een zender toevoegen
 
-Voeg de stream, de parser voor de speellijst, de zoeknamen en het pictogram toe aan [Station.kt](android/app/src/main/kotlin/nl/youp/radio/Station.kt). Registreer voor dezelfde id een eigen detector met herkenningsgeluiden en gemeten bloklengtes in [detectorFor](core/src/npo2.cpp). De detector vult de [tijdlijn](core/src/breaks.hpp) met reclame, nieuws en presentatie. De audiobuffer, de muziekkeuze, de bediening en de overgangen werken vervolgens voor beide zenders. Test de markeringen eerst op een live opname van de nieuwe zender.
+Voeg de stream, de parser voor de speellijst, de zoeknamen en het pictogram toe aan [Station.kt](android/app/src/main/kotlin/nl/youp/radio/Station.kt). Voor het overslaan van hele programma’s geef je ook een [programmagids](android/app/src/main/kotlin/nl/youp/radio/ProgrammeGuide.kt) mee. Registreer voor dezelfde id een eigen detector met herkenningsgeluiden en gemeten bloklengtes in [detectorFor](core/src/npo2.cpp). De detector vult de [tijdlijn](core/src/breaks.hpp) met reclame, nieuws en presentatie. De audiobuffer, de muziekkeuze, de bediening en de overgangen werken vervolgens voor beide zenders. Test de markeringen eerst op een live opname van de nieuwe zender.
 
 De mp3-decoder is [minimp3](https://github.com/lieff/minimp3/tree/1e6bba12c4e0a9dbe6f6df3f2b63948afd408a13), opgenomen onder [CC0](core/vendor/minimp3/LICENSE).

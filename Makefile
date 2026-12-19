@@ -54,7 +54,10 @@ build/playout_test: core/test/output.hpp core/test/benchmark.hpp core/test/fixtu
 build/replay: core/test/replay.cpp core/test/output.hpp core/test/benchmark.hpp core/test/recording.hpp core/test/fixtures.hpp $(CORE)
 	$(CXX) $(CXXFLAGS) $< $(CORE) -o $@
 
-.PHONY: replay verify-capture replay-joins
+.PHONY: replay verify-capture replay-joins replay-show
+replay-show: build/replay
+	./build/replay captures/replay --skip-spijkers
+
 replay-joins: build/join_test
 	./build/join_test captures/replay/npo2.mp3 captures/live/npo2sb-00.mp3 451913
 

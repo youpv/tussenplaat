@@ -7,7 +7,7 @@
 namespace radio {
 
 constexpr Frame openEnd = std::numeric_limits<Frame>::max();
-enum class Content { ad, news, talk, manual };
+enum class Content { ad, news, talk, show, manual };
 struct Break {
     Content type;
     Frame begin;
