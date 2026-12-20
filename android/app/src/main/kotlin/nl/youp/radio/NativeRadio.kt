@@ -12,7 +12,7 @@ internal class NativeRadio(station: String) {
     external fun history(data: ByteArray)
     external fun feed(data: ByteArray, length: Int)
     external fun preRoll(durationMs: Int)
-    external fun streamTitle(label: String, behindMs: Int)
+    external fun streamTitle(label: String, behindMs: Int, spotMs: Int = 0, spotStartMs: Long = 0)
     external fun render(output: ShortArray): Int
     external fun metadata(artist: String, title: String, artwork: String, start: Long, end: Long)
     external fun snapshot(): NowPlaying

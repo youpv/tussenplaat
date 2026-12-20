@@ -1,4 +1,4 @@
-#include "breaks.hpp"
+#include "triton.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -6,21 +6,18 @@
 namespace radio {
 namespace {
 
-#include "radio10.inc"
-
 constexpr Frame ms(int value) { return Frame(value) * rate / 1000; }
 
 // StreamTheWorld sends explicit empty StreamTitle fields around the spots.
 // An ordinary zero-byte ICY packet never calls title(). On 19 December the
 // same two notes marked both edges. A second empty field alone did not mark
 // the end: that also happened between the ads for Kwantum and Johma.
-class Radio10 final : public Detector {
+class Radio10 final : public TritonDetector {
 public:
-    using Detector::Detector;
+    using TritonDetector::TritonDetector;
     void connect(bool hasIcy) override { icy = hasIcy; }
     const StationProfile& profile() const override {
-        static const Signature signatures[] = {{Cue::radio10, tenShape}};
-        static const StationProfile data{"Radio 10", signatures, ms(185965), 0, 0, 0, 0,
+        static const StationProfile data{"Radio 10", radio10Signatures(), ms(185965), 0, 0, 0, 0,
                                          ms(305610), ms(232180)};
         return data;
     }
@@ -28,8 +25,8 @@ public:
     void title(Frame at, std::string_view text) override {
         if (!text.empty()) {
             if (text.find(" - ") != text.npos) {
-                breaks.finish(Content::ad, at);
-                lastSong = at;
+                finish(at);
+                latest = lastSong = at;
                 blank = ident = -10 * rate;
             }
             return;
@@ -54,6 +51,12 @@ public:
         checkBoundary();
     }
 
+    void commercial(Frame at, Frame duration) override {
+        TritonDetector::commercial(at, duration);
+        // During the initial burst the final ident can precede the first message.
+        if (!icy) checkBoundary();
+    }
+
     void observe(Signal s, bool) override {
         // The browser receives song titles via Triton, without empty ICY
         // fields. All six boundaries scored at least .647. No other peak
@@ -62,17 +65,17 @@ public:
             ident = s.time - ms(960);
             checkBoundary();
         }
-        if (auto* ad = breaks.active(Content::ad)) {
+        observeSpot(s);
+        if (auto* ad = breaks.active(Content::ad); ad && canExpire(s.time)) {
             // A missing ident/metadata after a reconnect must eventually
             // release the station. The captured gap across two joins was 75 s.
             if ((icy && s.time - blank > 90 * rate) || s.time - ad->begin > 6 * 60 * rate)
-                breaks.finish(Content::ad, s.time);
+                finish(s.time);
         }
     }
 
 private:
-    Frame lastSong = -1;
-    Frame blank = -10 * rate, ident = -10 * rate, lastExit = -10 * rate;
+    Frame blank = -10 * rate, ident = -10 * rate;
     bool icy = true, paired = false;
 
     void checkBoundary() {
@@ -82,8 +85,10 @@ private:
         const bool afterNews = icy ? paired : (lastExit >= 0 && ident - lastExit <= 180 * rate);
         if (auto* ad = breaks.active(Content::ad)) {
             if (ident > ad->begin + 3 * rate) {
-                breaks.finish(Content::ad, ident + ms(120));
-                lastExit = ident;
+                closingIdent(ident + ms(120), ident + ms(960));
+            } else if (std::abs(ident - ad->begin) <= 3 * rate) {
+                ad->begin = std::min(ad->begin, std::max<Frame>(0, ident - ms(140)));
+                standalone = false;
             }
         } else if ((lastSong >= 0 && ident > lastSong) || afterNews) {
             breaks.begin(Content::ad, std::max<Frame>(0, ident - ms(140)));

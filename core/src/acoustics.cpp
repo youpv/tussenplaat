@@ -8,6 +8,8 @@ namespace radio {
 namespace {
 
 #include "npo2.inc"
+#include "sky.inc"
+#include "radio10.inc"
 
 using Shape = decltype(Spectrum::shape);
 
@@ -51,6 +53,20 @@ Signature::Signature(Cue cue, std::span<const int8_t> rows) : cue(cue) {
     const float scale = 1/std::sqrt(sum);
     for (auto& slice : pattern)
         for (auto& v : slice) v *= scale;
+}
+
+Signatures radio10Signatures() {
+    static const Signature signatures[] = {
+        {Cue::radio10, tenShape}, {Cue::campaign, campaignShape}, {Cue::campaignEnd, campaignEndShape}
+    };
+    return signatures;
+}
+
+Signatures skySignatures() {
+    static const Signature signatures[] = {
+        {Cue::sky, skyShape}, {Cue::campaign, campaignShape}, {Cue::campaignEnd, campaignEndShape}
+    };
+    return signatures;
 }
 
 Signatures npo2Signatures() {

@@ -29,8 +29,10 @@ internal class RoomRelay(
     @Volatile private var sink: Socket? = null
     val connected: Boolean get() = sink != null
 
+    private val listener: Thread
+
     init {
-        thread(name = "Radio · verbinding", isDaemon = true) {
+        listener = thread(name = "Radio · verbinding", isDaemon = true) {
             while (!server.isClosed) {
                 val client = try { server.accept() } catch (_: IOException) { break }
                 if (client.inetAddress != receiver || peers.size >= 4) {
@@ -114,6 +116,11 @@ internal class RoomRelay(
 
     override fun close() {
         runCatching { server.close() }
+        // The socket may remain bound until accept() unwinds. RoomLink
+        // closes on its own worker, so wait for the listener to exit here.
+        if (server.isClosed) {
+            try { listener.join() } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        }
         sink = null
         peers.forEach { runCatching { it.close() } }
         frames.clear()

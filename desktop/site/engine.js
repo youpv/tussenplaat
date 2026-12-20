@@ -88,9 +88,9 @@ class RadioEngine {
     this.api.metadata(start, end || 0)
   }
 
-  streamTitle(text, behindMs) {
+  streamTitle(text, behindMs, spotMs = 0, spotStartMs = 0) {
     this.fields(text)
-    this.api.title(Math.round(behindMs))
+    this.api.title(Math.round(behindMs), spotMs, spotStartMs)
   }
 
   feed(data, arrival, eof = false) {

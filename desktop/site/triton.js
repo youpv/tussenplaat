@@ -10,9 +10,14 @@ function tritonCue(message) {
     if (!Number.isSafeInteger(duration) || duration <= 0 || duration > 120000) return null
     return { at, preRollMs:duration }
   }
-  if (category !== 'MUSIC' && name !== 'track') return {
-    at, category, name, commercial: name === 'ad' && category === 'COMMERCIAL' && p.ad_type === 'break',
+  if (name === 'ad' && category === 'COMMERCIAL' && p.ad_type === 'break') {
+    const duration = Number(p.cue_time_duration)
+    const start = Number(p.cue_time_start)
+    return { at, category, name, commercial:true,
+      spotMs: Number.isSafeInteger(duration) && duration > 0 && duration <= 120000 ? duration : 0,
+      spotStartMs: Number.isSafeInteger(start) && start >= 1e12 && start <= 4e12 ? start : 0 }
   }
+  if (category !== 'MUSIC' && name !== 'track') return { at, category, name, commercial:false }
   const artist = String(p.track_artist_name || '').trim().slice(0, 180)
   const title = String(p.cue_title || '').trim().slice(0, 240)
   const start = Number(p.cue_time_start)
@@ -25,7 +30,7 @@ function tritonCue(message) {
 function applyTritonCue(engine, cue, headMs) {
   if (cue.preRollMs) engine.api.preRoll(cue.preRollMs)
   else if (cue.track) engine.streamTitle(cue.track.artist + ' - ' + cue.track.title, headMs - cue.at)
-  else if (cue.commercial) engine.streamTitle('', headMs - cue.at)
+  else if (cue.commercial) engine.streamTitle('', headMs - cue.at, cue.spotMs, cue.spotStartMs)
 }
 
 async function sideband(response, onCue) {

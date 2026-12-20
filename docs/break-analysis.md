@@ -102,7 +102,7 @@ Om 00:59:18 kwam *What Have I Done to Deserve This* binnen. Op 1.336 s in de eer
 
 Op de drie eerder beluisterde reclameblokken maten we aan de randen 1,000 en 0,647, 0,687 en 0,753, 0,661 en 0,744. In de [nachtopnamen en de parallelle controle](data/radio10-night.sha256) kwam geen piek boven 0,35 uit. Zonder de lege ICY-velden gebruikt de speler daarom 0,60 als ondergrens. Hij verwacht een voorgaande muziektitel of een bevestigde uitgang in de laatste drie minuten. Zo valt ook het tweede blok na 124,05 s nieuws en verkeer binnen de marge. Een losse uitgang bij afstemmen midden in de reclame mag geen nieuw blok openen.
 
-In de [browserproef](../desktop/tests/radio10.mjs) gebruiken de middagopnamen alleen de niet-lege muziektitels op hun oorspronkelijke tijdstippen. De nachtopnamen gebruiken de echte Triton-berichten. Alle drie de gemeten blokken werden overgeslagen en de twee nachtopnamen bleven intact. De drie blokken dienden ook voor de afstelling. Een onafhankelijke meting op een volgend reclameblok blijft nodig.
+In de [browserproef](../desktop/tests/music-titles.mjs) gebruiken de middagopnamen alleen de niet-lege muziektitels op hun oorspronkelijke tijdstippen. De nachtopnamen gebruiken de echte Triton-berichten. Alle drie de gemeten blokken werden overgeslagen en de twee nachtopnamen bleven intact. De drie blokken dienden ook voor de afstelling. Een onafhankelijke meting op een volgend reclameblok blijft nodig.
 
 ## Sky Radio en Radio 10 bij het verbinden
 
@@ -114,17 +114,31 @@ De [Triton-berichten](data/triton-cues.tsv) horen steeds bij dezelfde verbinding
 
 ## De twee identieke jingles van Sky Radio
 
-Een korte reeks heldere synthesizertonen staat aan beide kanten van het blok. De [referentie](data/sky-acoustics.tsv) beslaat 0,8 s vanaf 0,2 s na de inzet. De eerste vier paren hadden scores van 0,452 tot 1,000. De drempel is 0,390. Een muziektitel voor de jingle of een reclamebericht geeft aan dat er een blok begint. Als het blok al loopt, markeert de volgende jingle de terugkeer. De speler laat het daaropvolgende nieuws, weer of verkeer staan.
+Een korte reeks heldere synthesizertonen staat aan beide kanten van het blok. De [referentie](data/sky-acoustics.tsv) beslaat 0,8 s vanaf 0,2 s na de inzet. De eerste vier paren hadden scores van 0,452 tot 1,000. De drempel is 0,390. Een muziektitel voor de jingle of een reclamebericht geeft aan dat er een blok begint. De volgende jingle sluit het gewone reclameblok af. Er kan daarna nog een losse spot komen, vlak voor het nieuws.
 
-| [Opname](data/triton.sha256) | Inzet in s | Terugkeer in s | Wat er te horen is |
+| [Opname](data/triton.sha256) | Eerste jingle in s | Tweede jingle in s | Wat er te horen is |
 |---|---:|---:|---|
 | 19 december, 08.16 uur | 496,220 | 856,491 | Veneta tot Hadestown, daarna het weer |
-| 19 december, 08.42 uur | 754,865 | 1.126,209 | Batavia Stad tot een supermarktspot, daarna nieuws |
+| 19 december, 08.42 uur | 754,865 | 1.126,209 | Batavia Stad tot een supermarktspot, daarna nog Van A naar Beter |
 | Dezelfde opname | 2.500,994 | 2.865,884 | Postcode Kanjer tot Senseo, daarna het weer |
 | 20 december, 11.51 uur | 267,738 | 633,871 | Zonneplan tot Mercedes, daarna nieuws en weer |
 | 20 december, 12.22 uur | 140,740 | 511,980 | Independer tot KPN, daarna verkeersinformatie |
+| 20 december, 13.02 uur | 1.304,160 | 1.675,360 | Staatsloterij tot Greetz, daarna verkeersinformatie |
+| 20 december, 13.35 uur | 1.092,860 | 1.448,190 | Etos tot Sligro, daarna de stationsnaam en het nieuws |
 
-Voor de eerste vier blokken was de mediaan 365,512 s. Dat is de algemene voorspelling voor de muziekkeuze. De controleopname van 12.22 uur liet zien dat het reclamebericht al vóór de laatste toon kan aankomen. De speler gebruikt dan de vroegste van beide markeringen. Over de vijf verschillende blokken samen zijn minimum, mediaan en maximum 360,271, 366,133 en 371,344 s. Parallelle opnamen van hetzelfde blok tellen één keer. De twee nieuwe Radio 10-opnamen beginnen midden in de uitzending en tellen niet mee voor de lengte van een compleet blok.
+Voor de eerste vier blokken was de mediaan 365,512 s. Dat is de algemene voorspelling voor de muziekkeuze. De controleopname van 12.22 uur liet zien dat het reclamebericht al vóór de laatste toon kan aankomen. De speler gebruikt dan de vroegste van beide markeringen. Voor de zeven paren Sky-jingles zijn minimum, mediaan en maximum 355,330, 366,133 en 371,344 s. Parallelle opnamen van hetzelfde blok tellen één keer. Losse spots buiten de jingles tellen apart.
+
+De opname van 13.02 uur begon ruim voor het blok van 13.30 uur. Sky markeerde de eigen Disney-actie op 1.264,875 s als reclame. Die duurde 38,883 s en kwam vóór de eerste jingle. Samen met de 27 spots tussen de jingles viel de actie in één onderbreking. De speler kwam terug op 1.675,42 s. De eerste verkeersmelding over de A2 bleef hoorbaar.
+
+### Een losse overheidsspot voor het nieuws
+
+Op 19 december klonk de tweede Sky-jingle op 1.126,209 s. Meteen erna kwam Van A naar Beter. De begintune van de Rijksoverheid scoorde 0,785 op 1.128,94 s en de slottune 0,668 op 1.157,04 s. Een deel van de slottune zit ook in de begintune. Daarom telt een eindtoon pas na vijf seconden. De speler gebruikt dezelfde geluidsfragmenten als bij Radio 2. Zonder bericht over de duur is de gemeten 30 s de schatting.
+
+Op 20 december meldde een luisteraar vlak voor het nieuws van 13.00 uur een spot van NIX18. Sky gaf bij twee nieuwe verbindingen de naam *NIX18 Kerst / Rijksoverheid*, begintijd 12.57.44,745 uur en duur 29,996 s door. De opnamen begonnen om 12.59.32 en 12.59.52 uur. Op beide was de spot al voorbij. De naam en duur komen dus uit de berichten van de zender. Het geluidsvoorbeeld hierboven is de andere campagne.
+
+Een spot kan al beginnen terwijl de speler de tweede Sky-jingle nog herkent. De gemelde duur beschermt ook dat deel van de uitzending. De korte scheidingstonen van 201 ms tellen hierbij niet als losse spots. Bij het verbinden kijkt de speler of de eerste melding inmiddels verlopen is, ook als er eerst een persoonlijke openingsspot klonk. Zo bleef op beide opnamen het nieuws hoorbaar en verdween de sponsorboodschap van 5,751 s na de verkeersinformatie.
+
+Om 14.00 uur kwam bij Sky na de tweede jingle direct de stationsnaam, gevolgd door het nieuws. Op Radio 10 volgde na de tweede jingle wél een losse overheidsspot. Ditmaal ging het om de voorlopige aanslag van de Belastingdienst. Het reclamebericht gaf 509,177 s als begin en 29,996 s als duur. In de audio scoorden de begintune en de slottune respectievelijk 0,570 en 0,564. Met die twee tonen kon de speler ook zonder reclameberichten na de spot terugkeren. Beide zenders gebruiken daarom dezelfde herkenning voor losse spots en elk hun eigen jingles voor het gewone blok.
 
 ## Vergelijking
 

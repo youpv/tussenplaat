@@ -134,7 +134,7 @@ replay-web: build/web/library.json
 	sha256sum -c docs/data/radio10-night.sha256
 	node desktop/tests/replay.mjs
 	node desktop/tests/replay.mjs --show
-	node desktop/tests/radio10.mjs
+	node desktop/tests/music-titles.mjs
 	sha256sum -c docs/data/triton.sha256
 	node desktop/tests/triton.mjs
 
@@ -169,5 +169,6 @@ build/jvm/libradio.so: $(HOST_CPP) android/app/src/main/cpp/bridge.cpp core/src/
 replay-android: build/jvm/libradio.so
 	test -s captures/replay/npo2.mp3
 	test -s captures/stations/sky-start/sky-00.mp3
+	test -s captures/stations/sky-1300-b/sky-00.mp3
 	cd android && LD_LIBRARY_PATH="$(CURDIR)/build/jvm$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}" ./gradlew --no-daemon --offline -Pandroid.builder.sdkDownload=false -PradioReplay :app:testDebugUnitTest --rerun --tests nl.youp.radio.NativeReplayTest
 	@grep 'NPO replay' android/app/build/test-results/testDebugUnitTest/TEST-nl.youp.radio.NativeReplayTest.xml

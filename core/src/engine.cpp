@@ -12,16 +12,17 @@ struct Engine::Impl {
     Playout player;
     Samples history, opening;
     Frame prefix = 0, connectionStart = 0;
-    bool inserted = false;
+    Frame inserted = 0;
 
     Impl(std::string_view station, Monitor monitor)
         : detector(detectorFor(station, breaks)), features(detector->profile().signatures),
           info(detector->profile().name),
           player(stream, info, clock, breaks, detector->profile(), std::move(monitor)) {}
 
-    void title(Frame at, std::string text) {
+    void title(Frame at, std::string text, Frame spot = 0) {
         const auto previous = breaks.active(Content::ad);
-        detector->title(at, text);
+        if (spot > 0) detector->commercial(at, spot);
+        else detector->title(at, text);
         if (!previous) {
             if (auto* ad = breaks.active(Content::ad)) info.adStarted(ad->begin);
         }
@@ -65,7 +66,7 @@ void Engine::avoid(std::vector<Track> songs, std::vector<std::string> artists, b
 
 void Engine::connect(int interval) {
     impl->connectionStart = impl->stream.head();
-    impl->inserted = false;
+    impl->inserted = 0;
     impl->detector->connect(interval > 0);
     impl->clock.connect();
     impl->stream.connect(interval);
@@ -101,15 +102,25 @@ void Engine::preRoll(int durationMs) {
     // comes from the stream. The next MP3 cue was 30–35 ms later.
     auto& p = *impl;
     if (p.inserted || p.breaks.active(Content::ad)) return;
-    p.inserted = true;
+    p.inserted = Frame(durationMs) * rate / 1000;
     p.breaks.begin(Content::ad, p.connectionStart);
-    p.breaks.finish(Content::ad, p.connectionStart + Frame(durationMs + 80) * rate / 1000);
+    p.breaks.finish(Content::ad, p.connectionStart + p.inserted + 80 * rate / 1000);
 }
 
-void Engine::streamTitle(std::string title, int behindMs) {
+void Engine::streamTitle(std::string title, int behindMs, int spotMs, int64_t spotStartMs) {
     if (behindMs < 0 || behindMs > 60'000 || !impl->stream.head()) return;
-    const Frame at = std::max<Frame>(0, impl->stream.head() - Frame(behindMs) * rate / 1000);
-    impl->title(at, std::move(title));
+    const bool commercial = title.empty() && spotMs > 0 && spotMs <= 120'000;
+    // Triton times the 128 kbps stream by bytes received. Up to 4095 bytes
+    // (256 ms) are still waiting in the MP3 decoder. Without these the tail
+    // of a timed spot can be returned to the listener before it has ended.
+    const Frame pending = commercial ? Frame(impl->stream.pendingBytes()) * rate / 16'000 : 0;
+    const Frame at = std::max<Frame>(0, impl->stream.head() + pending - Frame(behindMs) * rate / 1000);
+    // A new connection can repeat the last commercial even in the middle
+    // of the news. On Sky the NIX18 cue was 113–128 s old on two joins.
+    // Only check this on the first programme cue, also after a pre-roll.
+    if (commercial && at <= impl->connectionStart + impl->inserted + rate &&
+        spotStartMs > 0 && impl->clock.at(at) - spotStartMs > spotMs + 30'000) return;
+    impl->title(at, std::move(title), commercial ? Frame(spotMs) * rate / 1000 : 0);
     // A delayed title may correct the initial programme label retroactively.
     // Speech inferred during that interval cannot end the newly confirmed song.
     if (behindMs && !impl->info.at(at, impl->clock.at(at)).speechSlot)

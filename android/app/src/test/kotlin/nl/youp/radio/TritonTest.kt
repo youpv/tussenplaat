@@ -13,7 +13,11 @@ class TritonTest {
     private val titles = mutableListOf<Pair<String, Int>>()
     private val tracks = mutableListOf<BroadcastTrack>()
     private val inserted = mutableListOf<Int>()
-    private val triton = Triton("SKYRADIO", { text, offset -> titles.add(text to offset) }, { inserted.add(it) }, { tracks.add(it) })
+    private val commercials = mutableListOf<Pair<Int, Long>>()
+    private val triton = Triton("SKYRADIO", { text, offset, duration, start ->
+        titles.add(text to offset)
+        if (duration > 0) commercials.add(duration to start)
+    }, { inserted.add(it) }, { tracks.add(it) })
 
     private val ad = """data: {"type":"onCuePoint","name":"ad","timestamp":0,
         |data: "parameters":{"stwcueCategory":"COMMERCIAL","ad_type":"break",
@@ -28,6 +32,14 @@ class TritonTest {
     private fun events(vararg items: String) {
         val sse = items.joinToString("\n\n", postfix = "\n\n").replace("\n", "\r\n")
         triton.readEvents(sse.reader().buffered())
+    }
+
+    @Test fun commercialKeepsItsDurationAndOriginalTimeEvenWhenSentAsTheFirstEvent() {
+        triton.audio(160_078) {}
+        events(ad.replace("1797764112880 ", "1797767864745 ").replace(
+            "\"Spot\"", "\"NIX18 Kerst / Rijksoverheid\",\"cue_time_duration\":\"29996\""))
+        assertEquals(29_996 to 1_797_767_864_745L, commercials.single())
+        assertEquals("" to 10_004, titles.single())
     }
 
     @Test fun streamStartSpotIsAnExactDurationSeparateFromTheScheduledAdBreak() {
@@ -78,7 +90,7 @@ class TritonTest {
         val url = URL("https://21633.live.streamtheworld.com:443/SKYRADIO.mp3?ignored=true")
         assertEquals("https://21633.live.streamtheworld.com/SKYRADIO_SBM?sbmid=${triton.session}",
             triton.endpoint(url))
-        val ten = Triton("RADIO10", { _, _ -> }, {}, {})
+        val ten = Triton("RADIO10", { _, _, _, _ -> }, {}, {})
         assertNotEquals(triton.session, ten.session)
         assertEquals("https://21633.live.streamtheworld.com/RADIO10_SBM?sbmid=${ten.session}", ten.endpoint(url))
         assertNull(triton.endpoint(URL("http://21633.live.streamtheworld.com/SKYRADIO.mp3")))

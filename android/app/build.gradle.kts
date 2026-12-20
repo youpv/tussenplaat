@@ -10,8 +10,8 @@ android {
         applicationId = "nl.youp.radio"
         minSdk = 28
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.8.1"
+        versionCode = 12
+        versionName = "0.8.3"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     externalNativeBuild {

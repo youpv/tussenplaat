@@ -14,7 +14,7 @@ import java.util.concurrent.RejectedExecutionException
 /** One sideband per MP3 connection. Timestamps start at the first byte, including the opening burst. */
 internal class Triton(
     private val mount: String,
-    private val title: (String, Int) -> Unit,
+    private val title: (String, Int, Int, Long) -> Unit,
     private val preRoll: (Int) -> Unit,
     private val metadata: (BroadcastTrack) -> Unit,
 ) {
@@ -25,7 +25,8 @@ internal class Triton(
     @Volatile private var request: HttpURLConnection? = null
     private var worker: Future<*>? = null
     private var bytes = 0L
-    private data class Cue(val at: Long, val track: BroadcastTrack?, val preRollMs: Int = 0)
+    private data class Cue(val at: Long, val track: BroadcastTrack?, val preRollMs: Int = 0,
+                           val spotMs: Int = 0, val spotStartMs: Long = 0)
     private val pending = ArrayDeque<Cue>()
 
     fun endpoint(audio: URL): String? {
@@ -119,7 +120,12 @@ internal class Triton(
         val name = event.optString("name")
         val category = p.optString("stwcueCategory")
         if (name == "ad" && p.optString("ad_type") == "break") {
-            if (category == "COMMERCIAL") return Cue(at, null)
+            if (category == "COMMERCIAL") {
+                val duration = p.optString("cue_time_duration").trim().toIntOrNull()?.takeIf { it in 1..120_000 }
+                val start = p.optString("cue_time_start").trim().toLongOrNull()
+                    ?.takeIf { it in 1_000_000_000_000L..4_000_000_000_000L }
+                return Cue(at, null, spotMs = duration ?: 0, spotStartMs = start ?: 0)
+            }
             // Individual stream starts have no stwcueCategory or station jingle.
             if (at == 0L && category.isEmpty() && p.optString("cue_title") == "Advertisement") {
                 val duration = p.optString("cue_time_duration").trim().toIntOrNull() ?: return null
@@ -165,7 +171,7 @@ internal class Triton(
             if (track != null) metadata(track)
             val behind = head - cue.at
             if (behind <= 60_000)
-                title(if (track == null) "" else "${track.artist} - ${track.title}", behind.toInt())
+                title(if (track == null) "" else "${track.artist} - ${track.title}", behind.toInt(), cue.spotMs, cue.spotStartMs)
         }
     }
 }

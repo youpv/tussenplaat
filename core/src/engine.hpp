@@ -138,7 +138,9 @@ public:
     void history(Bytes mp3);
     void feed(Bytes data, int64_t receivedAtMs, bool eof = false);
     // Out-of-band title from the same stream, relative to the write head.
-    void streamTitle(std::string title, int behindMs);
+    // Confirmed commercial messages carry their slot length and original
+    // broadcast time. ICY blanks and ordinary music titles have neither.
+    void streamTitle(std::string title, int behindMs, int spotMs = 0, int64_t spotStartMs = 0);
     void preRoll(int durationMs);
     void metadata(Metadata track);
     void folder(std::vector<Song> songs);

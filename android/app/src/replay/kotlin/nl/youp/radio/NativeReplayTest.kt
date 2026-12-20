@@ -65,6 +65,55 @@ class NativeReplayTest {
         }
     }
 
+    @Test fun skyKeepsTheNewsOnJoinAndCoversJustTheFollowingSponsor() {
+        val radio = NativeRadio("sky")
+        try {
+            radio.configure(12, true, false, false)
+            radio.connect(0)
+            radio.useExternal(true)
+            val events = Triton("SKYRADIO", radio::streamTitle, radio::preRoll) {}
+            fun cue(at: Int, duration: Int, age: Long) {
+                val started = System.currentTimeMillis() - age
+                events.readEvents(("""data: {"type":"onCuePoint","name":"ad","timestamp":$at,
+                    |data: "parameters":{"ad_type":"break","stwcueCategory":"COMMERCIAL",
+                    |data: "cue_time_start":"$started ","cue_time_duration":"$duration"}}"""
+                    .trimMargin() + "\n\n").reader().buffered())
+            }
+            val pcm = ShortArray(1920)
+            var played = 0
+            var request = 0
+            var finish = -1
+            File("../../captures/stations/sky-1300-b/sky-00.mp3").inputStream().buffered().use { audio ->
+                val packet = ByteArray(320)
+                for (offset in 0 until 95 * 16_000 step packet.size) {
+                    check(audio.read(packet) == packet.size)
+                    events.audio(packet.size) { radio.feed(packet, packet.size) }
+                    // Replay both cue offsets and ages, even on a different day.
+                    if (160078 in offset until offset + packet.size) cue(0, 29_996, 127_822)
+                    if (767373 in offset until offset + packet.size) cue(47_673, 5_751, 5_649)
+                    if (finish >= 0) {
+                        if (played == finish) {
+                            radio.externalEnded(request)
+                            finish = -1
+                        } else radio.externalRemaining(request, finish - played)
+                    }
+                    played += radio.render(pcm) / 48
+                    if (finish == -1 && radio.externalRequest() != 0) {
+                        assertEquals(0, request)
+                        assertTrue("Unexpected skip at $played ms", played in 46_650..46_820)
+                        request = radio.externalRequest()
+                        assertTrue(radio.externalStarted(request))
+                        finish = played + 15_000
+                    }
+                }
+            }
+            assertTrue(request > 0)
+            val returned = radio.lastReturnFrame() / 48
+            assertTrue("Rejoined at $returned ms", returned in 53_424L..53_620L)
+            assertFalse(radio.snapshot().filler)
+        } finally { radio.close() }
+    }
+
     @Test fun castWhileSpotifyCoversSkyOpeningAd() {
         for (now in listOf(true, false)) {
             val radio = NativeRadio("sky")

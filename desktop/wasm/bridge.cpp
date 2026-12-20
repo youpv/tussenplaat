@@ -48,7 +48,9 @@ WEB(metadata) void metadata(double startMs, double endMs) {
     engine->metadata({artist, title, after(title), int64_t(startMs), int64_t(endMs)});
 }
 WEB(preRoll) void preRoll(int durationMs) { engine->preRoll(durationMs); }
-WEB(title) void title(int behindMs) { engine->streamTitle(field(), behindMs); }
+WEB(title) void title(int behindMs, int spotMs, double spotStartMs) {
+    engine->streamTitle(field(), behindMs, spotMs, static_cast<int64_t>(spotStartMs));
+}
 WEB(programmes) void programmes(unsigned count) {
     // Transfer layout: pairs of UTC milliseconds followed by UTF-8 titles.
     if (count > 192) __builtin_trap();

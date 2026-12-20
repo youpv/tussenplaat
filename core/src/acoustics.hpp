@@ -26,6 +26,8 @@ struct Signature {
 using Signatures = std::span<const Signature>;
 
 Signatures npo2Signatures();
+Signatures skySignatures();
+Signatures radio10Signatures();
 
 // Compare both 10 ms phases against 20 ms reference windows. Neither partial
 // socket reads nor an arbitrary start frame should determine the correlation.

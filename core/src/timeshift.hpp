@@ -14,6 +14,7 @@ public:
     void connect(size_t interval);
     void feed(Bytes network, const Listener& listen, const Metadata& title, bool eof = false);
     Frame head() const { return received; }
+    size_t pendingBytes() const { return decoder.pendingBytes(); }
     size_t read(Frame at, std::span<Stereo> out);
     void discardBefore(Frame at);
 private:

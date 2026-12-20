@@ -19,6 +19,12 @@ De aparte nieuwsstand herkende 99,920% van het gelabelde nieuws. Bij lange aanko
 
 Bij 468 keuzes op basis van 39 platen uit de uitzending pasten 458 keuzes bij de genrecombinaties uit de test. De gemiddelde absolute verschillen waren 8,4 jaar, 14,9 bpm en 0,047 op de energieschaal van 0 tot 1. In de Top 2000-proef vielen alle 78 keuzes binnen rock of pop. De verschillen waren 5,6 jaar, 17,1 bpm en 0,113 energie. Bij een proef van twee uur na de laatste plaat van de ochtend koos de speler 64 nummers uit acht passende titels. De zes laatst gespeelde nummers kwamen bij de volgende keuze niet terug.
 
+## Sky Radio en Radio 10 in versie 0.8.3
+
+Op 20 december slaagden 98 Android-tests en zes afspeelproeven met de Android-koppeling op Linux. Lint vond geen problemen. Na installatie van de gecontroleerde APK meldde de Samsung versie 0.8.3, build 12. De [afspeelproeven](#afstemmen-op-sky-radio-en-radio-10) gebruiken de opgenomen uitzendingen.
+
+In een lokale test op Linux kon de nagebootste ontvanger in 33 van 500 pogingen nog verbinding maken meteen nadat de app de Cast-sessie had gesloten. De app wacht nu tot de server geen verbindingen meer aanneemt. Bij de herhaling lukte geen van de 500 pogingen. Met `make receiver-test` kwamen beide testtonen op het juiste stereokanaal aan. Er was geen nieuwe luisterproef op de fysieke speaker.
+
 ## Wat is getest in versie 0.8.1?
 
 De tests van 20 december draaiden op Linux. De [APK](../android/app/build/outputs/apk/debug/app-debug.apk) is gebouwd voor arm64 en x86-64. De handtekening en het zipbestand zijn gecontroleerd. De installatie op de Samsung meldt versie 0.8.1, versiecode 10. De luidsprekerproef was met 0.8.0. De laatste fysieke proef met Android Auto was met 0.4.0.
@@ -181,7 +187,7 @@ De laatste opdracht vergelijkt fragmenten binnen de oorspronkelijke opname. De [
 
 ## Afstemmen op Sky Radio en Radio 10
 
-Met `make replay-sky` controleer je de [bestanden](data/triton.sha256), de fingerprint en de grenzen van de blokken met ICY-titels. Met `make replay-web` doorloopt de [webspeler](../desktop/tests/triton.mjs) ook zeven nieuwe verbindingen op het moment dat de [berichten](data/triton-cues.tsv) binnenkwamen. Je hebt hiervoor de originele mp3’s nodig. De getallen hieronder zijn seconden vanaf de start van de verbinding. Ze beschrijven het overgeslagen stuk radio, inclusief de marge rond de jingle. Het volledige vervangnummer kan langer duren.
+Met `make replay-sky` controleer je de [bestanden](data/triton.sha256), de fingerprint en de grenzen van de blokken met ICY-titels. Met `make replay-web` doorloopt de [webspeler](../desktop/tests/triton.mjs) ook de nieuwe verbindingen op het moment dat de [berichten](data/triton-cues.tsv) binnenkwamen. Je hebt hiervoor de originele mp3’s nodig. De getallen hieronder zijn seconden vanaf de start van de verbinding. Ze beschrijven het overgeslagen stuk radio, inclusief de marge rond de jingle. Het volledige vervangnummer kan langer duren.
 
 | Opname | Overgeslagen | Hele nummers |
 |---|---:|---:|
@@ -190,10 +196,21 @@ Met `make replay-sky` controleer je de [bestanden](data/triton.sha256), de finge
 | Sky midden in reclame | 0–356,45 | 4 |
 | Sky vóór twaalf uur | 76,20–442,50 | 3 |
 | Sky om half één | 140,62–512,04 | 3 |
-| Radio 10 met openingsspot en lopende reclame | 0–114,38 | 1 |
+| Radio 10 met openingsspot en lopende reclame | 0–114,43 | 1 |
 | Radio 10 midden in reclame | 0–23,18 | 1 |
+| Sky om 12.59.32 uur, met openingsspot | 0–15,08 en 67,87–73,95 | 2 |
+| Sky om 12.59.52 uur, zonder openingsspot | 47,49–53,57 | 1 |
+| Sky om half twee, met Disney-actie | 1.264,70–1.675,42 | 4 |
+| Sky om twee uur, met nieuws | 1.092,74–1.448,25 | 3 |
+| Radio 10 om twee uur, met de Belastingdienst | 214,65–539,32 | 2 |
 
-Alle dertien gestarte nummers speelden uit. De [analyse](break-analysis.md#sky-radio-en-radio-10-bij-het-verbinden) beschrijft de beluisterde spots en de tijden van de jingles. Deze steekproef zegt niets over toekomstige campagnes die geen bruikbare markering meesturen.
+Alle 25 gestarte nummers op deze twaalf verbindingen speelden uit. De [analyse](break-analysis.md#sky-radio-en-radio-10-bij-het-verbinden) beschrijft de beluisterde spots en de tijden van de jingles. Deze steekproef zegt niets over toekomstige campagnes die geen bruikbare markering meesturen.
+
+Bij de herhaling van 19 december liet versie 0.8.1 vanaf 1.126,24 s weer radio horen. De losse overheidsspot was toen nog niet begonnen. Versie 0.8.2 kwam terug op 1.157,22 s, na de slottune op 1.157,04 s. Dat gold voor de gesimuleerde externe speler en voor de [webspeler met alleen muziektitels](../desktop/tests/music-titles.mjs). In die laatste proef speelden alle zes vervangnummers over beide blokken uit.
+
+Bij Radio 10 bevatte het eerste pakket al 30 s geluid, inclusief een openingsspot van 15 s. De speler begon op 17,78 s, toen de muziek al liep. Het fragment van 640 s eindigt na de losse overheidsspot en het daaropvolgende nieuws, vóór het volgende reclameblok. In 0.8.2 kwam de radio terug op 508,35 s en was de hele spot nog te horen. In 0.8.3 kwam de radio terug op 539,32 s. Bij een extra herhaling met alleen muziektitels was dat 539,31 s. De spot eindigde volgens de zender op 539,173 s.
+
+Met `make replay-android` test je ook de tweede verbinding van 12.59 uur. De [Android-test](../android/app/src/replay/kotlin/nl/youp/radio/NativeReplayTest.kt) geeft het oorspronkelijke NIX18-bericht dezelfde ouderdom als bij ontvangst. De eerste vervanging mag pas beginnen bij de sponsor na de verkeersinformatie. Met `make test` controleer je zonder opnames beide volgordes waarin een actuele melding van 29,996 s en de jingle van Sky of Radio 10 de speler kunnen bereiken.
 
 ## Radio 10 terugluisteren
 

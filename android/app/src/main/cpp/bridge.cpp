@@ -128,9 +128,10 @@ RADIO_JNI(void, preRoll)(JNIEnv* env, jobject self, jint durationMs) {
     locked(env, self, [&](auto& radio) { radio.preRoll(durationMs); });
 }
 
-RADIO_JNI(void, streamTitle)(JNIEnv* env, jobject self, jstring label, jint behindMs) {
+RADIO_JNI(void, streamTitle)(JNIEnv* env, jobject self, jstring label, jint behindMs,
+                            jint spotMs, jlong spotStartMs) {
     auto title = value(env, label);
-    locked(env, self, [&](auto& radio) { radio.streamTitle(std::move(title), behindMs); });
+    locked(env, self, [&](auto& radio) { radio.streamTitle(std::move(title), behindMs, spotMs, spotStartMs); });
 }
 
 RADIO_JNI(jint, render)(JNIEnv* env, jobject self, jshortArray output) {

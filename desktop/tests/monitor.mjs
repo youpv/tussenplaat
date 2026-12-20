@@ -7,7 +7,7 @@ const media = new Map(songs.map(t => [t.file, readFileSync('assets/music/' + t.f
 
 // Test the PCM that goes to the worklet. A jump is legal only inside
 // a rejoin fade. Track both songs independently during overlaps.
-export async function playing(station) {
+export async function playing(station, firstRadioSeconds = 0) {
   const skips = []
   let cursor = null, completed = 0, starts = 0, position = 0, next = 0
   function trace(stage, radioAt, frames, songAt, length, incomingAt, incomingLength, progress) {
@@ -16,7 +16,7 @@ export async function playing(station) {
         assert.equal(stage, 4, 'joining inside a break starts with music, then a return fade')
         assert.equal(progress, 0)
         skips.push([0, radioAt])
-      } else if (cursor === null) assert.ok(radioAt < 4800, 'start on the first MP3 frames')
+      } else if (cursor === null) assert.ok(Math.abs(radioAt - firstRadioSeconds * 48000) < 4800, 'start at the expected buffer position')
       else if (cursor !== radioAt) {
         assert.equal(stage, 4, 'only a return fade can advance the station')
         assert.equal(progress, 0)

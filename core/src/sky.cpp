@@ -1,46 +1,42 @@
-#include "breaks.hpp"
+#include "triton.hpp"
 
 #include <algorithm>
 
 namespace radio {
 namespace {
 
-#include "sky.inc"
-
 constexpr Frame ms(int value) { return Frame(value) * rate / 1000; }
 
-// The same synth ident opens and closes the break. The 0.8 s reference
-// begins 0.2 s into it. On 19/20 December the four pairs were 360.271,
-// 371.344, 364.890 and 366.133 s apart. News follows the *closing* ident.
-class SkyRadio final : public Detector {
+// The same synth ident opens and closes the regular block. A separately
+// booked campaign can follow the second ident immediately before the news.
+class SkyRadio final : public TritonDetector {
 public:
-    using Detector::Detector;
+    using TritonDetector::TritonDetector;
 
     const StationProfile& profile() const override {
-        static const Signature signatures[] = {{Cue::sky, skyShape}};
-        static const StationProfile data{"Sky Radio", signatures, ms(365512), ms(371344),
+        static const StationProfile data{"Sky Radio", skySignatures(), ms(365512), ms(371344),
                                          0, 0, ms(366133), ms(368739)};
         return data;
     }
 
     void connect(bool hasIcy) override {
         icy = hasIcy;
-        heardSong = false;
+        lastSong = -1;
     }
 
     void title(Frame at, std::string_view text) override {
-        if (at < latest) return; // a delayed sideband event from earlier in the buffer
+        if (at < latest) return;
         latest = at;
         if (text.empty()) {
-            // In the sideband feed only an explicit commercial produces an
-            // empty title. Unlike ICY this also works on a mid-spot join.
+            // The station also labels its 201 ms separators COMMERCIAL.
+            // A late separator alone must not reopen a completed block.
             if (!icy && at > lastExit + 2 * rate) {
-                breaks.begin(Content::ad, std::max<Frame>(0, at - ms(100)));
-                heardSong = false;
+                breaks.begin(Content::ad, at - ms(100));
+                lastSong = -1;
             }
         } else if (text.find(" - ") != text.npos) {
-            breaks.finish(Content::ad, at);
-            heardSong = true;
+            finish(at);
+            lastSong = at;
         }
     }
 
@@ -49,27 +45,26 @@ public:
             lastIdent = s.time;
             const auto start = s.time - rate;
             if (auto* ad = breaks.active(Content::ad)) {
-                // A COMMERCIAL event can precede the end of the opening jingle.
                 if (start - ad->begin > 3 * rate) {
-                    breaks.finish(Content::ad, start + ms(60));
-                    lastExit = start;
+                    closingIdent(start + ms(60), s.time);
                 } else {
                     ad->begin = std::min(ad->begin, std::max<Frame>(0, start - ms(100)));
+                    standalone = false;
                 }
-            } else if (heardSong) {
-                breaks.begin(Content::ad, std::max<Frame>(0, start - ms(100)));
+            } else if (lastSong >= 0) {
+                breaks.begin(Content::ad, start - ms(100));
             }
-            heardSong = false;
+            lastSong = -1;
         }
-        // Lost sideband and a missed exit must not keep the station parked.
+        observeSpot(s);
         if (const auto* ad = breaks.active(Content::ad))
-            if (s.time - ad->begin > profile().longestAd + 20 * rate)
-                breaks.finish(Content::ad, s.time);
+            if (s.time - ad->begin > profile().longestAd + 20 * rate && canExpire(s.time))
+                finish(s.time);
     }
 
 private:
-    bool icy = true, heardSong = false;
-    Frame latest = -1, lastIdent = -10 * rate, lastExit = -10 * rate;
+    bool icy = true;
+    Frame lastIdent = -10 * rate;
 };
 
 } // namespace

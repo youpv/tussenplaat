@@ -86,7 +86,35 @@ void skyBoundaries() {
     d->title(900 * rate, "");
     d->observe({1300 * rate, Cue::speech, 32}, false);
     CHECK(!blocks.active(Content::ad));
-    std::cout << "Sky Radio: paired ident, ICY, commercial cues, joins and missing exits\n";
+    std::cout << "Sky Radio: paired ident, commercial cues and missing exits\n";
+}
+
+void campaignBoundaries(std::string_view station, Cue ident) {
+    // A 29.996 s commercial starts immediately after the regular closing
+    // ident. Test both orders in which the metadata and the tone can arrive.
+    for (bool cueFirst : {true,false}) {
+        Breaks timeline;
+        auto detector = detectorFor(station, timeline);
+        detector->connect(false);
+        detector->title(0, "Paul McCartney - Wonderful Christmas Time");
+        detector->observe({11 * rate, ident, 696}, false);
+        if (cueFirst) detector->commercial(ms(110960), ms(29996));
+        detector->observe({111 * rate, ident, 696}, false);
+        if (!cueFirst) detector->commercial(ms(110960), ms(29996));
+        detector->observe({ms(112690), Cue::campaignEnd, 640}, false);
+        detector->observe({ms(112730), Cue::campaign, 785}, false);
+        detector->observe({ms(140820), Cue::campaignEnd, 668}, false);
+        detector->observe({144 * rate, Cue::speech, 900}, false);
+        const auto* spot = timeline.next(ms(110960), {});
+        CHECK(spot && spot->begin <= ms(110960) && spot->end >= ms(140956));
+        CHECK(spot->end < ms(141300));
+        CHECK(!timeline.next(142 * rate, {}));
+        CHECK(!timeline.next(ms(110960), {12, false}));
+        CHECK(timeline.entries().size() == (cueFirst ? 1u : 2u));
+        detector->commercial(ms(141150), ms(201)); // final separator, received late
+        CHECK(!timeline.next(142 * rate, {}));
+    }
+    std::cout << station << ": timed campaign before and after the closing ident\n";
 }
 
 struct Replacement {
@@ -212,10 +240,14 @@ void replay(const Clip& clip) {
 int main(int argc, char** argv) {
     boundaries();
     skyBoundaries();
+    campaignBoundaries("sky", Cue::sky);
+    campaignBoundaries("radio10", Cue::radio10);
     if (argc == 1) return 0;
     if (std::string_view(argv[1]) == "sky") {
         replay({"sky", "../2026-12-19/sky-00.mp3", 0, {{367000, 856300, 856800, 496120}}, 16 * 60000});
-        replay({"sky", "../live/sky-00.mp3", 0, {{373000, 1126000, 1126500, 754760},
+        // The Sky ident at 1126.21 s is followed by a separate government
+        // commercial. The previous return at 1126.26 s leaked the whole spot.
+        replay({"sky", "../live/sky-00.mp3", 0, {{407000, 1157040, 1157350, 754760},
             {370000, 2865700, 2866200, 2500890}}, 42 * 60000});
         replay({"sky", "sky-icy/sky-00.mp3", 0, {{371000, 633650, 634150, 267640}}, 51 * 60000});
         // Plain ICY has no context if the listener joins in the middle.
