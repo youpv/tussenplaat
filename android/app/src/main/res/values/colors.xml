@@ -9,6 +9,7 @@
     <color name="station_5">#2F6FC4</color>
     <color name="station_klassiek">#7A4E9C</color>
     <color name="station_10">#D9731A</color>
+    <color name="station_sky">#087E91</color>
     <color name="tile">#FFFFFF</color>
     <bool name="light_bars">true</bool>
 </resources>

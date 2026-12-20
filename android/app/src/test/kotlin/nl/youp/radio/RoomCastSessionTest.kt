@@ -99,12 +99,35 @@ class RoomCastSessionTest {
     }
 
     private fun apps(value: String) = JSONObject(
-        """{"type":"RECEIVER_STATUS","status":{"applications":[$value]}}""")
+        """{"type":"RECEIVER_STATUS","status":{"volume":{"level":0.36,"muted":false},"applications":[$value]}}""")
 
     private fun status(state: String, content: String?, id: Int = 17): JSONObject {
         val item = JSONObject().put("mediaSessionId", id).put("playerState", state)
         if (content != null) item.put("media", JSONObject().put("contentId", content))
         return JSONObject().put("type", "MEDIA_STATUS").put("status", org.json.JSONArray().put(item))
+    }
+
+    @Test fun receiverVolumeIsReadBeforeChangesAndDoesNotTouchTheMediaStream() {
+        val screen = Screen()
+        screen.start().use { sender ->
+            assertEquals(RoomLevel(36), sender.readLevel())
+            assertTrue(screen.sent("SET_VOLUME").isEmpty())
+            sender.setLevel(RoomLevel(38))
+            val volume = screen.sent("SET_VOLUME").single()
+            assertEquals(receiver, volume.namespace)
+            assertEquals("receiver-0", volume.destination)
+            assertEquals(0.38, JSONObject(volume.payload).getJSONObject("volume").getDouble("level"), .0001)
+            sender.setLevel(RoomLevel(36))
+            assertEquals(0.36, JSONObject(screen.sent("SET_VOLUME").last().payload)
+                .getJSONObject("volume").getDouble("level"), .0001)
+            sender.setLevel(RoomLevel(36, true))
+            val mute = JSONObject(screen.sent("SET_VOLUME").last().payload).getJSONObject("volume")
+            assertTrue(mute.getBoolean("muted"))
+            assertFalse(mute.has("level"))
+            assertEquals(1, screen.sent("LOAD").size)
+            assertTrue(screen.sent("STOP").isEmpty())
+        }
+        assertTrue(screen.errors.isEmpty())
     }
 
     @Test fun castLoadProvidesDecodableStereoOverTheTemporaryAudioLink() {

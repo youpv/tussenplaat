@@ -20,7 +20,7 @@ class Breaks {
 public:
     void begin(Content type, Frame at);
     void finish(Content type, Frame at);
-    const Break* active(Content type) const;
+    Break* active(Content type);
     const Break* next(Frame at, Options options) const;
     const std::deque<Break>& entries() const { return intervals; }
     void discardBefore(Frame at);
@@ -57,6 +57,7 @@ protected:
 };
 
 std::unique_ptr<Detector> radio10Detector(Breaks& target);
+std::unique_ptr<Detector> skyDetector(Breaks& target);
 std::unique_ptr<Detector> detectorFor(std::string_view station, Breaks& target);
 
 } // namespace radio

@@ -40,6 +40,7 @@ std::optional<Vibe> stationVibe(std::string_view station) {
     // nineties, and calm instrumental music for the classical station.
     if (name.ends_with("radio5")) return Vibe{Style::pop, 1975, 108, .52f};
     if (name.ends_with("radio10")) return Vibe{Style::pop, 1988, 114, .60f};
+    if (name == "skyradio" || name == "sky") return Vibe{Style::pop, 2004, 105, .50f};
     if (name.find("klassiek") != std::string::npos) return Vibe{Style::acoustic, 0, 88, .30f};
     return {};
 }

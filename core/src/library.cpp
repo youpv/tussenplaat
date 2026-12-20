@@ -20,6 +20,44 @@ float fit(Vibe v, Vibe recent) {
 // Missing the end by a little is cheaper than needing another full song.
 float length(float seconds) { return std::abs(seconds) * (seconds < 0 ? .0045f : .0035f); }
 
+// Stations split duets with punctuation or words. In a title, only read
+// explicit guest credits: a cover can name the original artist in its title.
+bool credited(std::string_view text, const std::vector<std::string>& artists, bool title) {
+    // A group name can itself include an ampersand or "and".
+    if (!title && std::binary_search(artists.begin(), artists.end(), key(text))) return true;
+    bool reading = !title, bracket = false;
+    std::string name;
+    const auto matches = [&] {
+        return !name.empty() && std::binary_search(artists.begin(), artists.end(), name);
+    };
+    while (!text.empty()) {
+        const auto end = text.find_first_of(" \t\r\n.,;+/&()[]");
+        const auto token = text.substr(0, end);
+        const auto word = key(token);
+        const bool guest = word == "feat" || word == "ft" || word == "featuring" ||
+            (bracket && (word == "with" || word == "met"));
+        const bool duet = word == "and" || word == "en" || word == "x" || word == "×" ||
+            word == "with" || word == "met" || word == "vs" || token == "-";
+        if (guest || (reading && duet)) {
+            if (matches()) return true;
+            name.clear();
+            reading = true;
+        } else if (reading) name += word;
+        if (end == std::string_view::npos) break;
+        const char separator = text[end];
+        text.remove_prefix(end + 1);
+        if (separator == '.' || separator <= ' ') continue;
+        if (matches()) return true;
+        name.clear();
+        if (separator == '(' || separator == '[') bracket = true;
+        if (separator == ')' || separator == ']') {
+            bracket = false;
+            reading = !title;
+        }
+    }
+    return matches();
+}
+
 } // namespace
 
 void Library::add(Song song) {
@@ -28,29 +66,65 @@ void Library::add(Song song) {
         songs.push_back(std::move(song));
 }
 
-void Library::avoid(std::vector<Track> songs) {
+void Library::folder(std::vector<Song> tracks) {
+    // An explicitly picked directory can contain untagged MP3s. Keep the
+    // normal tempo and genre exclusions, even if it is the only directory.
+    std::erase_if(tracks, [](const Song& song) {
+        const auto& v = song.track.vibe;
+        return song.frames <= 0 || v.style == Style::excluded || v.bpm > 165 ||
+               styleOf(song.track.title) == Style::excluded;
+    });
+    fromFolder = std::move(tracks);
+}
+
+size_t Library::size() const {
+    return songs.size() + std::count_if(fromFolder.begin(), fromFolder.end(), [&](const Song& s) {
+        return std::none_of(songs.begin(), songs.end(), [&](const Song& other) { return s.path == other.path; });
+    });
+}
+
+void Library::avoid(std::vector<Track> songs, std::vector<std::string> artists, bool skipBandsIL) {
     rules.clear();
     for (const auto& track : songs) {
         auto artist = key(track.artist), title = key(track.title);
         if (!artist.empty() && !title.empty()) rules.emplace_back(std::move(artist), std::move(title));
     }
     std::sort(rules.begin(), rules.end());
+    artistRules.clear();
+    if (skipBandsIL) {
+        static constexpr std::string_view names[] = {
+#include "bands_il.inc"
+        };
+        for (auto artist : names) artistRules.push_back(key(artist));
+    }
+    for (const auto& artist : artists) {
+        auto name = key(artist);
+        if (!name.empty()) artistRules.push_back(std::move(name));
+    }
+    std::sort(artistRules.begin(), artistRules.end());
 }
 
 bool Library::avoids(std::string_view artist, std::string_view title) const {
-    // Match both fields in full. A cover version or a longer title with
-    // the same prefix must remain eligible.
-    return !rules.empty() && std::binary_search(rules.begin(), rules.end(), std::pair{key(artist), key(title)});
+    if (!rules.empty() && std::binary_search(rules.begin(), rules.end(), std::pair{key(artist), key(title)}))
+        return true;
+    return !artistRules.empty() && (credited(artist, artistRules, false) || credited(title, artistRules, true));
 }
 
 const Song* Library::select(Vibe recent, Frame target, bool extended) const {
+    if (const auto* pick = selectFrom(fromFolder, recent, target, extended)) return pick;
+    return selectFrom(songs, recent, target, extended);
+}
+
+const Song* Library::selectFrom(const std::vector<Song>& pool, Vibe recent, Frame target, bool extended) const {
     const Song* best = nullptr;
     float minimum = std::numeric_limits<float>::infinity();
     int bestRotation = -1;
-    for (const auto& song : songs) {
+    for (const auto& song : pool) {
         if (avoids(song.track.artist, song.track.title)) continue;
         const auto& v = song.track.vibe;
-        float cost = fit(v, recent);
+        auto measured = v;
+        if (measured.style == Style::unknown) measured.style = recent.style == Style::unknown ? Style::pop : recent.style;
+        float cost = fit(measured, recent) + (v.style == Style::unknown ? .15f : 0);
         const auto played = std::find(history.begin(), history.end(), song.path);
         const auto age = int(played - history.begin());
         // A two-hour programme repeated the same four songs with a three-song

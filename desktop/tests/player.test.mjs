@@ -69,7 +69,7 @@ test('WebAssembly ranks off-queue tracks, excludes repeats, hardcore and nonclas
   assert.ok(choices.some(t => t.id === more.id && t.durationMs === 192000))
   assert.ok(!choices.some(t => t.id === recent.id))
   choices.push({ artist:'Mismatch',title:'Happy Hardcore',style:'hardcore',durationMs:126000 })
-  for (const id of ['npo2','npo5','radio10']) {
+  for (const id of ['npo2','npo5','radio10','sky']) {
     engine.start(id)
     engine.configure({})
     const list = engine.rank(choices).order
@@ -88,13 +88,45 @@ test('WebAssembly ranks off-queue tracks, excludes repeats, hardcore and nonclas
   assert.ok(classical.every(index => catalog[index].style === 'classical'))
 })
 
+test('Artist filters apply to the broadcast and suggestions independently of saved songs',async () => {
+  const songs = JSON.parse(await readFile('build/web/library.json'))
+  const music = songs.find(s => s.file === 'impactmoderato.mp3')
+  const audio = await readFile('assets/music/' + music.file)
+  const engine = await RadioEngine.create(binary,new Map([[music.file,audio]]))
+  const duet = { artist:'Ed Sheeran & Elton John',title:'Merry Christmas' }
+  const guest = { artist:'Riley Green',title:'Duet (feat. Ella Langley)' }
+  const cover = { artist:'Another Artist',title:duet.title }
+  const choices = [duet,guest,cover]
+  engine.start('npo2')
+  engine.configure({ artists:['Ella Langley','Ed Sheeran','Taylor Swift','Alex Warren'], skipBandsIL:true })
+  const more = [{artist:'Temper City',title:'Self Aware'},{artist:'Taylor Swift',title:'Santa Baby'},
+    {artist:'Alex Warren',title:'Ordinary'},{artist:'Lola Marsh',title:'Wishing Girl'}]
+  assert.deepEqual(engine.rank([...choices,...more]).order,[2])
+  assert.deepEqual(engine.rank([{artist:'Someone Else',title:'Self Aware'}]).order,[0])
+  engine.configure({ artists:['Ella Langley'],avoid:[cover] })
+  assert.deepEqual(engine.rank(choices).order,[0])
+  assert.equal(engine.rank(more).order.length,more.length)
+  engine.add(music)
+  engine.api.connect(0)
+  engine.feed(audio.subarray(0,320000),Date.now())
+  engine.streamTitle(duet.artist + ' - ' + duet.title,15000)
+  const out = new Int16Array(1920)
+  assert.equal(engine.render(out),960)
+  assert.equal(engine.snapshot().artist,duet.artist)
+  engine.configure({ artists:['Ed Sheeran'],avoid:[cover] })
+  assert.deepEqual(engine.rank(choices).order,[1])
+  assert.equal(engine.render(out),960)
+  assert.equal(engine.snapshot().filler,true)
+  assert.equal(engine.snapshot().title,music.title)
+})
+
 test('Rapid switching resets the station and keeps the same bounded song library',async () => {
   const songs = JSON.parse(await readFile('build/web/library.json'))
   const files = new Map(await Promise.all(songs.map(async song => [song.file,await readFile('assets/music/'+song.file)])))
   const engine = await RadioEngine.create(binary,files)
   const sample = files.get('impactmoderato.mp3')
   for (let i=0;i<12;i++) {
-    engine.start(stationsApi.stations[i%4].id)
+    engine.start(stationsApi.stations[i%stationsApi.stations.length].id)
     engine.configure({ lookahead:10 })
     for (const song of songs) engine.add(song)
     engine.api.connect(0)

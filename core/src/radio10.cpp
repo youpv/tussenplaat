@@ -34,6 +34,18 @@ public:
             }
             return;
         }
+        // Only a confirmed commercial becomes an empty sideband title.
+        // A listener can join halfway through the block, without its ident.
+        if (!icy) {
+            if (at > lastExit + 2 * rate && at >= lastSong) {
+                breaks.begin(Content::ad, std::max<Frame>(0, at - ms(100)));
+                lastSong = -1;
+                // The initial burst can already contain the closing ident
+                // by the time the sideband reports the first commercial.
+                checkBoundary();
+            }
+            return;
+        }
         // After the news there is no intervening song. Both openings on
         // either side of the 16:00 bulletin sent two consecutive blank
         // title fields, one 16 kB ICY interval apart. The exit sent one.

@@ -40,7 +40,10 @@ internal class Stream(
     // socket must open alongside the initial MP3 scan, within the same burst.
     private val workers = object : ThreadPoolExecutor(5, 5, 5, TimeUnit.SECONDS, LinkedBlockingQueue()) {
         init { allowCoreThreadTimeOut(true) }
-        override fun terminated() = radio.close()
+        override fun terminated() {
+            radio.close()
+            library.close()
+        }
     }
     @Volatile private var closed = false
     @Volatile private var paused = true
@@ -53,6 +56,7 @@ internal class Stream(
     private val library = MusicLibrary(context)
     private var spotifyEnabled = false
     val externalBusy: Boolean get() = source.busy
+    fun castNow() = source.castNow()
     private val guide = ProgrammeGuide(context, station)
     private var selected = emptyList<Programme>()
     @Volatile private var awaitingGuide = guide.ignored.isNotEmpty() &&
@@ -140,23 +144,35 @@ internal class Stream(
     private fun readStream() {
         val buffer = ByteArray(8192)
         var retry = 1_000L
+        var fallback = false
         while (!closed) {
             while (paused && !closed) Thread.sleep(100)
             if (closed) return
             val earlier = if (firstPacketAt == 0L && Options(context.settings).ads)
                 station.historyStream?.let { url -> workers.submit<ByteArray?> { history(url) } }
             else null
-            val socket = connection(station.stream)
+            val mount = station.tritonMount
+            val triton = if (mount != null && !fallback) Triton(mount, radio::streamTitle, radio::preRoll) { track ->
+                radio.metadata(track.artist, track.title, "", track.startMs, track.endMs)
+            } else null
+            fallback = false
+            val socket = connection(if (triton == null) station.stream else "${station.stream}?sbmid=${triton.session}")
+            var received = false
             try {
-                socket.setRequestProperty("Icy-MetaData", "1")
+                if (triton == null) socket.setRequestProperty("Icy-MetaData", "1")
+                else socket.setRequestProperty("Range", "bytes=0-")
                 socket.setRequestProperty("Accept-Encoding", "identity")
                 socket.inputStream.use { input ->
-                    if (socket.responseCode != 200 || socket.contentType?.startsWith("audio/") != true)
+                    if ((socket.responseCode != 200 && socket.responseCode != 206) ||
+                        socket.contentType?.startsWith("audio/") != true)
                         throw IOException("Geen audiostream")
-                    radio.connect(socket.getHeaderFieldInt("icy-metaint", 0).coerceIn(0, 1_048_576))
-                    while (!closed && !paused) {
+                    val interval = socket.getHeaderFieldInt("icy-metaint", 0).coerceIn(0, 1_048_576)
+                    radio.connect(interval)
+                    if (interval == 0) triton?.start(socket.url, workers)
+                    while (!closed && !paused && triton?.unsupported != true) {
                         val n = input.read(buffer)
                         if (n < 0) throw EOFException()
+                        received = true
                         if (firstPacketAt == 0L) {
                             // Receiving the prefix took up to 818 ms in the live test.
                             // Start the primary burst timer only when decoding can begin.
@@ -169,18 +185,25 @@ internal class Stream(
                             }
                             firstPacketAt = SystemClock.elapsedRealtime()
                         }
-                        radio.feed(buffer, n)
+                        if (triton == null) radio.feed(buffer, n)
+                        else triton.audio(n) { radio.feed(buffer, n) }
                         reconnecting = false
                         retry = 1_000L
                     }
+                    fallback = triton?.unsupported == true
                 }
             } catch (error: IOException) {
+                if (triton != null && !received) {
+                    fallback = true
+                    continue
+                }
                 if (!closed) {
                     reconnecting = true
                     Log.w("Radio", "Stream onderbroken", error)
                 }
             } finally {
                 earlier?.cancel(true)
+                triton?.close()
                 socket.disconnect()
             }
             if (!closed && reconnecting) {
@@ -225,7 +248,7 @@ internal class Stream(
             } finally {
                 request.disconnect()
             }
-            Thread.sleep(if (station.id == "radio10") 60_000 else 20_000)
+            Thread.sleep(if (station.id == "radio10" || station.id == "sky") 60_000 else 20_000)
         }
     }
 
@@ -292,7 +315,7 @@ internal class Stream(
                         if (nextWrite < now - 80_000_000L) nextWrite = now
                         if (nextWrite > now) TimeUnit.NANOSECONDS.sleep(nextWrite - now)
                         if (paused || closed || link !== room.link) continue
-                        link.write(pcm, position, count, gain)
+                        link.write(pcm, position, count, gain * room.volume.gain)
                         nextWrite += (count - position) * 1_000_000_000L / 96_000
                         position = count
                         continue

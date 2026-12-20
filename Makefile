@@ -82,8 +82,16 @@ replay-radio10: build/stations_test build/fingerprints
 	cmp build/radio10.inc core/src/radio10.inc
 	./build/stations_test radio10
 
+SKY = captures/2026-12-19/sky-00.mp3
+.PHONY: replay-sky
+replay-sky: build/stations_test build/fingerprints
+	sha256sum -c docs/data/triton.sha256
+	./build/fingerprints $(SKY) $(SKY) docs/data/sky-acoustics.tsv > build/sky.inc
+	cmp build/sky.inc core/src/sky.inc
+	./build/stations_test sky
+
 .PHONY: replay-stations
-replay-stations: build/stations_test replay-radio10
+replay-stations: build/stations_test replay-radio10 replay-sky
 	sha256sum -c docs/data/stations.sha256
 	./build/stations_test manual
 
@@ -127,6 +135,8 @@ replay-web: build/web/library.json
 	node desktop/tests/replay.mjs
 	node desktop/tests/replay.mjs --show
 	node desktop/tests/radio10.mjs
+	sha256sum -c docs/data/triton.sha256
+	node desktop/tests/triton.mjs
 
 .PHONY: web web-test
 web: build/Radio.html build/web/index.html
@@ -158,5 +168,6 @@ build/jvm/libradio.so: $(HOST_CPP) android/app/src/main/cpp/bridge.cpp core/src/
 .PHONY: replay-android
 replay-android: build/jvm/libradio.so
 	test -s captures/replay/npo2.mp3
+	test -s captures/stations/sky-start/sky-00.mp3
 	cd android && LD_LIBRARY_PATH="$(CURDIR)/build/jvm$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}" ./gradlew --no-daemon --offline -Pandroid.builder.sdkDownload=false -PradioReplay :app:testDebugUnitTest --rerun --tests nl.youp.radio.NativeReplayTest
 	@grep 'NPO replay' android/app/build/test-results/testDebugUnitTest/TEST-nl.youp.radio.NativeReplayTest.xml

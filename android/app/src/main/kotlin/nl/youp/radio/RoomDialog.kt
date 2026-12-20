@@ -24,6 +24,7 @@ internal class RoomDialog(
     private val controller: () -> MediaController?,
 ) {
     private var dialog: AlertDialog? = null
+    private var searching = false
     private val permission = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) search() else inform(R.string.room_permission)
     }
@@ -33,10 +34,14 @@ internal class RoomDialog(
     fun show() {
         val name = extras.getString(RoomOutput.NAME, "")
         if (name.isEmpty()) search()
-        else open(AlertDialog.Builder(activity).setTitle(name).setMessage(R.string.room_stop_hint)
+        else if (extras.getBoolean(RoomOutput.AFTER_SONG)) {
+            open(AlertDialog.Builder(activity).setTitle(name).setMessage(R.string.room_waiting_hint)
+                .setPositiveButton(R.string.room_now) { _, _ -> send(RoomOutput.CAST_NOW) }
+                .setNegativeButton(R.string.room_cancel_cast) { _, _ -> send(RoomOutput.STOP) })
+        } else open(AlertDialog.Builder(activity).setTitle(name).setMessage(R.string.room_stop_hint)
             .setPositiveButton(R.string.room_stop) { _, _ -> send(RoomOutput.STOP) }
             .setNeutralButton(R.string.room_choose) { _, _ -> search() }
-            .setNegativeButton(android.R.string.cancel, null))
+            .setNegativeButton(R.string.room_cancel, null))
     }
 
     fun render(icon: ImageButton, state: TextView): Boolean {
@@ -47,7 +52,8 @@ internal class RoomDialog(
         icon.isSelected = active
         icon.imageTintList = ColorStateList.valueOf(activity.getColor(if (active) R.color.accent else R.color.ink))
         val label = when {
-            !active -> error
+            error.isNotEmpty() || !active -> error
+            extras.getBoolean(RoomOutput.AFTER_SONG) -> activity.getString(R.string.room_after_label, name)
             controller()?.playWhenReady != true -> activity.getString(R.string.room_paused, name)
             extras.getBoolean(RoomOutput.READY) -> activity.getString(R.string.room_active, name)
             else -> activity.getString(R.string.room_connecting, name)
@@ -58,24 +64,28 @@ internal class RoomDialog(
         return active
     }
 
-    private fun send(action: String, id: String = "", pin: String? = null,
-                     complete: ((Bundle) -> Unit)? = null) {
+    private fun send(action: String, id: String = "", pin: String? = null, count: Int = 0,
+                     afterSong: Boolean? = null, complete: ((Bundle) -> Unit)? = null) {
         val player = controller() ?: return
         val window = dialog
         val command = player.sendCustomCommand(roomCommand, Bundle().apply {
             putString("action", action)
+            putInt("count", count)
             putString("id", id)
             putString("fingerprint", pin)
+            if (afterSong != null) putBoolean(RoomOutput.AFTER_SONG, afterSong)
         })
         command.addListener({
             if (player !== controller() || activity.isFinishing || activity.isDestroyed) return@addListener
             if (complete != null && window?.isShowing != true) return@addListener
             val result = runCatching { command.get() }.getOrNull()
             when (result?.resultCode) {
-                SessionResult.RESULT_SUCCESS -> complete?.invoke(result.extras)
+                SessionResult.RESULT_SUCCESS -> if (action == RoomOutput.SELECT && result.extras.getBoolean(RoomOutput.ASK_TIMING)) {
+                    chooseTiming { wait -> send(action, id, pin, afterSong = wait) }
+                } else complete?.invoke(result.extras)
                 SessionError.ERROR_PERMISSION_DENIED -> inform(R.string.room_permission)
-                SessionError.ERROR_INVALID_STATE -> inform(R.string.room_busy)
-                else -> inform(if (action == RoomOutput.SCAN) R.string.room_empty else R.string.room_failed)
+                else -> inform(if (action == RoomOutput.SCAN || action == RoomOutput.MORE)
+                    R.string.room_search_failed else R.string.room_failed)
             }
         }, activity.mainExecutor)
     }
@@ -85,34 +95,65 @@ internal class RoomDialog(
             permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
             return
         }
-        pending(R.string.room_wait)
-        send(RoomOutput.SCAN) { data ->
-            val ids = data.getStringArrayList("ids").orEmpty()
-            if (ids.isEmpty()) { inform(R.string.room_empty); return@send }
-            val names = ids.map { data.getString(it, "") }.toTypedArray()
-            val list = ListView(activity).apply {
-                adapter = android.widget.ArrayAdapter(activity, android.R.layout.simple_list_item_1, names)
-                setOnItemClickListener { _, _, index, _ ->
-                    val id = ids[index]
-                    if (data.getBoolean("cast.$id")) verify(id, names[index])
-                    else { dismiss(); send(RoomOutput.SELECT, id) }
-                }
-            }
-            val info = TextView(activity).apply {
-                setText(R.string.room_intro)
-                setTextColor(activity.getColor(R.color.muted))
-                val pad = (resources.displayMetrics.density * 20).toInt()
-                setPadding(pad, pad / 2, pad, pad / 2)
-            }
-            val body = LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(info)
-                addView(list)
-            }
-            open(AlertDialog.Builder(activity).setTitle(R.string.room).setView(body)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton(R.string.room_again) { _, _ -> search() })
+        val adapter = android.widget.ArrayAdapter<String>(activity, android.R.layout.simple_list_item_1)
+        val info = TextView(activity).apply {
+            setText(R.string.room_wait)
+            setTextColor(activity.getColor(R.color.ink))
+            val pad = (resources.displayMetrics.density * 20).toInt()
+            setPadding(pad, pad / 2, pad, pad / 2)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        var result = Bundle.EMPTY
+        val list = ListView(activity).apply {
+            this.adapter = adapter
+            setOnItemClickListener { _, _, index, _ ->
+                val id = result.getStringArrayList("ids")?.getOrNull(index) ?: return@setOnItemClickListener
+                if (result.getBoolean("cast.$id")) verify(id, result.getString(id, ""))
+                else { dismiss(); send(RoomOutput.SELECT, id) }
+            }
+        }
+        val body = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(info)
+            addView(list)
+        }
+        open(AlertDialog.Builder(activity).setTitle(R.string.room).setView(body)
+            .setNegativeButton(R.string.room_cancel, null)
+            .setNeutralButton(R.string.room_again) { _, _ -> search() })
+        val picker = checkNotNull(dialog)
+        val retry = picker.getButton(AlertDialog.BUTTON_NEUTRAL)
+        retry.isEnabled = false
+        searching = true
+        picker.setOnDismissListener {
+            if (dialog === picker) dismiss()
+        }
+        fun display(data: Bundle) {
+            result = data
+            val ids = data.getStringArrayList("ids").orEmpty()
+            adapter.addAll(ids.drop(adapter.count).map { data.getString(it, "") })
+            val scanning = data.getBoolean("scanning")
+            val issue = data.getInt("issue")
+            searching = scanning
+            retry.isEnabled = !scanning
+            info.text = when {
+                ids.isNotEmpty() -> activity.getString(R.string.room_intro) +
+                    when {
+                        scanning -> "\n" + activity.getString(R.string.room_wait)
+                        issue != 0 -> "\n" + activity.getString(issue)
+                        else -> ""
+                    }
+                issue != 0 -> activity.getString(issue)
+                else -> activity.getString(if (scanning) R.string.room_wait else R.string.room_empty)
+            }
+            if (scanning) send(RoomOutput.MORE, count = ids.size, complete = ::display)
+        }
+        send(RoomOutput.SCAN, complete = ::display)
+    }
+
+    fun chooseTiming(select: (Boolean) -> Unit) {
+        open(AlertDialog.Builder(activity).setTitle(R.string.room_timing).setMessage(R.string.room_busy)
+            .setPositiveButton(R.string.room_now) { _, _ -> select(false) }
+            .setNegativeButton(R.string.room_after) { _, _ -> select(true) })
     }
 
     private fun verify(id: String, name: String) {
@@ -126,20 +167,20 @@ internal class RoomDialog(
                 open(AlertDialog.Builder(activity).setTitle(R.string.room)
                     .setMessage(activity.getString(hint, name, pin))
                     .setPositiveButton(R.string.room_trust) { _, _ -> send(RoomOutput.SELECT, id, pin) }
-                    .setNegativeButton(android.R.string.cancel, null))
+                    .setNegativeButton(R.string.room_cancel, null))
             }
         }
     }
 
     private fun pending(message: Int) = open(AlertDialog.Builder(activity).setTitle(R.string.room)
-        .setMessage(message).setNegativeButton(android.R.string.cancel, null))
+        .setMessage(message).setNegativeButton(R.string.room_cancel, null))
 
     private fun inform(message: Int) {
         dismiss()
-        if (message == R.string.room_empty)
+        if (message == R.string.room_search_failed)
             open(AlertDialog.Builder(activity).setTitle(R.string.room).setMessage(message)
                 .setPositiveButton(R.string.room_again) { _, _ -> search() }
-                .setNegativeButton(android.R.string.cancel, null))
+                .setNegativeButton(R.string.room_cancel, null))
         else Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
     }
 
@@ -149,6 +190,8 @@ internal class RoomDialog(
     }
 
     fun dismiss() {
+        if (searching) send(RoomOutput.CANCEL)
+        searching = false
         dialog?.dismiss()
         dialog = null
     }

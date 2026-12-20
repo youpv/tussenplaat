@@ -41,7 +41,7 @@ class RadioEngine {
   }
 
   start(station) {
-    const index = ['npo2', 'npo5', 'klassiek', 'radio10'].indexOf(station)
+    const index = ['npo2', 'npo5', 'klassiek', 'radio10', 'sky'].indexOf(station)
     if (index < 0) throw new RangeError('Onbekende zender')
     this.api.start(index, this.audit)
     this.station = station
@@ -64,7 +64,7 @@ class RadioEngine {
     return this.measurement
   }
 
-  configure({ lookahead = 12, ads = true, news = false, talk = false, shows = [], avoid = [] }) {
+  configure({ lookahead = 12, ads = true, news = false, talk = false, shows = [], avoid = [], artists = [], skipBandsIL = false }) {
     const npo2 = this.station === 'npo2'
     this.api.configure(Math.min(15, Math.max(10, Math.trunc(lookahead) || 12)), +ads, +(npo2 && news), +(npo2 && talk))
     if (shows.length) {
@@ -79,8 +79,8 @@ class RadioEngine {
       this.copy(data)
     }
     this.api.programmes(shows.length)
-    if (avoid.length) this.fields(...avoid.flatMap(s => [s.artist, s.title]))
-    this.api.avoid(avoid.length)
+    if (avoid.length || artists.length) this.fields(...avoid.flatMap(s => [s.artist, s.title]), ...artists)
+    this.api.avoid(avoid.length, artists.length, +skipBandsIL)
   }
 
   metadata({ artist, title, art, start, end }) {

@@ -1,5 +1,6 @@
 package nl.youp.radio
 
+import android.view.KeyEvent
 import android.widget.LinearLayout
 import androidx.media3.common.Player
 import androidx.media3.session.CommandButton
@@ -60,6 +61,22 @@ class StationSwitchTest {
         assertEquals(song.startMs, klassiek.startMs)
     }
 
+    @Test fun skyRadioUsesTheMainStreamAndPlaylistInUtc() {
+        val sky = stations.single { it.id == "sky" }
+        assertEquals("Sky Radio", sky.name)
+        assertEquals("https://playerservices.streamtheworld.com/api/livestream-redirect/SKYRADIO.mp3", sky.stream)
+        assertEquals("https://www.skyradio.nl/playlist/sky-radio", sky.playlist)
+        assertTrue(sky.autoAds)
+        assertFalse(sky.newsAndTalk)
+        val song = sky.parse("""<script id="__NEXT_DATA__" type="application/json">
+            {"props":{"pageProps":{"initialPlaylist":[[
+            {"type":"playout","track":{"title":"It's Gonna Be a Cold, Cold Christmas","artistName":"Dana"},
+                "broadcastDate":"2026-12-20T10:44:44.000Z"}
+            ]]}}}</script>""").single()
+        assertEquals(BroadcastTrack("Dana", "It's Gonna Be a Cold, Cold Christmas", "",
+            java.time.Instant.parse("2026-12-20T10:44:44Z").toEpochMilli(), 0), song)
+    }
+
     @Test fun spotifyPoolKeepsClassicalSeparateAndAvoidsRecentSongs() {
         fun catalogue() = context.assets.open("spotify.tsv").reader()
         val all = SpotifyChoice.read(catalogue())
@@ -78,6 +95,37 @@ class StationSwitchTest {
             assertEquals(8, selected.toSet().size)
             assertFalse(pool[0] in selected || pool[1] in selected)
         }
+    }
+
+    @Test fun remoteVolumeKeysAndMuteGoThroughTheActivePlayer() {
+        val service = Robolectric.buildService(RadioService::class.java).create()
+        val screen = Robolectric.buildActivity(MainActivity::class.java).create()
+        try {
+            val player = player(service.get())
+            val bar = RoomVolumeBar(screen.get()) { player }
+            val down = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_DOWN)
+            assertFalse(bar.handle(down))
+            val room = player.javaClass.getDeclaredField("room").apply { isAccessible = true }.get(player) as RoomOutput
+            val loop = java.net.InetAddress.getByName("127.0.0.1") as java.net.Inet4Address
+            RoomOutput::class.java.getDeclaredField("selected").apply { isAccessible = true }
+                .set(room, RoomTarget.Cast(loop, loop, "Woonkamer", 8009, "cast-123321"))
+            room.volume.attach(null)
+            assertTrue(player.isCommandAvailable(Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS))
+            player.setDeviceVolume(42, 0)
+            assertTrue(bar.handle(down))
+            assertTrue(bar.handle(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_VOLUME_DOWN)))
+            assertEquals(40, player.deviceVolume)
+            assertEquals(.4f, room.volume.gain, .001f)
+            bar.render(true)
+            assertEquals(40, screen.get().findViewById<android.widget.SeekBar>(R.id.room_level).progress)
+            screen.get().findViewById<android.view.View>(R.id.room_mute).performClick()
+            assertTrue(player.isDeviceMuted)
+            assertEquals(0f, room.volume.gain, .001f)
+            assertTrue(bar.handle(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP)))
+            assertEquals(2, player.deviceVolume)
+            room.disconnect()
+            assertFalse(bar.handle(down))
+        } finally { screen.destroy(); service.destroy() }
     }
 
     @Test fun steeringWheelKeysCycleStationsAndTheChoiceSurvivesARestart() {

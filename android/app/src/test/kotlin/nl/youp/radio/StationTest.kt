@@ -16,6 +16,8 @@ class StationTest {
     @Test fun carVoiceSearchUnderstandsDutchAndDoesNotPlayAnUnknownStation() {
         for (query in listOf("npo radio twee", "RADIO  2", " NPO 2 ", "Radio Twee", "npo2", ""))
             assertEquals("npo2", stationForSearch(query)?.id)
+        for (query in listOf("Sky", " SKY  RADIO ", "Skyradio", "Sky Radio 101 FM"))
+            assertEquals("sky", stationForSearch(query)?.id)
         assertNull(stationForSearch("Onbekende zender"))
     }
 

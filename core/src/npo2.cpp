@@ -150,6 +150,7 @@ private:
         case Cue::traffic:
             if (s.score >= 420) closeNews(now - ms(1480));
             break;
+        case Cue::sky:
         case Cue::radio10:
         case Cue::speech: break;
         }
@@ -209,6 +210,7 @@ std::unique_ptr<Detector> detectorFor(std::string_view station, Breaks& target) 
     if (station == "npo5") return std::make_unique<SterStation>(target, "NPO Radio 5");
     if (station == "klassiek") return std::make_unique<SterStation>(target, "NPO Klassiek");
     if (station == "radio10") return radio10Detector(target);
+    if (station == "sky") return skyDetector(target);
 #ifdef __wasm32__
     __builtin_trap(); // The worker only accepts one of the exported station indices.
 #else

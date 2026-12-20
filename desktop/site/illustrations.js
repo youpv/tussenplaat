@@ -30,6 +30,7 @@ function poster(station, small = false) {
     npo2: ['#b31733','#fbeccf','#f85836','#fc9a46','2'],
     npo5: ['#133f79','#f5eacb','#2678c2','#93d7e3','5'],
     klassiek: ['#43285e','#f9e6d8','#915da7','#edb1b8','K'],
+    sky: ['#075369','#fbf3d9','#149fad','#7bd8c9','S'],
     radio10: ['#802c18','#feebc1','#e65016','#f9aa26','10'],
   }[station.id]
   const svg = ['<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">']
@@ -55,12 +56,12 @@ function poster(station, small = false) {
     const center = flip ? 196 : 202
     text(mark, center-11, 311, mark === '10' ? 222 : 255, 900, -20, paper, 'middle')
     add('<path d="M0 0H400V54H0ZM0 348H400V400H0Z" fill="' + ink + '"/>')
-    const top = station.id === 'klassiek' ? 'NPO KLASSIEK' : station.id === 'radio10' ? 'RADIO' : 'NPO RADIO'
+    const top = station.id === 'sky' ? 'SKY RADIO' : station.id === 'klassiek' ? 'NPO KLASSIEK' : station.id === 'radio10' ? 'RADIO' : 'NPO RADIO'
     text(top,24,39,19,700,1.35)
     for (let n=0;n<11;n++)
       add('<path d="M'+ (331+n*4.4) +' 23v'+ (n%5 ? 10 : 16) +'" stroke="'+paper+'" stroke-width="1.9"/>')
     text('STEREO',24,378,13,700,1.8)
-    text(station.id === 'radio10' ? '128 KBPS' : '192 KBPS',376,378,13,700,1.6,paper,'end')
+    text(station.bitrate + ' KBPS',376,378,13,700,1.6,paper,'end')
   }
   return svg.join('') + '</svg>'
 }

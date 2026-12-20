@@ -17,6 +17,7 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
@@ -236,6 +237,7 @@ private class RadioPlayer(
             invalidateState()
         },
         failure = { handleSetPlayWhenReady(false) },
+        levelChanged = { publish(current); invalidateState() },
     )
     val sleepTimer = SleepTimer(
         volume = { stream?.sleepVolume(it) },
@@ -325,7 +327,18 @@ private class RadioPlayer(
             current.filler -> Player.Commands.EMPTY
             else -> stationKeys
         }
-        return State.Builder().setAvailableCommands(supported.buildUpon().addAll(keys).build())
+        val commands = supported.buildUpon().addAll(keys)
+        val state = State.Builder()
+        if (room.active && !room.waitingForSpotify) {
+            val level = room.volume.level
+            state.setDeviceInfo(DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMaxVolume(100).build())
+            if (level != null) {
+                commands.addAll(Player.COMMAND_GET_DEVICE_VOLUME, Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
+                    Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS)
+                state.setDeviceVolume(level.value).setIsDeviceMuted(level.muted)
+            }
+        }
+        return state.setAvailableCommands(commands.build())
             .setRepeatMode(Player.REPEAT_MODE_ALL)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(when {
@@ -336,6 +349,24 @@ private class RadioPlayer(
             .setPlaylist(playlist).setCurrentMediaItemIndex(stations.indexOf(station))
             .setContentPositionMs(0).build()
     }
+
+    override fun handleSetDeviceVolume(volume: Int, flags: Int): ListenableFuture<*> {
+        room.volume.set(RoomLevel(volume.coerceIn(0, 100)))
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetDeviceMuted(muted: Boolean, flags: Int): ListenableFuture<*> {
+        room.volume.level?.let { room.volume.set(it.copy(muted = muted)) }
+        return Futures.immediateVoidFuture()
+    }
+
+    private fun audibleLevel() = room.volume.level?.takeUnless { it.muted }?.value ?: 0
+
+    override fun handleIncreaseDeviceVolume(flags: Int) =
+        handleSetDeviceVolume(audibleLevel() + 2, flags)
+
+    override fun handleDecreaseDeviceVolume(flags: Int) =
+        handleSetDeviceVolume(audibleLevel() - 2, flags)
 
     override fun handlePrepare(): ListenableFuture<*> {
         prepared = true
@@ -361,7 +392,9 @@ private class RadioPlayer(
     private fun switchTo(next: Station) {
         if (next == station) return
         val resume = playing
-        stopStream()
+        // The relay belongs to the receiver, not to an individual station.
+        // Never race the old STOP against a new LOAD on the same Cast app.
+        stopStream(keepRoom = resume && room.active)
         station = next
         context.settings.edit { putString(STATION_KEY, next.id) }
         publish(current)
@@ -395,6 +428,8 @@ private class RadioPlayer(
         if (external) {
             stream?.duck(false)
             audioManager.abandonAudioFocusRequest(focus)
+        } else if (room.active) {
+            if (playing) room.resume()
         } else if (playing && !requestRadioFocus()) {
             setPlaying(false)
             publish(current.copy(status = "Een andere app gebruikt het geluid. Probeer het opnieuw."))
@@ -418,7 +453,7 @@ private class RadioPlayer(
                 }
             }
             if (!wake.isHeld) wake.acquire()
-            room.resume(station)
+            if (!externalFocus) room.resume()
             stream?.play()
         } else {
             stream?.pause()
@@ -438,20 +473,40 @@ private class RadioPlayer(
         fun result(code: Int) = Futures.immediateFuture(SessionResult(code))
         return when (args.getString("action")) {
             RoomOutput.SCAN -> room.scan()
+            RoomOutput.MORE -> room.more(args.getInt("count"))
+            RoomOutput.CANCEL -> {
+                room.cancelSearch()
+                result(SessionResult.RESULT_SUCCESS)
+            }
             RoomOutput.CHECK -> room.check(id)
             RoomOutput.STOP -> {
                 if (room.active) {
-                    handleSetPlayWhenReady(false)
+                    if (!room.waitingForSpotify) handleSetPlayWhenReady(false)
                     room.disconnect()
                 }
                 result(SessionResult.RESULT_SUCCESS)
             }
+            RoomOutput.CAST_NOW -> {
+                if (room.waitingForSpotify) {
+                    stream?.castNow()
+                    if (!playing) handleSetPlayWhenReady(true)
+                }
+                result(SessionResult.RESULT_SUCCESS)
+            }
             RoomOutput.SELECT -> {
-                if (stream?.externalBusy == true || externalFocus)
-                    return result(SessionError.ERROR_INVALID_STATE)
-                if (!room.select(id, args.getString("fingerprint"))) return result(SessionError.ERROR_BAD_VALUE)
+                val busy = stream?.externalBusy == true || externalFocus
+                if (busy && !args.containsKey(RoomOutput.AFTER_SONG)) {
+                    val choice = Bundle().apply { putBoolean(RoomOutput.ASK_TIMING, true) }
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, choice))
+                }
+                val wait = busy && args.getBoolean(RoomOutput.AFTER_SONG)
+                if (!room.select(id, args.getString("fingerprint"), wait)) return result(SessionError.ERROR_BAD_VALUE)
+                // select() disables new Spotify requests before the old one
+                // finishes, so another ad cannot race the selected speaker.
                 audioManager.abandonAudioFocusRequest(focus)
-                if (playing) room.resume(station) else handleSetPlayWhenReady(true)
+                if (busy && !wait) stream?.castNow()
+                if (!playing) handleSetPlayWhenReady(true)
+                else if (!externalFocus) room.resume()
                 invalidateState()
                 result(SessionResult.RESULT_SUCCESS)
             }
@@ -467,13 +522,16 @@ private class RadioPlayer(
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (key == STATION_KEY) return
-        if (key == "library") stream?.reload() else stream?.configure()
+        if (key == "library" || key == MUSIC_FOLDER) stream?.reload() else stream?.configure()
         invalidateState()
     }
 
-    private fun stopStream() {
+    private fun stopStream(keepRoom: Boolean = false) {
         resumeAfterFocus = false
-        setPlaying(false)
+        if (keepRoom) {
+            playing = false
+            stream?.pause()
+        } else setPlaying(false)
         audioManager.abandonAudioFocusRequest(focus)
         stream?.close()
         stream = null

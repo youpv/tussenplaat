@@ -6,10 +6,13 @@ internal class NativeRadio(station: String) {
     private external fun create(station: String): Long
     external fun configure(lookahead: Int, ads: Boolean, news: Boolean, talk: Boolean)
     external fun programmes(selected: Array<Programme>)
-    external fun avoid(artistsAndTitles: Array<String>)
+    external fun avoid(artistsAndTitles: Array<String>, artists: Array<String>, skipBandsIL: Boolean = false)
+    external fun folder(tracks: Array<FolderTrack>)
     external fun connect(icyInterval: Int)
     external fun history(data: ByteArray)
     external fun feed(data: ByteArray, length: Int)
+    external fun preRoll(durationMs: Int)
+    external fun streamTitle(label: String, behindMs: Int)
     external fun render(output: ShortArray): Int
     external fun metadata(artist: String, title: String, artwork: String, start: Long, end: Long)
     external fun snapshot(): NowPlaying
@@ -30,6 +33,7 @@ internal class NativeRadio(station: String) {
     external fun close()
 
     companion object {
+        @JvmStatic external fun folderPlayable(path: String, artist: String, title: String, genre: String): Boolean
         @JvmStatic external fun playable(path: String, artist: String, title: String, genre: String): Boolean
         init { System.loadLibrary("radio") }
     }

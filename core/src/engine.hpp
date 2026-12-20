@@ -133,13 +133,15 @@ public:
     ~Engine();
     void configure(Options options);
     void programmes(std::vector<Show> ignored);
-    void avoid(std::vector<Track> songs);
+    void avoid(std::vector<Track> songs, std::vector<std::string> artists = {}, bool skipBandsIL = false);
     void connect(int icyInterval);
     void history(Bytes mp3);
     void feed(Bytes data, int64_t receivedAtMs, bool eof = false);
     // Out-of-band title from the same stream, relative to the write head.
     void streamTitle(std::string title, int behindMs);
+    void preRoll(int durationMs);
     void metadata(Metadata track);
+    void folder(std::vector<Song> songs);
     void add(Song song);
     int render(std::span<Stereo> out);
     // During a song on the radio, skip() replaces all that is left of that

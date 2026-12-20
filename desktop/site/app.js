@@ -90,7 +90,8 @@ function message(text) {
   toastTimeout = setTimeout(() => { $('toast').textContent = '' }, 3900)
 }
 
-const switches = { ads:true, news:false, talk:false, artwork:true, remember:true }
+const switches = { ads:true, news:false, talk:false, skipEllaLangley:true, skipEdSheeran:true,
+  skipTaylorSwift:true, skipAlexWarren:true, skipBandsIL:true, artwork:true, remember:true }
 const previous = read('settings')
 const settings = { lookahead:12,theme:'auto',level:80 }
 for (const [k,v] of Object.entries(switches)) settings[k] = typeof previous?.[k] === 'boolean' ? previous[k] : v
@@ -104,7 +105,12 @@ function theme() {
 function options() {
   const guide = guides.get(selected.id)
   const shows = guide ? showRulesFor([...guide.ignored],guide.slots) : []
-  return { ads:settings.ads, news:settings.news, talk:settings.talk, lookahead:settings.lookahead, shows, avoid }
+  const artists = []
+  if (settings.skipEllaLangley) artists.push('Ella Langley')
+  if (settings.skipEdSheeran) artists.push('Ed Sheeran')
+  if (settings.skipTaylorSwift) artists.push('Taylor Swift')
+  if (settings.skipAlexWarren) artists.push('Alex Warren')
+  return { ads:settings.ads, news:settings.news, talk:settings.talk, lookahead:settings.lookahead, shows, avoid, artists, skipBandsIL:settings.skipBandsIL }
 }
 function configure() {
   persist('settings',settings)
@@ -189,7 +195,7 @@ function render() {
     waiting ? (state?.buffered ? 'Buffer vullen · ' + seconds(state.buffered) : 'Stream openen…') : currentStatus))
   $('filters').querySelector('span').textContent = filter
   $('filters').classList.toggle('off',!settings.ads)
-  set('quality',(selected.id === 'radio10' ? '128' : '192') + ' kbps · Stereo')
+  set('quality',selected.bitrate + ' kbps · Stereo')
   const pos = filler && state.total ? state.elapsed/state.total :
     waiting ? (state?.buffered || 0)/(settings.lookahead*1000) : 1 - back / Math.max(60000,Math.ceil(back/60000)*60000)
   $('needle').style.left = (Math.min(1,Math.max(0,pos))*100) + '%'
@@ -394,6 +400,7 @@ async function discover() {
     const engine = await previewEngine
     if (query !== request) return
     engine.start(selected.id)
+    engine.configure(options())
     for (const tr of airing) engine.metadata(tr)
     showMatches(engine.rank(proposed))
   } catch {
@@ -612,7 +619,7 @@ $('sink').onclick = async () => {
 
 const actions = { ' ':toggle, s:skip, l:goLive, m:mute, b:save, t:() => openPanel('sleep'), '?':() => openPanel('keys') }
 for (const [n,station] of stations.entries()) actions[n+1] = () => tune(station)
-for (const [text,keycap] of [['Afspelen of pauzeren','Spatie'],['Zender kiezen','1 – 4'],['Nummer overslaan','S'],
+for (const [text,keycap] of [['Afspelen of pauzeren','Spatie'],['Zender kiezen','1 – ' + stations.length],['Nummer overslaan','S'],
   ['Naar live','L'],['Bewaren','B'],['Geluid aan of uit','M'],['Slaaptimer','T'],['Sneltoetsen','?']])
   $('shortcuts').append(create('dt',text),create('dd',keycap))
 window.addEventListener('keydown', event => {

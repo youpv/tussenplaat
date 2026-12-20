@@ -16,7 +16,7 @@ void Breaks::finish(Content type, Frame at) {
     }
 }
 
-const Break* Breaks::active(Content type) const {
+Break* Breaks::active(Content type) {
     for (auto it = intervals.rbegin(); it != intervals.rend(); ++it)
         if (it->type == type && it->end == openEnd) return &*it;
     return nullptr;

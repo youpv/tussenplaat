@@ -65,7 +65,7 @@ async function exercise(browser, url) {
   await page.goto(url)
   const wait = (fn,arg) => page.waitForFunction(fn,arg,{timeout:live ? 25000 : 10000})
   const click = selector => page.click(selector,{timeout:4000})
-  assert.equal(await page.locator('.station').count(),4)
+  assert.equal(await page.locator('.station').count(),5)
   assert.equal(await page.evaluate(()=>player.audio),undefined)
   await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')})
   const access = async () => {
@@ -76,7 +76,26 @@ async function exercise(browser, url) {
   }
   await access()
   await shot('desktop-idle')
-  const ids = ['npo2','npo5','klassiek','radio10']
+  if (!live) {
+    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Ed Sheeran','Taylor Swift','Alex Warren'])
+    // The preview uses its own engine before the first press of Play.
+    await page.evaluate(()=>bundle.catalogue.push({
+      id:'a'.repeat(22),artist:'Ed Sheeran & Elton John',title:'Merry Christmas',durationMs:200000,
+    }))
+    await click('[data-open=collection]')
+    await click('[data-tab=suggestions]')
+    await wait(()=>matches.length>50)
+    assert.ok(!await page.evaluate(()=>matches.some(t=>t.artist.includes('Ed Sheeran'))))
+    await page.keyboard.press('Escape')
+    await click('[data-open=settings]')
+    assert.equal(await page.evaluate(()=>options().skipBandsIL),true)
+    await click('#skipBandsIL')
+    assert.equal(await page.evaluate(()=>options().skipBandsIL),false)
+    await click('#skipEdSheeran')
+    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Taylor Swift','Alex Warren'])
+    await page.keyboard.press('Escape')
+  }
+  const ids = ['npo2','npo5','klassiek','radio10','sky']
   let analyser = false
   for (const [index,id] of ids.entries()) {
     await page.keyboard.press(String(index+1))
@@ -100,11 +119,11 @@ async function exercise(browser, url) {
       return max
     })
     assert.ok(peak>.0001 && peak<=1, id+' output peak '+peak)
-    if (live && id==='radio10') {
+    if (live && (id==='radio10' || id==='sky')) {
       // The first browser request originally ended after 32768 bytes.
       // Demand continuous sound beyond that burst and verify the side channel.
       await page.waitForTimeout(6000)
-      await wait(()=>state.buffered>9000 && audible && currentList().length>0)
+      await wait(()=>state.buffered>9000 && audible && (currentList().length>0 || state.filler))
     }
     console.log(id,await page.evaluate(()=>[state.title,state.status,state.buffered,player.audio.sampleRate]),'peak',peak.toFixed(3))
     await shot('desktop-'+id)
@@ -128,6 +147,7 @@ async function exercise(browser, url) {
     assert.equal(await page.locator('#songs .song').count(),1)
     await click('[data-tab=suggestions]')
     await wait(()=>document.querySelectorAll('#songs .song').length>50)
+    assert.ok(await page.evaluate(()=>matches.some(t=>t.artist.includes('Ed Sheeran'))))
     await page.fill('#search','Fleetwood Mac')
     assert.ok(await page.locator('.song a[href^="https://open.spotify.com/track/"]').count())
     await access()
@@ -164,7 +184,7 @@ async function exercise(browser, url) {
     assert.ok(after[1]>before[1])
     await shot('desktop-replacement')
   }
-  assert.equal(await page.locator('#preset-radio10').getAttribute('aria-pressed'),'true')
+  assert.equal(await page.locator('#preset-sky').getAttribute('aria-pressed'),'true')
   await page.keyboard.press('m')
   assert.equal(await page.inputValue('#level'),'0')
   await page.keyboard.press('m')
@@ -206,8 +226,9 @@ async function exercise(browser, url) {
   await page.reload()
   assert.equal(await page.evaluate(()=>player.playing),false)
   assert.deepEqual(await page.evaluate(()=>[selected.id,settings.lookahead,settings.news,guides.get('npo2').ignored.size===1,
-    document.documentElement.dataset.tone]),['radio10',15,true,true,'dark'])
+    document.documentElement.dataset.tone]),['sky',15,true,true,'dark'])
   if (!live) {
+    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Taylor Swift','Alex Warren'])
     assert.equal(await page.evaluate(()=>saved.length),1)
     await page.keyboard.press('1')
     await wait(()=>audible && state.title==='Rockit')

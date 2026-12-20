@@ -157,6 +157,14 @@ internal class MusicHandoff(
 
     val busy: Boolean get() = id != 0
 
+    /** Only the explicit "Nu casten" action ends an already playing track. */
+    fun castNow() {
+        if (id == 0) return
+        val request = id.toLong()
+        if (track != null) player.pause(request)
+        player.finish(request)
+    }
+
     fun next(): Boolean {
         if (id == 0) return false
         if (!paused && track != null && !stalled && radio.canReplace(id) && !player.next(id.toLong())) {

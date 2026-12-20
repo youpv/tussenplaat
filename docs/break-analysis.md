@@ -104,8 +104,30 @@ Op de drie eerder beluisterde reclameblokken maten we aan de randen 1,000 en 0,6
 
 In de [browserproef](../desktop/tests/radio10.mjs) gebruiken de middagopnamen alleen de niet-lege muziektitels op hun oorspronkelijke tijdstippen. De nachtopnamen gebruiken de echte Triton-berichten. Alle drie de gemeten blokken werden overgeslagen en de twee nachtopnamen bleven intact. De drie blokken dienden ook voor de afstelling. Een onafhankelijke meting op een volgend reclameblok blijft nodig.
 
+## Sky Radio en Radio 10 bij het verbinden
+
+Op 20 december gaf [Sky Radio](https://playerservices.streamtheworld.com/api/livestream-redirect/SKYRADIO.mp3) om 12.20.55 uur een losse Zonneplan-spot. Het bericht bij de verbinding noemde *Advertisement*, start 0 en duur 20.000 ms. Op 20,035 s begon Ariana Grande. Een tweede verbinding om 12.21.09 uur kreeg meteen datzelfde nummer. Standaard twintig seconden weglaten zou op die tweede verbinding muziek kosten.
+
+Ook Radio 10 gaf om 12.29.29 uur een losse spot van 15 s voor Lidl. Op 15,046 s viel de luisteraar meteen in een lopend reclameblok. De laatste spot, van Evi, eindigde bij de jingle op 114,26 s. Een nieuwe verbinding om 12.31.00 uur kwam midden in hetzelfde blok binnen, nu zonder losse spot. De jingle stond op 23,06 s. De eerste melding van reclame kwam pas binnen na 480.235 bytes, toen de eerste 30 s audio al binnen waren. De speler gebruikt de tijd op de audioklok en kijkt ook terug naar de jingle die al in de buffer zit.
+
+De [Triton-berichten](data/triton-cues.tsv) horen steeds bij dezelfde verbinding als de mp3. De speler gebruikt een losse beginspot alleen als die expliciet is gemeld. Een melding met categorie `COMMERCIAL` kan het gewone reclameblok openen. De duur van een afzonderlijke campagne zegt niets over het einde van dat hele blok. Bij de Sky-proef midden in een blok gaf de parallelle ICY-verbinding de eerste 356 s geen bruikbaar bericht. De andere verbinding had de reclame al op tijdstip nul gemarkeerd. Bij uitval of vertraging van de berichten kan het begin van een spot nog doorkomen.
+
+## De twee identieke jingles van Sky Radio
+
+Een korte reeks heldere synthesizertonen staat aan beide kanten van het blok. De [referentie](data/sky-acoustics.tsv) beslaat 0,8 s vanaf 0,2 s na de inzet. De eerste vier paren hadden scores van 0,452 tot 1,000. De drempel is 0,390. Een muziektitel voor de jingle of een reclamebericht geeft aan dat er een blok begint. Als het blok al loopt, markeert de volgende jingle de terugkeer. De speler laat het daaropvolgende nieuws, weer of verkeer staan.
+
+| [Opname](data/triton.sha256) | Inzet in s | Terugkeer in s | Wat er te horen is |
+|---|---:|---:|---|
+| 19 december, 08.16 uur | 496,220 | 856,491 | Veneta tot Hadestown, daarna het weer |
+| 19 december, 08.42 uur | 754,865 | 1.126,209 | Batavia Stad tot een supermarktspot, daarna nieuws |
+| Dezelfde opname | 2.500,994 | 2.865,884 | Postcode Kanjer tot Senseo, daarna het weer |
+| 20 december, 11.51 uur | 267,738 | 633,871 | Zonneplan tot Mercedes, daarna nieuws en weer |
+| 20 december, 12.22 uur | 140,740 | 511,980 | Independer tot KPN, daarna verkeersinformatie |
+
+Voor de eerste vier blokken was de mediaan 365,512 s. Dat is de algemene voorspelling voor de muziekkeuze. De controleopname van 12.22 uur liet zien dat het reclamebericht al vóór de laatste toon kan aankomen. De speler gebruikt dan de vroegste van beide markeringen. Over de vijf verschillende blokken samen zijn minimum, mediaan en maximum 360,271, 366,133 en 371,344 s. Parallelle opnamen van hetzelfde blok tellen één keer. De twee nieuwe Radio 10-opnamen beginnen midden in de uitzending en tellen niet mee voor de lengte van een compleet blok.
+
 ## Vergelijking
 
-Ook [Sky Radio](https://playerservices.streamtheworld.com/api/livestream-redirect/SKYRADIO.mp3) en 538 gaven de spots door. De synthjingle van Sky vóór Veneta om 08:24:37 keerde na Hadestown om 08:30:38 terug (0,914 over 0,8 s). Op 538 volgden na nieuws en weer rond 09:02:48 onder meer Cewe en Albert Heijn. Beide zenders hebben eigen herkenningsgeluiden nodig.
+Op 538 volgden na nieuws en weer rond 09.02 uur onder meer Cewe en Albert Heijn. Voor 538 is een eigen herkenningsprofiel nodig.
 
 De [testhandleiding](verification.md) beschrijft de klok, de [metingen](data/signals.tsv), de latere uitzending en de resultaten op de Samsung.

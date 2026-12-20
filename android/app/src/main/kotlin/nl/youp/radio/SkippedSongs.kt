@@ -9,6 +9,16 @@ import androidx.core.content.edit
 
 internal const val SKIPPED_SONGS = "skipped_songs"
 
+internal const val SKIP_BANDS_IL = "skip_bands_il"
+internal val artistFilters = mapOf(
+    "skip_ella_langley" to "Ella Langley",
+    "skip_ed_sheeran" to "Ed Sheeran",
+    "skip_taylor_swift" to "Taylor Swift",
+    "skip_alex_warren" to "Alex Warren",
+)
+
+internal fun SharedPreferences.skippedArtists() = artistFilters.filterKeys { getBoolean(it, true) }.values
+
 // A skip is always one-off until the listener explicitly saves the artist and title.
 internal data class SkippedSong(val artist: String, val title: String) {
     companion object {
@@ -31,7 +41,8 @@ internal fun SharedPreferences.saveSkipped(songs: List<SkippedSong>) {
 }
 
 internal fun NativeRadio.skippedSongs(settings: SharedPreferences) {
-    avoid(settings.skippedSongs().flatMap { listOf(it.artist, it.title) }.toTypedArray())
+    val songs = settings.skippedSongs().flatMap { listOf(it.artist, it.title) }.toTypedArray()
+    avoid(songs, settings.skippedArtists().toTypedArray(), settings.getBoolean(SKIP_BANDS_IL, true))
 }
 
 internal class SkipOffer(private val activity: Activity) {

@@ -5,7 +5,14 @@ function tritonCue(message) {
   if (type !== 'onCuePoint' || !p || !Number.isSafeInteger(timestamp) || timestamp < 0) return null
   const at = timestamp
   const category = String(p.stwcueCategory || '').toUpperCase()
-  if (category !== 'MUSIC' && name !== 'track') return { at, category, name }
+  if (name === 'ad' && !category && at === 0 && p.ad_type === 'break' && p.cue_title === 'Advertisement') {
+    const duration = Number(p.cue_time_duration)
+    if (!Number.isSafeInteger(duration) || duration <= 0 || duration > 120000) return null
+    return { at, preRollMs:duration }
+  }
+  if (category !== 'MUSIC' && name !== 'track') return {
+    at, category, name, commercial: name === 'ad' && category === 'COMMERCIAL' && p.ad_type === 'break',
+  }
   const artist = String(p.track_artist_name || '').trim().slice(0, 180)
   const title = String(p.cue_title || '').trim().slice(0, 240)
   const start = Number(p.cue_time_start)
@@ -15,9 +22,15 @@ function tritonCue(message) {
   return { at, category, name, track: { artist, title, start, end } }
 }
 
+function applyTritonCue(engine, cue, headMs) {
+  if (cue.preRollMs) engine.api.preRoll(cue.preRollMs)
+  else if (cue.track) engine.streamTitle(cue.track.artist + ' - ' + cue.track.title, headMs - cue.at)
+  else if (cue.commercial) engine.streamTitle('', headMs - cue.at)
+}
+
 async function sideband(response, onCue) {
   if (!response.ok || !response.headers.get('content-type')?.startsWith('text/event-stream')) {
-    throw new Error('Radio 10 geeft tijdelijk geen titels door.')
+    throw new Error('De zender geeft tijdelijk geen titels door.')
   }
   const decoder = new TextDecoder()
   let text = ''
@@ -36,4 +49,4 @@ async function sideband(response, onCue) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { tritonCue, sideband }
+if (typeof module !== 'undefined') module.exports = { tritonCue, applyTritonCue, sideband }

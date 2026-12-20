@@ -18,8 +18,12 @@ public:
     int render(std::span<Stereo> out);
     void configure(Options options);
     void programmes(std::vector<Show> ignored);
-    void avoid(std::vector<Track> tracks) { library.avoid(std::move(tracks)); titlesChanged(); }
+    void avoid(std::vector<Track> tracks, std::vector<std::string> artists = {}, bool skipBandsIL = false) {
+        library.avoid(std::move(tracks), std::move(artists), skipBandsIL);
+        titlesChanged();
+    }
     void titlesChanged();
+    void folder(std::vector<Song> songs) { library.folder(std::move(songs)); }
     void add(Song song) { library.add(std::move(song)); }
     void skip();
     void live();

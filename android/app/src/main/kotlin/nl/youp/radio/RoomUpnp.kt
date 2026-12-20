@@ -9,6 +9,8 @@ import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.util.ArrayDeque
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.xml.parsers.SAXParserFactory
 import org.xml.sax.Attributes
@@ -21,58 +23,75 @@ internal object RoomUpnp {
     private const val DEVICE = "urn:schemas-upnp-org:device:"
     private const val AV = "urn:schemas-upnp-org:service:AVTransport:"
     private val targets = listOf("${DEVICE}MediaRenderer:1", "${DEVICE}ZonePlayer:1", "${AV}1")
-    private val renderer = Regex("${DEVICE}MediaRenderer:[1-9][0-9]*")
-    private val transport = Regex("${AV}[1-9][0-9]*")
+    private val renderer = Regex("${DEVICE}MediaRenderer:[1-9][0-9]*", RegexOption.IGNORE_CASE)
+    private val zone = Regex("${DEVICE}ZonePlayer:[1-9][0-9]*", RegexOption.IGNORE_CASE)
+    private val transport = Regex("${AV}[1-9][0-9]*", RegexOption.IGNORE_CASE)
+    private val rendering = Regex("urn:schemas-upnp-org:service:RenderingControl:[12]", RegexOption.IGNORE_CASE)
 
-    fun discover(localAddress: Inet4Address): List<Device> {
-        require(localAddress.isSiteLocalAddress || localAddress.isLinkLocalAddress)
-        val locations = linkedMapOf<URI, Inet4Address>()
-        MulticastSocket(null).use { socket ->
-            socket.bind(InetSocketAddress(localAddress, 0))
-            socket.networkInterface = requireNotNull(NetworkInterface.getByInetAddress(localAddress))
-            socket.timeToLive = 2
-            val multicast = InetSocketAddress("239.255.255.250", 1900)
-            for (target in targets) {
-                val query = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n" +
-                    "MAN: \"ssdp:discover\"\r\nMX: 1\r\nST: $target\r\n\r\n").toByteArray()
-                socket.send(DatagramPacket(query, query.size, multicast))
-            }
-            val end = System.nanoTime() + 1_500_000_000L
-            val buffer = ByteArray(4096)
-            while (locations.size < 32 && !Thread.currentThread().isInterrupted) {
-                val remaining = (end - System.nanoTime()) / 1_000_000
-                if (remaining <= 0) break
-                socket.soTimeout = remaining.toInt()
-                val packet = DatagramPacket(buffer, buffer.size)
-                try {
-                    socket.receive(packet)
-                } catch (_: SocketTimeoutException) {
-                    break
+    /** Fetch descriptions while other receivers are still answering. Only the
+     * responding peer can be contacted, and only on this Wi-Fi / Ethernet link. */
+    fun discover(local: Inet4Address, found: (Device) -> Unit): Int {
+        require(local.isSiteLocalAddress || local.isLinkLocalAddress)
+        val locations = mutableSetOf<URI>()
+        val answered = AtomicBoolean()
+        val queries = Executors.newFixedThreadPool(4)
+        try {
+            MulticastSocket(null).use { socket ->
+                // Bind to the LAN address and the multicast interface. A second Network.bindSocket
+                // on an unbound multicast socket failed on the Samsung before any M-SEARCH was sent.
+                socket.bind(InetSocketAddress(local, 0))
+                socket.networkInterface = requireNotNull(NetworkInterface.getByInetAddress(local))
+                socket.timeToLive = 2
+                val multicast = InetSocketAddress("239.255.255.250", 1900)
+                val buffer = ByteArray(8192)
+                // Some renderers only report their own UPnP version in response to ssdp:all.
+                for (round in listOf(targets, listOf("ssdp:all"))) {
+                    if (Thread.currentThread().isInterrupted) break
+                    for (target in round) {
+                        val query = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n" +
+                            "MAN: \"ssdp:discover\"\r\nMX: 1\r\nST: $target\r\n\r\n").toByteArray()
+                        socket.send(DatagramPacket(query, query.size, multicast))
+                    }
+                    val end = System.nanoTime() + 1_850_000_000L
+                    while (locations.size < 32 && !Thread.currentThread().isInterrupted) {
+                        val remaining = (end - System.nanoTime()) / 1_000_000
+                        if (remaining <= 0) break
+                        socket.soTimeout = minOf(250, remaining.toInt())
+                        val packet = DatagramPacket(buffer, buffer.size)
+                        try { socket.receive(packet) } catch (_: SocketTimeoutException) { continue }
+                        val peer = packet.address as? Inet4Address ?: continue
+                        if (peer == local) continue
+                        val uri = location(peer, String(buffer, 0, packet.length, Charsets.US_ASCII)) ?: continue
+                        if (!locations.add(uri)) continue
+                        queries.execute {
+                            try {
+                                val device = describe(local, peer, uri, RoomUpnpHttp(local, peer))
+                                if (device != null && !Thread.currentThread().isInterrupted) {
+                                    answered.set(true)
+                                    found(device)
+                                }
+                            } catch (_: Exception) {
+                                // A stale or malformed announcement cannot hide other renderers.
+                            }
+                        }
+                    }
                 }
-                val sender = packet.address as? Inet4Address ?: continue
-                if (sender == localAddress) continue
-                location(sender, String(buffer, 0, packet.length, Charsets.US_ASCII))?.let { locations[it] = sender }
             }
-        }
-        val end = System.nanoTime() + 4_000_000_000L
-        val devices = mutableListOf<Device>()
-        for ((uri, address) in locations) {
-            if (System.nanoTime() >= end || Thread.currentThread().isInterrupted) break
-            try {
-                describe(localAddress, address, uri, RoomUpnpHttp(localAddress, address))?.let { devices += it }
-            } catch (_: Exception) {
-                // A stale or malformed announcement must not hide other renderers.
-            }
-        }
-        return devices.distinctBy { it.address to it.name }.sortedBy { it.name }
+            queries.shutdown()
+            queries.awaitTermination(3, TimeUnit.SECONDS)
+        } finally { queries.shutdownNow() }
+        return if (!answered.get() && locations.isNotEmpty()) R.string.room_unreachable else 0
     }
 
     internal fun location(sender: Inet4Address, reply: String): URI? {
         if (!sender.isSiteLocalAddress && !sender.isLinkLocalAddress) return null
         val lines = reply.lineSequence().takeWhile { it.isNotBlank() }.iterator()
-        if (!lines.hasNext() || !lines.next().startsWith("HTTP/1.1 200 ")) return null
+        if (!lines.hasNext()) return null
+        val status = lines.next().trim().split(' ', limit = 3)
+        if (status.first() !in listOf("HTTP/1.0", "HTTP/1.1") || status.getOrNull(1) != "200") return null
         val headers = lines.asSequence().associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
-        if (headers["st"] !in targets) return null
+        val type = headers["st"] ?: return null
+        if (!renderer.matches(type) && !zone.matches(type) && !transport.matches(type)) return null
         val url = headers["location"] ?: return null
         return try {
             endpoint(URI.create(url), sender)
@@ -95,22 +114,39 @@ internal object RoomUpnp {
     internal fun describe(local: Inet4Address, address: Inet4Address, uri: URI, http: Transport): Device? {
         val root = parse(http.exchange(uri, null, ""))
         val top = root["device"] ?: return null
-        val device = top.devices().firstOrNull { renderer.matches(it.value("deviceType")) } ?: return null
-        val service = device["serviceList"]?.children?.firstOrNull {
+        val device = top.devices().firstOrNull {
+            (renderer.matches(it.value("deviceType")) || zone.matches(it.value("deviceType"))) &&
+                it["serviceList"]?.children.orEmpty().any { row -> transport.matches(row.value("serviceType")) }
+        } ?: return null
+        val services = device["serviceList"]?.children ?: return null
+        val service = services.firstOrNull {
             it.name == "service" && transport.matches(it.value("serviceType"))
         } ?: return null
         val path = service.value("controlURL").ifEmpty { return null }
-        val base = root.value("URLBase").ifEmpty { uri.toString() }
-        val control = endpoint(URI.create(base).resolve(path), address)
+        val base = URI.create(root.value("URLBase").ifEmpty { uri.toString() })
+        val control = endpoint(base.resolve(path), address)
         val manufacturer = top.value("manufacturer") + " " + device.value("manufacturer") + " " + device.value("modelName")
         val kind = when {
-            manufacturer.contains("Sonos", true) || top.value("deviceType") == "${DEVICE}ZonePlayer:1" -> "Sonos"
+            manufacturer.contains("Sonos", true) || zone.matches(top.value("deviceType")) -> "Sonos"
             manufacturer.contains("Denon", true) -> "Denon"
             else -> "DLNA"
         }
         val name = top.value("roomName").ifEmpty { device.value("friendlyName") }
             .ifEmpty { top.value("friendlyName") }.ifEmpty { return null }
-        return Device(name.take(100), address, kind, local, control, service.value("serviceType"), http)
+        val volume = services.firstOrNull {
+            it.name == "service" && rendering.matches(it.value("serviceType"))
+        }?.let { row ->
+            try {
+                val url = row.value("controlURL").ifEmpty { return@let null }
+                val scpd = row.value("SCPDURL").ifEmpty { return@let null }
+                RenderingControl(http, row.value("serviceType"), endpoint(base.resolve(url), address),
+                    endpoint(base.resolve(scpd), address))
+            } catch (_: IllegalArgumentException) {
+                // A broken optional service must not prevent playback.
+                null
+            }
+        }
+        return Device(name.take(100), address, kind, local, control, service.value("serviceType"), http, volume)
     }
 
     class Device internal constructor(
@@ -121,6 +157,7 @@ internal object RoomUpnp {
         private val control: URI,
         private val service: String,
         private val http: Transport,
+        val volume: RoomVolume?,
     ) {
         fun play(url: String, title: String): AutoCloseable {
             val stream = endpoint(URI.create(url), local)
@@ -153,14 +190,73 @@ internal object RoomUpnp {
             }
         }
 
-        private fun action(name: String, args: String = ""): Tag {
-            val body = """<?xml version="1.0" encoding="utf-8"?>
-                <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
-                    s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
-                <s:Body><u:$name xmlns:u="$service"><InstanceID>0</InstanceID>$args</u:$name></s:Body></s:Envelope>"""
-            val response = parse(http.exchange(control, "$service#$name", body))
-            return checkNotNull(response["Body"]?.get("${name}Response"))
+        private fun action(name: String, args: String = "") = http.action(control, service, name, args)
+    }
+
+    private class RenderingControl(
+        private val http: Transport,
+        private val service: String,
+        private val control: URI,
+        scpd: URI,
+    ) : RoomVolume {
+        // UPnP Volume is a device-specific position, not necessarily a percentage.
+        private val scale by lazy { volumeScale(parse(http.exchange(scpd, null, ""))) }
+        private var last: RoomLevel? = null
+
+        private fun master(name: String, args: String = "") =
+            http.action(control, service, name, "<Channel>Master</Channel>$args")
+
+        override fun readLevel(): RoomLevel? {
+            last = null
+            val range = scale ?: return null
+            val raw = master("GetVolume").value("CurrentVolume").toIntOrNull() ?: return null
+            if (raw !in range.first..range.last || (raw - range.first) % range.step != 0) return null
+            val muted = when (master("GetMute").value("CurrentMute").lowercase()) {
+                "0", "false", "no" -> false
+                "1", "true", "yes" -> true
+                else -> return null
+            }
+            val span = range.last - range.first
+            val percent = ((raw - range.first) * 100 + span / 2) / span
+            return RoomLevel(percent, muted).also { last = it }
         }
+
+        override fun setLevel(level: RoomLevel) {
+            val current = checkNotNull(last ?: readLevel())
+            val range = checkNotNull(scale)
+            last = null
+            // Mute first, unmute last. Never expose the previous loud level if SetVolume fails.
+            if (level.muted && !current.muted) master("SetMute", "<DesiredMute>1</DesiredMute>")
+            if (level.value != current.value) {
+                val steps = (range.last - range.first) / range.step
+                val raw = range.first + (level.value * steps / 100) * range.step
+                master("SetVolume", "<DesiredVolume>$raw</DesiredVolume>")
+            }
+            if (!level.muted && current.muted) master("SetMute", "<DesiredMute>0</DesiredMute>")
+            last = level
+        }
+    }
+
+    private fun volumeScale(scpd: Tag): IntProgression? {
+        val actions = scpd["actionList"]?.children?.map { it.value("name") } ?: return null
+        if (!actions.containsAll(listOf("GetVolume", "SetVolume", "GetMute", "SetMute"))) return null
+        val range = scpd["serviceStateTable"]?.children?.firstOrNull {
+            it.name == "stateVariable" && it.value("name") == "Volume"
+        }?.get("allowedValueRange") ?: return null
+        val min = range.value("minimum").toIntOrNull() ?: return null
+        val max = range.value("maximum").toIntOrNull() ?: return null
+        val step = range.value("step").ifEmpty { "1" }.toIntOrNull() ?: return null
+        if (min !in 0..65535 || max !in min..65535 || step !in 1..(max - min)) return null
+        return min..max step step
+    }
+
+    private fun Transport.action(control: URI, service: String, name: String, args: String): Tag {
+        val body = """<?xml version="1.0" encoding="utf-8"?>
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
+                s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+            <s:Body><u:$name xmlns:u="$service"><InstanceID>0</InstanceID>$args</u:$name></s:Body></s:Envelope>"""
+        val response = parse(exchange(control, "$service#$name", body))
+        return checkNotNull(response["Body"]?.get("${name}Response"))
     }
 
     private fun escape(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

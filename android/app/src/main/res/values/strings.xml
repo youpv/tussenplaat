@@ -31,6 +31,8 @@
     <string name="remember_skip">‘%1$s’ voortaan overslaan</string>
     <string name="undo_skip">‘%1$s’ weer toestaan</string>
     <string name="skipped_songs">Nummers overslaan (%1$d)</string>
+    <string name="skip_bands_il">Israëlische bands overslaan, zoals Temper City</string>
+    <string name="skip_artist">%1$s overslaan</string>
     <string name="skip_selection">Deze nummers overslaan</string>
     <string name="skip_save">Opslaan</string>
 </resources>

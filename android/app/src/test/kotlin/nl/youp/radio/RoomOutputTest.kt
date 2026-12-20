@@ -7,6 +7,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,11 +33,80 @@ class RoomOutputTest {
         return result.extras
     }
 
+    @Test fun volumeReadsFirstCoalescesChangesAndStopsWhenLeavingTheRoom() {
+        val writes = mutableListOf<RoomLevel>()
+        val remote = object : RoomVolume {
+            override fun readLevel() = RoomLevel(32)
+            override fun setLevel(level: RoomLevel) { writes += level }
+        }
+        val controller = RoomVolumeControl({ it.run() }) {}
+        val main = shadowOf(Looper.getMainLooper())
+        controller.attach(remote)
+        main.idle()
+        assertEquals(RoomLevel(32), controller.level)
+        assertTrue(writes.isEmpty())
+        controller.set(RoomLevel(33))
+        controller.set(RoomLevel(37))
+        main.idleFor(100, TimeUnit.MILLISECONDS)
+        assertEquals(listOf(RoomLevel(37)), writes)
+        controller.set(RoomLevel(47))
+        controller.detach()
+        main.idleFor(4, TimeUnit.SECONDS)
+        assertNull(controller.level)
+        assertEquals(listOf(RoomLevel(37)), writes)
+    }
+
+    @Test fun aSlowDeviceCannotDelayOrEraseExistingResults() {
+        val next = CountDownLatch(1)
+        val group = RoomTarget.Cast(loop, loop, "Groep", 32001, "cast-225511")
+        val output = RoomOutput(RuntimeEnvironment.getApplication(), {}, { fail(it) }, search = { found ->
+            found(cast)
+            next.await()
+            found(cast)
+            found(group)
+            R.string.room_upnp_failed
+        })
+        try {
+            val first = answer(output.scan())
+            val id = first.getStringArrayList("ids")!!.single()
+            assertTrue(first.getBoolean("scanning"))
+            val more = output.more(1)
+            assertFalse(more.isDone)
+            next.countDown()
+            val both = answer(more)
+            assertEquals(2, both.getStringArrayList("ids")!!.size)
+            assertEquals(id, both.getStringArrayList("ids")!!.first())
+            val end = answer(output.more(2))
+            assertFalse(end.getBoolean("scanning"))
+            assertEquals(R.string.room_upnp_failed, end.getInt("issue"))
+            assertEquals(both.getStringArrayList("ids"), end.getStringArrayList("ids"))
+            assertFalse(output.active)
+        } finally { output.release() }
+    }
+
+    @Test fun cancelSettlesAWaitingPickerAndIgnoresLateCallbacks() {
+        val hold = CountDownLatch(1)
+        val output = RoomOutput(RuntimeEnvironment.getApplication(), {}, { fail(it) }, search = { found ->
+            found(cast)
+            try { hold.await() } finally { found(RoomTarget.Cast(loop, loop, "Late", 8008, "late-2222")) }
+            0
+        })
+        try {
+            assertEquals(1, answer(output.scan()).getStringArrayList("ids")!!.size)
+            val more = output.more(1)
+            output.cancelSearch()
+            assertFalse(answer(more).getBoolean("scanning"))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(1, answer(output.more(1)).getStringArrayList("ids")!!.size)
+            assertFalse(output.active)
+        } finally { output.release() }
+    }
+
     @Test fun noAutomaticDiscoveryOrPlaybackAndNoUnconfirmedTarget() {
         var count = 0
         var pin = "AA:BB"
         val output = RoomOutput(RuntimeEnvironment.getApplication(), {}, { fail(it) },
-            search = { count++; listOf(cast) }, identify = { pin })
+            search = { found -> count++; found(cast); 0 }, identify = { pin })
         try {
             fun scan() = answer(output.scan()).getStringArrayList("ids")!!.single()
             assertFalse(output.active)
@@ -48,14 +118,16 @@ class RoomOutputTest {
             assertEquals(pin, check.getString("fingerprint"))
             assertFalse(check.getBoolean("known"))
             assertFalse(output.select(id, "FA:KE"))
-            assertTrue(output.select(id, pin))
+            assertTrue(output.select(id, pin, afterSong = true))
             assertNull(output.link)
             val extras = Bundle().also(output::writeTo)
             assertEquals("Woonkamer", extras.getString(RoomOutput.NAME))
             assertFalse(extras.getBoolean(RoomOutput.READY))
+            assertTrue(extras.getBoolean(RoomOutput.AFTER_SONG))
             assertFalse(extras.containsKey("fingerprint"))
             output.disconnect()
             assertFalse(output.active)
+            assertFalse(output.waitingForSpotify)
             val again = scan()
             assertNotEquals(id, again)
             assertFalse(output.select(id, pin))

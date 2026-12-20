@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
         if (files.isNotEmpty()) import(files)
     }
     private var refreshSource: (() -> Unit)? = null
+    private val musicFolder = MusicFolderPicker(this, io, { library.folder }) { refreshSource?.invoke() }
     private val requestMusicAccess = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (hasMusicAccess()) settings.edit { putBoolean(SPOTIFY_SOURCE, true) }
         else Toast.makeText(this, "Zonder toegang gebruikt Radio lokale muziek.", Toast.LENGTH_SHORT).show()
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private val scale by lazy { findViewById<TuningScale>(R.id.scale) }
     private val rooms = RoomDialog(this) { controller }
     private val roomButton by lazy { findViewById<ImageButton>(R.id.room) }
+    private val roomVolume by lazy { RoomVolumeBar(this) { controller } }
     private val roomStatus by lazy { findViewById<TextView>(R.id.room_status) }
     private val offer by lazy { SkipOffer(this) }
     private val picks by lazy { SpotifyPicks(this, io) }
@@ -116,6 +118,12 @@ class MainActivity : ComponentActivity() {
         render()
     }
 
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        roomVolume.handle(event) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        roomVolume.handle(event) || super.onKeyUp(keyCode, event)
+
     /** One large tile per station: a single tap switches and keeps playing. */
     private fun addStationTiles() {
         val row = findViewById<LinearLayout>(R.id.stations)
@@ -124,18 +132,19 @@ class MainActivity : ComponentActivity() {
                 tag = item.id
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                minimumHeight = dp(104)
-                setPadding(dp(4), dp(10), dp(4), dp(8))
+                minimumHeight = dp(86)
+                setPadding(dp(2), dp(8), dp(2), dp(6))
                 setBackgroundResource(R.drawable.station_tile)
                 contentDescription = item.name
                 addView(ImageView(this@MainActivity).apply {
                     setImageResource(item.icon)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(dp(52), dp(52)))
+                }, LinearLayout.LayoutParams(dp(42), dp(42)))
                 addView(TextView(this@MainActivity).apply {
                     text = item.name.removePrefix("NPO ")
                     textSize = 13f
-                    maxLines = 2
+                    maxLines = 1
+                    setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                     gravity = Gravity.CENTER
                     setTextColor(getColor(R.color.ink))
                     setPadding(0, dp(6), 0, 0)
@@ -146,7 +155,7 @@ class MainActivity : ComponentActivity() {
                     playRequestedStation()
                 }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (i > 0) marginStart = dp(8)
+                if (i > 0) marginStart = dp(5)
             })
         }
     }
@@ -221,6 +230,7 @@ class MainActivity : ComponentActivity() {
     private fun render() {
         sleepTimer.render(sleepButton)
         val inRoom = rooms.render(roomButton, roomStatus)
+        roomVolume.render(controller?.sessionExtras?.getBoolean(RoomOutput.DIGITAL) == true)
         val player = controller
         val active = player?.playWhenReady == true
         val selected = currentStation()
@@ -306,9 +316,9 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(12), dp(24), dp(12))
         }
-        fun toggle(label: Int, checked: Boolean, key: String) {
+        fun toggle(label: String, checked: Boolean, key: String) {
             column.addView(Switch(this).apply {
-                setText(label)
+                text = label
                 textSize = 17f
                 minimumHeight = dp(52)
                 switchPadding = dp(12)
@@ -316,8 +326,8 @@ class MainActivity : ComponentActivity() {
                 setOnCheckedChangeListener { _, on -> settings.edit { putBoolean(key, on) } }
             })
         }
-        toggle(R.string.news, options.news, "news")
-        toggle(R.string.talk, options.talk, "talk")
+        toggle(getString(R.string.news), options.news, "news")
+        toggle(getString(R.string.talk), options.talk, "talk")
         if (!selected.newsAndTalk) {
             for (i in 0 until column.childCount) column.getChildAt(i).isEnabled = false
             column.addView(TextView(this).apply {
@@ -327,6 +337,11 @@ class MainActivity : ComponentActivity() {
                 setPadding(0, 0, 0, dp(8))
             })
         }
+        val skippedArtists = settings.skippedArtists()
+        for ((key, artist) in artistFilters) {
+            toggle(getString(R.string.skip_artist, artist), artist in skippedArtists, key)
+        }
+        toggle(getString(R.string.skip_bands_il), settings.getBoolean(SKIP_BANDS_IL, true), SKIP_BANDS_IL)
         val source = Switch(this).apply {
             setText(R.string.spotify)
             textSize = 17f
@@ -359,6 +374,7 @@ class MainActivity : ComponentActivity() {
                 else -> getString(R.string.spotify_off)
             }
             openSpotify.visibility = if (source.isChecked) View.VISIBLE else View.GONE
+            musicFolder.refresh()
         }
         refreshSource = ::updateSource
         updateSource()
@@ -462,18 +478,24 @@ class MainActivity : ComponentActivity() {
         })
         val dialog = AlertDialog.Builder(this).setTitle(R.string.settings)
             .setView(ScrollView(this).apply { addView(column) }).setPositiveButton("Klaar", null).create()
-        dialog.setOnDismissListener { refreshSource = null }
-        fun action(label: String, onClick: () -> Unit) {
-            column.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+        dialog.setOnDismissListener {
+            refreshSource = null
+            musicFolder.dismiss()
+        }
+        fun action(label: String, onClick: () -> Unit): Button {
+            val button = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
                 isAllCaps = false
                 text = label
                 gravity = Gravity.CENTER_VERTICAL or Gravity.START
                 setTextColor(getColor(R.color.ink))
                 setPadding(0, 0, 0, 0)
                 setOnClickListener { onClick() }
-            }, ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
+            }
+            column.addView(button, ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
+            return button
         }
-        action("Muziek toevoegen") {
+        musicFolder.controls(column, ::action)
+        action(getString(R.string.music_folder_files)) {
             dialog.dismiss()
             chooseSongs.launch(arrayOf("audio/mpeg"))
         }
@@ -510,5 +532,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 }

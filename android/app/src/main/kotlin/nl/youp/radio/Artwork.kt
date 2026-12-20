@@ -9,6 +9,10 @@ import android.util.AttributeSet
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.view.children
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -17,6 +21,7 @@ internal fun stationMark(id: String) = when (id) {
     "npo5" -> "5"
     "klassiek" -> "K"
     "radio10" -> "10"
+    "sky" -> "S"
     else -> "2"
 }
 
@@ -24,7 +29,40 @@ internal fun stationColor(id: String) = when (id) {
     "npo5" -> R.color.station_5
     "klassiek" -> R.color.station_klassiek
     "radio10" -> R.color.station_10
+    "sky" -> R.color.station_sky
     else -> R.color.logo
+}
+
+internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+
+/** The cover takes the remaining height. On a short screen keep the
+ * station names and all actions, with scrolling reserved for large text. */
+internal class PlayerScreen(context: Context, attrs: AttributeSet) : ScrollView(context, attrs) {
+    private var compact = false
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val available = MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom
+        val short = available < context.dp(656)
+        if (compact != short) {
+            compact = short
+            for (tile in findViewById<LinearLayout>(R.id.stations).children) {
+                tile.minimumHeight = context.dp(if (short) 48 else 86)
+                (tile as LinearLayout).getChildAt(0).visibility = if (short) GONE else VISIBLE
+                tile.getChildAt(1).setPadding(0, if (short) 0 else context.dp(6), 0, 0)
+            }
+            val art = findViewById<View>(R.id.cover).parent as View
+            val lp = art.layoutParams as MarginLayoutParams
+            lp.topMargin = context.dp(if (short) 6 else 14)
+            lp.bottomMargin = lp.topMargin
+            findViewById<TextView>(R.id.title).textSize = if (short) 22f else 28f
+            val play = findViewById<View>(R.id.play).layoutParams
+            play.height = context.dp(if (short) 64 else 84)
+            play.width = play.height
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val cover = findViewById<View>(R.id.cover)
+        cover.visibility = if (cover.measuredHeight < context.dp(64)) INVISIBLE else VISIBLE
+    }
 }
 
 internal class Sleeve(context: Context, attrs: AttributeSet) : ImageView(context, attrs) {
@@ -56,9 +94,11 @@ internal class Sleeve(context: Context, attrs: AttributeSet) : ImageView(context
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val side = minOf(MeasureSpec.getSize(widthMeasureSpec), sideLimit,
-            minOf((resources.displayMetrics.heightPixels * .26f).roundToInt(),
-                ((resources.configuration.screenHeightDp - 612).coerceAtLeast(116) * resources.displayMetrics.density).roundToInt()))
+        // The player measures controls first. Only the space left between them
+        // belongs to the sleeve, including when a cast or skip action appears.
+        val available = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED)
+            0 else MeasureSpec.getSize(heightMeasureSpec)
+        val side = minOf(MeasureSpec.getSize(widthMeasureSpec), sideLimit, available)
         setMeasuredDimension(side, side)
     }
 

@@ -97,10 +97,10 @@ async function prefix(url, signal) {
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-async function triton(stream, session, signal, cue) {
+async function triton(stream, mount, session, signal, cue) {
   const target = new URL(stream.url)
   if (target.protocol !== 'https:' || !target.hostname.endsWith('.live.streamtheworld.com')) return
-  target.pathname = '/RADIO10_SBM'
+  target.pathname = '/' + mount + '_SBM'
   target.search = new URLSearchParams({ sbmid: session })
   let retry = 1000
   while (!signal.aborted) {
@@ -125,7 +125,7 @@ async function listen(owner) {
     let timeout = setTimeout(cancel, 13000)
     try {
       const earlier = opening ? prefix(station.history, signal) : null
-      const session = station.id === 'radio10' ? crypto.randomUUID() : null
+      const session = station.mount ? crypto.randomUUID() : null
       const url = new URL(station.url)
       if (session) url.searchParams.set('sbmid', session)
       // With the browser's default headers the Radio 10 gateway ends the response
@@ -135,7 +135,7 @@ async function listen(owner) {
       })
       if (!res.ok || !res.headers.get('content-type')?.startsWith('audio/')) throw new Error('Geen audio')
       const events = []
-      if (session) triton(res, session, signal, cue => {
+      if (session) triton(res, station.mount, session, signal, cue => {
         if (cue.track) {
           radio.metadata(cue.track)
           notify('track', { track: cue.track })
@@ -159,9 +159,8 @@ async function listen(owner) {
         }
         radio.feed(data, Date.now())
         bytes += data.length
-        while (events.length && events[0].at <= bytes / 16) {
-          const cue = events.shift()
-          if (cue.track) radio.streamTitle(cue.track.artist + ' - ' + cue.track.title, bytes / 16 - cue.at)
+        while (bytes >= 4096 && events.length && events[0].at <= bytes / 16) {
+          applyTritonCue(radio, events.shift(), bytes / 16)
         }
         retry = 1000
         deliver()

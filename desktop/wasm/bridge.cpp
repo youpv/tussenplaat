@@ -5,7 +5,7 @@
 using namespace radio;
 namespace {
 std::unique_ptr<Engine> engine;
-constexpr const char* ids[] = {"npo2", "npo5", "klassiek", "radio10"};
+constexpr const char* ids[] = {"npo2", "npo5", "klassiek", "radio10", "sky"};
 alignas(int) uint8_t transfer[384 * 1024];
 Stereo output[960];
 const char* field() { return reinterpret_cast<const char*>(transfer); }
@@ -47,6 +47,7 @@ WEB(metadata) void metadata(double startMs, double endMs) {
     const char* title = after(artist);
     engine->metadata({artist, title, after(title), int64_t(startMs), int64_t(endMs)});
 }
+WEB(preRoll) void preRoll(int durationMs) { engine->preRoll(durationMs); }
 WEB(title) void title(int behindMs) { engine->streamTitle(field(), behindMs); }
 WEB(programmes) void programmes(unsigned count) {
     // Transfer layout: pairs of UTC milliseconds followed by UTF-8 titles.
@@ -61,7 +62,7 @@ WEB(programmes) void programmes(unsigned count) {
     }
     engine->programmes(std::move(ignored));
 }
-WEB(avoid) void avoid(unsigned count) {
+WEB(avoid) void avoid(unsigned count, unsigned artistCount, int skipBandsIL) {
     std::vector<Track> ignored;
     const char* artist = field();
     for (unsigned i = 0; i < count; ++i) {
@@ -69,7 +70,12 @@ WEB(avoid) void avoid(unsigned count) {
         ignored.push_back({artist, title, {}});
         artist = after(title);
     }
-    engine->avoid(std::move(ignored));
+    std::vector<std::string> artists;
+    for (unsigned i = 0; i < artistCount; ++i) {
+        artists.emplace_back(artist);
+        artist = after(artist);
+    }
+    engine->avoid(std::move(ignored), std::move(artists), skipBandsIL != 0);
 }
 WEB(song) void song(int era, float bpm, float energy, double frames, float gain, int personal) {
     const char* file = field();

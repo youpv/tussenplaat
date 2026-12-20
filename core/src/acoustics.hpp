@@ -4,10 +4,10 @@
 
 namespace radio {
 
-enum class Cue { ster, guitar, ping, hour, half, weather, traffic, campaign, campaignEnd, radio10, speech };
+enum class Cue { ster, guitar, ping, hour, half, weather, traffic, campaign, campaignEnd, radio10, sky, speech };
 
 constexpr std::array<std::string_view, int(Cue::speech) + 1> cueNames{
-    "ster", "guitar", "ping", "hour", "half", "weather", "traffic", "campaign", "campaignEnd", "radio10", "speech"
+    "ster", "guitar", "ping", "hour", "half", "weather", "traffic", "campaign", "campaignEnd", "radio10", "sky", "speech"
 };
 
 struct Observation {

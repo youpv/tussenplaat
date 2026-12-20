@@ -7,15 +7,18 @@ namespace radio {
 class Library {
 public:
     void add(Song song);
-    size_t size() const { return songs.size(); }
+    void folder(std::vector<Song> tracks);
+    size_t size() const;
     const Song* select(Vibe recent, Frame target, bool extended = false) const;
     void played(const Song& song);
-    void avoid(std::vector<Track> songs);
+    void avoid(std::vector<Track> songs, std::vector<std::string> artists = {}, bool skipBandsIL = false);
     bool avoids(std::string_view artist, std::string_view title) const;
-    bool hasRules() const { return !rules.empty(); }
+    bool hasRules() const { return !rules.empty() || !artistRules.empty(); }
 private:
-    std::vector<Song> songs;
+    std::vector<Song> songs, fromFolder;
+    const Song* selectFrom(const std::vector<Song>& pool, Vibe recent, Frame target, bool extended) const;
     std::vector<std::pair<std::string, std::string>> rules;
+    std::vector<std::string> artistRules;
     std::deque<std::string> history;
 };
 

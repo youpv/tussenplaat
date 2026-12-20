@@ -1,12 +1,12 @@
 # Radio
 
-Met Radio luister je op Android, in Android Auto en op je computer naar **NPO Radio 2, NPO Radio 5, NPO Klassiek en Radio 10**. Tijdens reclame hoor je muziek. Is het nummer nog bezig als de uitzending verdergaat? Dan bewaart Radio het vervolg tot het nummer is afgelopen.
+Met Radio luister je op Android, in Android Auto en op je computer naar **NPO Radio 2, NPO Radio 5, NPO Klassiek, Radio 10 en Sky Radio**. Tijdens reclame hoor je muziek. Is het nummer nog bezig als de uitzending verdergaat? Dan bewaart Radio het vervolg tot het nummer is afgelopen.
 
 ## Op Windows en Ubuntu
 
 Open [Radio.html](build/Radio.html) in Chrome of Edge en druk op afspelen. Je kunt dit ene bestand meenemen naar een andere computer. Er zit muziek bij en je hebt alleen internet nodig voor de zenders, speellijsten en hoesjes. Je hoeft geen server te starten.
 
-- Met **1** tot en met **4** wissel je van zender. Met **Spatie** pauzeer je, **S** slaat de plaat over en **L** gaat terug naar live. Druk op **?** voor de overige toetsen.
+- Met **1** tot en met **5** wissel je van zender. Met **Spatie** pauzeer je, **S** slaat de plaat over en **L** gaat terug naar live. Druk op **?** voor de overige toetsen.
 - Het hartje bewaart een plaat. **Mijn muziek** laat je ook terugzoeken wat je hebt gehoord. Bij **Ontdekken** vind je bijpassende Spotify-nummers. Klik je op een link, dan pauzeert Radio en open je Spotify apart.
 - Via **Mijn muziek** voeg je eigen mp3’s toe. Ze blijven in het geheugen tot je het venster sluit. De speler stuurt ze nergens heen. Je voorkeuren, bewaarde nummers en de laatste honderd beluisterde nummers blijven in de browser als die lokale opslag toestaat. Je kunt de geschiedenis wissen en uitzetten.
 - In browsers met een minispeler opent het vensterknopje naast de maan een klein bedieningspaneel dat boven je andere vensters blijft. De luidsprekerknop laat zien hoe je het geluid naar een ander apparaat stuurt.
@@ -17,13 +17,17 @@ Druk op **Overslaan** of op de muzieknoot om de rest van de radioplaat te vervan
 
 Wil je die plaat op geen enkele zender meer horen? Kies dan binnen tien seconden **Voortaan overslaan**. Radio onthoudt de combinatie van artiest en titel op dit apparaat. Zodra de zender die doorgeeft, vervangt de speler de plaat. Hij houdt haar ook buiten de muziekkeuze. Kies **Weer toestaan** of pas de lijst later aan onder **Instellingen → Nummers overslaan**. Bij late titelgegevens kun je het begin nog horen.
 
+In **Instellingen** kun je Ella Langley, Ed Sheeran, Taylor Swift en Alex Warren elk apart weer toestaan. De vijfde schakelaar geldt voor Israëlische bands, waaronder [Temper City](https://www.top40.nl/temper-city/self-aware-44729). Deze filters staan standaard aan. Ze gelden ook voor samenwerkingen, lokale muziek en Spotify-suggesties. Een cover door een andere artiest mag wel.
+
+De [bandlijst](core/src/bands_il.inc) gebruikt groepsnamen uit [MusicBrainz](https://musicbrainz.org/doc/Style/Artist#Main_area) en staat op je apparaat. Bij een ontbrekende artiest, een andere schrijfwijze of een gedeelde naam kan de speler zich vergissen.
+
 ## Slaaptimer
 
 Tik op de maan. Kies 15, 30, 45, 60 of 90 minuten, vul zelf 1 tot 720 minuten in of kies **Na dit nummer**. Een timer op tijd draait het eigen geluid van Radio de laatste vijf seconden zachter. Spotify regelt zijn volume zelf. De keuze **Na dit nummer** stopt bij de volgende titel, uiterlijk na 15 minuten. Dat voorkomt dat de radio de hele nacht aanblijft als een zender stopt met het doorgeven van titels.
 
 ## In de auto
 
-Open **Radio → Zenders**. Tik op de tegel van een zender om meteen te luisteren. Met de pijl linksboven ga je terug naar de vier tegels. De app onthoudt de laatst gekozen zender. Tijdens radio wissel je met de vorige- en volgendetoets op het stuur van zender als de auto die toetsen aan Radio doorgeeft.
+Open **Radio → Zenders**. Tik op de tegel van een zender om meteen te luisteren. Met de pijl linksboven ga je terug naar de vijf tegels. De app onthoudt de laatst gekozen zender. Tijdens radio wissel je met de vorige- en volgendetoets op het stuur van zender als de auto die toetsen aan Radio doorgeeft.
 
 | Knop | Tijdens de radio | Tijdens Spotify |
 |---|---|---|
@@ -59,9 +63,13 @@ Spotify en Radio spelen via twee mediasessies. Radio laat de uitzending geleidel
 
 Verbind je telefoon en ontvanger met hetzelfde wifi-netwerk. Tik bovenin op de luidspreker, geef zo nodig [toegang tot het lokale netwerk](https://developer.android.com/privacy-and-security/local-network-permission) en kies het apparaat. Bij een nieuwe Google Cast-ontvanger vraagt Radio je de digitale vingerafdruk te bevestigen. Doe dat alleen op een vertrouwd netwerk.
 
-Je telefoon blijft de reclame herkennen, de uitzending bewaren en de muziek kiezen. Hij stuurt de mix via een tijdelijke audiolink naar de gekozen ontvanger. De link vervalt bij pauzeren of verbreken. Radio gebruikt tijdens het casten lokale muziek. Het geluid van de Spotify-app blijft buiten die verbinding. Als de ontvanger wegvalt, pauzeert Radio zodat je telefoon niet ineens hardop verder speelt.
+Speelt Spotify tijdens een reclameblok? Kies gewoon je speaker. **Nu casten** pauzeert Spotify en start de radiomix op de speaker. Met **Na dit nummer** blijft de plaat op je telefoon spelen tot het gebruikelijke eindpunt. Tik nogmaals op het castsymbool om de overstap te annuleren of alsnog meteen te casten.
 
-De app probeert [Google Cast](https://developers.google.com/cast/docs/media) en zoekt via UPnP naar [Sonos](https://docs.sonos.com/docs/supported-audio-formats) en DLNA-ontvangers zoals sommige [Denon-versterkers](https://manuals.denon.com/AVRX8500H/NA/EN/download.php?filename=%2FAVRX8500H%2FNA%2FEN%2Fpdf%2FAVRX8500H_NA_EN.pdf#page=124). De ontvanger moet een doorlopende AAC-stream met ADTS-koppen aankunnen. Dit hangt af van het model. De [lokale tests](docs/verification.md) gebruiken een nagebootste ontvanger. Een proef met een echte tv of versterker staat nog open.
+De telefoon houdt de uitzending bij en stuurt de gefilterde mix naar de speaker. Tijdens reclame hoor je daar muziek uit de gekozen map of uit Radio. Spotify-audio blijft op je telefoon. Bij een zenderwissel blijft de verbinding open. Valt de ontvanger weg, dan pauzeert Radio. Met **Afspelen** probeer je opnieuw dezelfde ontvanger.
+
+Je regelt het volume met de schuif onder de naam van de speaker of met de volumetoetsen van je telefoon. Bij een vaste uitgang kun je het geluid in de stream zelf zachter zetten.
+
+De app probeert [Google Cast](https://developers.google.com/cast/docs/media) en zoekt via UPnP naar [Sonos](https://docs.sonos.com/docs/supported-audio-formats) en DLNA-ontvangers zoals sommige [Denon-versterkers](https://manuals.denon.com/AVRX8500H/NA/EN/download.php?filename=%2FAVRX8500H%2FNA%2FEN%2Fpdf%2FAVRX8500H_NA_EN.pdf#page=124). De ontvanger moet een doorlopende AAC-stream met ADTS-koppen aankunnen. Dit hangt af van het model. De [afspeelproef](docs/verification.md) lukte op een echte UPnP-speaker. Google Cast is gecontroleerd met een nagebootste ontvanger. Een proef met een tv en een Denon-versterker staat nog open.
 
 ## Een programma overslaan
 
@@ -73,11 +81,11 @@ De speler volgt de [dagindeling van NPO Radio 2](https://www.nporadio2.nl/progra
 
 ## Geluidskwaliteit en dataverbruik
 
-De drie NPO-zenders leveren 192 kbps stereo, ongeveer 86 MB audio per uur. [Radio 10](https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3) levert 128 kbps stereo, ongeveer 58 MB per uur. Het dataverbruik van Spotify komt daarbij.
+De drie NPO-zenders leveren 192 kbps stereo, ongeveer 86 MB audio per uur. [Radio 10](https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3) en [Sky Radio](https://playerservices.streamtheworld.com/api/livestream-redirect/SKYRADIO.mp3) leveren 128 kbps stereo, ongeveer 58 MB per uur. Het dataverbruik van Spotify komt daarbij.
 
 Bij de NPO haalt de app met het filter aan ook bij het afstemmen eenmalig tot 384 KiB op uit de stream van 96 kbps. Op [NPO Radio 2](https://icecast.omroep.nl/radio2-sb-mp3) bevatte die zo’n 22 seconden eerdere uitzending. De speler gebruikt deze audio om een eerdere reclamejingle te vinden. Je hoort de [192 kbps-stream](https://icecast.omroep.nl/radio2-bb-mp3).
 
-Een onbekende spot zonder jingle kan nog doorkomen. Ook bij het inschakelen midden in een reclameblok kan je een spot horen. Tik in dat geval op de muzieknoot. De [metingen per zender](docs/break-analysis.md) beschrijven waar het filter is getest.
+Radio 10 en Sky Radio voegen soms een losse spot toe als je verbinding maakt. Radio gebruikt de duur uit het bericht dat bij die verbinding hoort. Als dat bericht te laat komt of ontbreekt, kun je alsnog reclame horen. Ook bij het inschakelen midden in een reclameblok kan je een spot horen. Tik in dat geval op de muzieknoot. De [metingen per zender](docs/break-analysis.md) beschrijven waar het filter is getest.
 
 ## Muziek op je telefoon
 
@@ -85,7 +93,11 @@ De app bevat dertien instrumentale nummers van [Jason Shaw](https://audionautix.
 
 Tijdens een heel programma hoor je na een tijdje dezelfde nummers terug. Bij de muziek van vlak voor twaalf uur pasten acht van de dertien nummers goed genoeg voor de afspeellijst. Voeg voor lange uitzendingen ook eigen muziek toe.
 
-Via de bestandskiezer voeg je eigen mp3’s van 15 seconden tot 15 minuten toe. De app bewaart een kopie in de eigen opslag. Genre, artiest, titel en jaar helpen bij de selectie. De speler meet ook tempo en energie. Bij een onbekende artiest is een ingevuld genre belangrijk. De speler laat onherkenbare stijlen en genres zoals happy hardcore buiten de selectie.
+Kies **Instellingen → Muziekmap kiezen**. Radio leest mp3’s uit die map en de submappen en geeft ze voorrang. Zodra de map bruikbare muziek bevat, schakelt Radio Spotify uit. Je kunt Spotify later weer aanzetten. Met **Map bijwerken** lees je wijzigingen in. **Map loskoppelen** laat de originele bestanden staan en laat de huidige plaat uitspelen.
+
+De map heeft ruimte voor 64 bruikbare nummers of 256 MB. Radio bekijkt maximaal 4.096 bestanden en mappen. Ook mp3’s zonder volledige tags kunnen meedoen. Als er geen geschikt nummer tussen zit, kan Radio de meegeleverde muziek gebruiken.
+
+Via **Losse mp3’s toevoegen** kies je eigen mp3’s van 15 seconden tot 15 minuten. De app bewaart een kopie in de eigen opslag. Genre, artiest, titel en jaar helpen bij de selectie. De speler meet ook tempo en energie. Bij een onbekende artiest is een ingevuld genre belangrijk. De speler laat onherkenbare stijlen en genres zoals happy hardcore buiten de selectie.
 
 De speler kijkt naar de laatste platen op de zender. Voor nummers uit de [Top 2000 van 2025](https://www.nporadio2.nl/nieuws/top2000/467529e3-adee-43d0-a02d-c7e310a743f9/dit-is-de-npo-radio-2-top-2000-lijst-van-2025) kan hij het jaar opzoeken aan de hand van de titel en artiest. Bij andere nummers gebruikt hij zo mogelijk een schatting per artiest. Het jaartal in de [meegeleverde catalogus](assets/music/catalog.tsv) beschrijft de stijlperiode van een instrumentaal nummer.
 

@@ -467,6 +467,45 @@ void savedSongs(const Carrier& carrier, const Song& song) {
     ++cases;
 }
 
+void savedArtists(const Carrier& carrier, const Song& song) {
+    Session s(carrier, &song);
+    s.player.avoid({}, {"Ella Langley", "Ed Sheeran"});
+    // Both credits come from NPO Radio 2. A cover with the same title
+    // following the two songs must be heard from its opening sample.
+    auto announce = [&](int seconds, const char* title) {
+        while (s.stream.head() < seconds * rate) s.step();
+        s.info.title(seconds * rate, title, seconds * 1000);
+        s.player.titlesChanged();
+    };
+    announce(0, "NPO Radio 2 - De middag");
+    announce(25, "Ed Sheeran & Elton John - Merry Christmas");
+    announce(40, "Ella Langley - Choosin' Texas");
+    announce(55, "Another Artist - Choosin' Texas");
+    while (s.stream.head() < 90 * rate) s.step();
+    CHECK(s.app.finished == 1 && s.app.seen == 1);
+    CHECK(s.audit.skipped.size() == 1);
+    CHECK(s.audit.skipped.front().begin == 25 * rate && s.audit.skipped.front().end == 55 * rate);
+
+    Library local;
+    auto personal = song;
+    personal.track.artist = "Riley Green ft. ELLA LANGLEY";
+    local.add(personal);
+    local.avoid({}, {"Ella Langley", "Ed Sheeran"});
+    CHECK(!local.select({}, 0));
+    CHECK(local.avoids("Elton John / Ed Sheeran", "Merry Christmas"));
+    CHECK(local.avoids("Elton John", "Merry Christmas (feat. Ed Sheeran)"));
+    CHECK(local.avoids("Riley Green", "Duet feat. Another Artist & Ella Langley"));
+    CHECK(local.avoids("Another Artist", "Duet [with Ed Sheeran]"));
+    CHECK(!local.avoids("Fred Sheeran", "Perfect"));
+    CHECK(!local.avoids("Ella Langley Band", "Choosin' Texas"));
+    CHECK(!local.avoids("Another Artist", "Perfect (Ed Sheeran cover)"));
+    CHECK(!local.avoids("Another Artist", "Ed Sheeran"));
+    local.avoid({}, {"Ed Sheeran"});
+    CHECK(local.select({}, 0));
+    CHECK(local.avoids("ED  SHEERAN", "Perfect"));
+    ++cases;
+}
+
 void skips(const Carrier& carrier, const Song& song) {
     // Confirmed playlist end at 50 s: one 40 s song covers the 30 s that were
     // left, and the next broadcast is kept from its first sample.
@@ -554,6 +593,7 @@ int main() {
     nothingLocal(carrier);
     skips(carrier, *song);
     savedSongs(carrier, *song);
+    savedArtists(carrier, *song);
     std::cout << cases << " external source cases: whole songs only, no block or local file"
               << " under the other app, exact silence and fades, 0 underflows\n";
 }

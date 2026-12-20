@@ -1,9 +1,9 @@
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<nl.youp.radio.PlayerScreen xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/screen" android:layout_width="match_parent" android:layout_height="match_parent"
     android:clipToPadding="false" android:fillViewport="true"
-    android:scrollbars="none">
+    android:scrollbars="none" android:overScrollMode="never">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingBottom="16dp"
+        android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingBottom="6dp"
         android:gravity="center_horizontal">
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -23,25 +23,39 @@
                 android:src="@drawable/ic_settings" android:background="?android:attr/selectableItemBackgroundBorderless" />
         </LinearLayout>
         <TextView android:id="@+id/room_status" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="48dp" android:gravity="center" android:textColor="@color/accent"
+            android:minHeight="32dp" android:gravity="center" android:textColor="@color/accent"
+            android:maxLines="2" android:ellipsize="end"
             android:textSize="15sp" android:visibility="gone" android:background="?android:attr/selectableItemBackground" />
+        <LinearLayout android:id="@+id/room_volume" android:layout_width="match_parent" android:layout_height="48dp"
+            android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
+            <ImageButton android:id="@+id/room_mute" android:layout_width="48dp" android:layout_height="48dp"
+                android:contentDescription="@string/room_mute" android:src="@drawable/ic_volume"
+                android:background="?android:attr/selectableItemBackgroundBorderless" />
+            <SeekBar android:id="@+id/room_level" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="match_parent" android:contentDescription="@string/room_volume"
+                android:max="100" android:progressTint="@color/accent" android:thumbTint="@color/accent" />
+            <TextView android:id="@+id/room_percent" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:minWidth="48dp" android:textSize="14sp" android:fontFeatureSettings="tnum"
+                android:textColor="@color/ink" android:gravity="end" />
+        </LinearLayout>
         <!-- One tap per station; tiles are added from the station list. -->
         <LinearLayout android:id="@+id/stations" android:layout_width="match_parent" android:orientation="horizontal"
             android:layout_height="wrap_content" android:layout_marginTop="8dp"
             android:contentDescription="@string/stations" android:baselineAligned="false" />
 
-        <Space android:layout_width="1dp" android:layout_height="16dp" android:layout_weight="1" />
-        <nl.youp.radio.Sleeve android:id="@+id/cover" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:scaleType="centerCrop" android:importantForAccessibility="no" />
-
-        <Space android:layout_width="1dp" android:layout_height="24dp" android:layout_weight="1" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:layout_marginVertical="14dp">
+            <nl.youp.radio.Sleeve android:id="@+id/cover" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:layout_gravity="center"
+                android:scaleType="centerCrop" android:importantForAccessibility="no" />
+        </FrameLayout>
         <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center" android:textSize="28sp" android:textStyle="bold"
-            android:letterSpacing="-0.025" android:textColor="@color/ink" android:maxLines="3" android:ellipsize="end" />
+            android:letterSpacing="-0.025" android:textColor="@color/ink" android:maxLines="2" android:ellipsize="end" />
         <TextView android:id="@+id/artist" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="4dp" android:gravity="center" android:textSize="17sp" android:textColor="@color/muted"
             android:maxLines="2" android:ellipsize="end" />
-        <Space android:layout_width="1dp" android:layout_height="24dp" android:layout_weight="1" />
+        <Space android:layout_width="1dp" android:layout_height="12dp" />
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_vertical">
@@ -49,12 +63,12 @@
                 android:textColor="@color/accent" android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum" android:textSize="14sp" />
             <TextView android:id="@+id/status" android:layout_width="0dp" android:layout_weight="1"
-                android:layout_height="wrap_content" android:layout_marginStart="8dp" android:gravity="end"
+                android:layout_height="wrap_content" android:layout_marginStart="8dp" android:gravity="end" android:maxLines="2" android:ellipsize="end"
                 android:fontFeatureSettings="tnum" android:textColor="@color/muted" android:textSize="14sp" />
         </LinearLayout>
         <nl.youp.radio.TuningScale android:id="@+id/scale" android:layout_width="match_parent"
-            android:layout_height="40dp" android:layout_marginTop="4dp" android:importantForAccessibility="no" />
-        <Space android:layout_width="1dp" android:layout_height="16dp" android:layout_weight="1" />
+            android:layout_height="36dp" android:layout_marginTop="2dp" android:importantForAccessibility="no" />
+        <Space android:layout_width="1dp" android:layout_height="8dp" />
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center">
             <TextView android:id="@+id/skip" android:layout_width="0dp" android:layout_weight="1"
@@ -71,7 +85,7 @@
                 android:drawableTop="@drawable/ic_live" android:drawableTint="@color/ink" android:drawablePadding="6dp"
                 android:textColor="@color/ink" android:background="?android:attr/selectableItemBackground" />
         </LinearLayout>
-        <Space android:layout_width="1dp" android:layout_height="16dp" android:layout_weight="1" />
+        <Space android:layout_width="1dp" android:layout_height="8dp" />
         <Switch android:id="@+id/filter" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:minHeight="52dp" android:gravity="center_vertical" android:text="@string/ads"
             android:textSize="17sp" android:textColor="@color/ink" android:switchPadding="12dp" />
@@ -84,4 +98,4 @@
             android:textAllCaps="false" android:textColor="@color/accent" android:textSize="16sp"
             style="?android:attr/borderlessButtonStyle" />
     </LinearLayout>
-</ScrollView>
+</nl.youp.radio.PlayerScreen>

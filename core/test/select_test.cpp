@@ -52,6 +52,25 @@ void measuredChoices(const char* set) {
     CHECK(trials > 0 && compatible >= trials*.90 && nearEra >= trials*.75 && drift/trials < 35);
 }
 
+void musicFolder() {
+    Library local;
+    Song regular{{"Default", "Back-up", {Style::pop}}, "pack", 90*rate, 1};
+    Song untagged{{"", "Local song", {}}, "mine", 3*60*rate, 1, true};
+    Song muted{{"Ed Sheeran", "Perfect", {Style::pop}}, "ed", 90*rate, 1, true};
+    Song fast{{"Test", "Too fast", {Style::pop, 1997, 180}}, "fast", 90*rate, 1, true};
+    local.add(regular);
+    local.avoid({}, {"Ed Sheeran"});
+    local.folder({muted, untagged, fast});
+    CHECK(local.size() == 3);
+    CHECK(local.select({Style::pop}, 90*rate)->path == "mine");
+    local.folder({muted});
+    CHECK(local.select({Style::pop}, 90*rate)->path == "pack");
+    local.folder({regular});
+    CHECK(local.size() == 1);
+    local.folder({});
+    CHECK(local.size() == 1);
+}
+
 void ranking() {
     // NPO Radio 2 on the calibration afternoon: rock of the eighties.
     const Vibe recent{Style::rock, 1986, 116, .67f};
@@ -160,6 +179,7 @@ void stations() {
 } // namespace
 
 int main() {
+    musicFolder();
     ranking();
     measuredChoices("top2000");
     measuredChoices("npo2");

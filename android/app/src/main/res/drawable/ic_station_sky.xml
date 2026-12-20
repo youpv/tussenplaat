@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="@color/station_sky" android:pathData="M0,0h96v96h-96z" />
+    <path android:fillColor="#18191D" android:pathData="M9,48a39,39 0,1 0,78 0a39,39 0,1 0,-78 0" />
+    <path android:strokeColor="#505156" android:strokeWidth="1.5" android:pathData="M15,48a33,33 0,1 0,66 0a33,33 0,1 0,-66 0M21,48a27,27 0,1 0,54 0a27,27 0,1 0,-54 0" />
+    <path android:fillColor="#FAFAF8" android:pathData="M29,48a19,19 0,1 0,38 0a19,19 0,1 0,-38 0" />
+    <path android:fillColor="@color/station_sky" android:pathData="M61,37C58,34 54,33 49,33C42,33 37,37 37,43C37,51 51,51 51,55C51,58 43,58 38,53L33,59C38,65 58,66 59,54C60,45 45,45 45,42C45,39 53,39 56,43Z" />
+</vector>

@@ -57,6 +57,38 @@ void boundaries() {
     std::cout << "Radio 10: paired audio and title markers, repeated blanks, missing exit\n";
 }
 
+void skyBoundaries() {
+    Breaks blocks;
+    auto d = detectorFor("sky", blocks);
+    CHECK(d->profile().adDuration(27 * 60000, false) == ms(365512));
+    CHECK(d->profile().adDuration(55 * 60000, true) == ms(368739));
+    d->connect(true);
+    d->title(rate, "");
+    d->observe({ms(1500), Cue::sky, 604}, false); // joined at the closing ident
+    CHECK(!blocks.active(Content::ad));
+    d->title(5 * rate, "Dana - It's Gonna Be A Cold Cold X-mas");
+    d->title(100 * rate, "");
+    CHECK(!blocks.active(Content::ad)); // empty ICY alone also appears outside music
+    d->observe({101 * rate, Cue::sky, 507}, false);
+    CHECK(blocks.active(Content::ad));
+    d->title(200 * rate, "");
+    d->observe({461 * rate, Cue::sky, 441}, false);
+    CHECK(!blocks.active(Content::ad));
+    d->connect(false);
+    d->title(520 * rate, ""); // confirmed commercial on a fresh sideband session
+    CHECK(blocks.active(Content::ad));
+    d->observe({521 * rate, Cue::sky, 665}, false); // opening ident overlaps cue
+    CHECK(blocks.active(Content::ad));
+    d->title(560 * rate, "");
+    d->observe({800 * rate, Cue::sky, 528}, false);
+    d->title(ms(798500), ""); // delayed last separator cannot restart the break
+    CHECK(!blocks.active(Content::ad));
+    d->title(900 * rate, "");
+    d->observe({1300 * rate, Cue::speech, 32}, false);
+    CHECK(!blocks.active(Content::ad));
+    std::cout << "Sky Radio: paired ident, ICY, commercial cues, joins and missing exits\n";
+}
+
 struct Replacement {
     int songMs, returnStart, returnEnd;
     int markerMs = 0, targetMs = 0;
@@ -71,7 +103,7 @@ struct Clip {
 
 void replay(const Clip& clip) {
     const bool manual = clip.skipMs > 0;
-    const int bytesPerMs = clip.station == "radio10" ? 16 : 24;
+    const int bytesPerMs = clip.station == "radio10" || clip.station == "sky" ? 16 : 24;
     const int interval = clip.station == "npo2" ? 64000 : 16000;
     std::map<int, std::string> events;
     for (const auto& row : fixtures::readTable("docs/data/station-events.tsv", 3)) {
@@ -179,8 +211,17 @@ void replay(const Clip& clip) {
 
 int main(int argc, char** argv) {
     boundaries();
+    skyBoundaries();
     if (argc == 1) return 0;
-    if (std::string_view(argv[1]) == "radio10") {
+    if (std::string_view(argv[1]) == "sky") {
+        replay({"sky", "../2026-12-19/sky-00.mp3", 0, {{367000, 856300, 856800, 496120}}, 16 * 60000});
+        replay({"sky", "../live/sky-00.mp3", 0, {{373000, 1126000, 1126500, 754760},
+            {370000, 2865700, 2866200, 2500890}}, 42 * 60000});
+        replay({"sky", "sky-icy/sky-00.mp3", 0, {{371000, 633650, 634150, 267640}}, 51 * 60000});
+        // Plain ICY has no context if the listener joins in the middle.
+        // Check specifically that the closing ident doesn't eat the news.
+        replay({"sky", "sky-join/sky-00.mp3", 0, {}, 55 * 60000});
+    } else if (std::string_view(argv[1]) == "radio10") {
         replay({"radio10", "radio10-replay.mp3", 0, {{190000, 496500, 497000, 310490, 188000}}, 24 * 60000});
     } else {
         replay({"npo5", "live/npo5-00.mp3", 85000, {{200000, 261000, 263000}}});

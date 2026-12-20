@@ -4,4 +4,6 @@
     <instrumentation android:name=".ProgrammeCheck" android:targetPackage="nl.youp.radio" />
     <instrumentation android:name=".SessionCheck" android:targetPackage="nl.youp.radio" />
     <instrumentation android:name=".SpotifyBreakCheck" android:targetPackage="nl.youp.radio" />
+    <instrumentation android:name=".RoomSwitchCheck" android:targetPackage="nl.youp.radio" />
+    <instrumentation android:name=".RoomCheck" android:targetPackage="nl.youp.radio" />
 </manifest>

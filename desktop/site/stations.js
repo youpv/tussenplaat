@@ -2,14 +2,18 @@ const stations = [
   { id: 'npo2', name: 'NPO Radio 2', host: 'nporadio2', channel: 2, description: 'Pop en rock' },
   { id: 'npo5', name: 'NPO Radio 5', host: 'nporadio5', channel: 5, description: 'Evergreens' },
   { id: 'klassiek', name: 'NPO Klassiek', host: 'npoklassiek', channel: 4, description: 'Klassieke muziek' },
-  { id: 'radio10', name: 'Radio 10', url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3', description: 'Grootste hits' },
+  { id: 'radio10', name: 'Radio 10', mount: 'RADIO10', description: 'Grootste hits' },
+  { id: 'sky', name: 'Sky Radio', mount: 'SKYRADIO', description: 'Non-stop pop' },
 ].map(station => station.host ? {
-  ...station,
+  ...station, bitrate: 192,
   url: 'https://icecast.omroep.nl/radio' + station.channel + '-bb-mp3',
   history: 'https://icecast.omroep.nl/radio' + station.channel + '-sb-mp3',
   tracks: 'https://www.' + station.host + '.nl/api/tracks',
   guide: 'https://www.' + station.host + '.nl/api/broadcasts',
-} : station)
+} : {
+  ...station, bitrate: 128,
+  url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/' + station.mount + '.mp3',
+})
 
 const amsterdam = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit',

@@ -128,20 +128,33 @@ internal class SpotifySelection(private val classical: Boolean, private val rank
         // working queue command and the service's style and year together,
         // including after Spotify has declined direct playback by id.
         val searched = found.associateBy { it.uri }
-        val known = available.filter { it.durationMs > 0 }.associateBy { it.uri }
-        val choices = available.distinctBy { it.uri }.map { item ->
+        val sources = available.groupBy { it.uri }
+        val choices = sources.values.map { entries ->
+            val item = entries.first()
             val recording = catalogue[item.uri] ?: searched[item.uri] ?: item
             val duration = item.durationMs.takeIf { it > 0 } ?: lengths[item.uri]
-                ?: recording.durationMs.takeIf { it > 0 } ?: known[item.uri]?.durationMs ?: 0
+                ?: recording.durationMs.takeIf { it > 0 } ?: entries.lastOrNull { it.durationMs > 0 }?.durationMs ?: 0
             recording.copy(queueId = item.queueId, durationMs = duration)
         }.filter { song ->
             (song.style.isBlank() || song.style.equals("classical", true) == classical) &&
                 (current == null || !song.matches(current)) &&
                 recent.none { it.spotifyUri == song.uri || it.artist.equals(song.artist, true) &&
                     it.title.substringBefore(" - ").equals(song.title.substringBefore(" - "), true) }
-        }.toTypedArray()
+        }
         if (choices.isEmpty()) return emptyList()
-        val eligible = rank(choices).map { choices[it] }
+        // A guest may appear only in the queue or only in the search
+        // result. Check all credits with the same rules, then keep one pick.
+        val otherCredits = choices.flatMap { song ->
+            sources.getValue(song.uri).mapNotNull { entry ->
+                if (entry.artist == song.artist && entry.title == song.title) null
+                else song.copy(artist = entry.artist, title = entry.title)
+            }
+        }
+        val order = rank((choices + otherCredits).toTypedArray())
+        val blocked = otherCredits.mapIndexedNotNull { index, song ->
+            if (choices.size + index !in order) song.uri else null
+        }.toSet()
+        val eligible = order.filter { it < choices.size && choices[it].uri !in blocked }.map { choices[it] }
         val fresh = eligible.filterNot { it.uri in played }
         if (fresh.isNotEmpty()) return fresh
         // A direct selection can be refused, leaving only a short queue.

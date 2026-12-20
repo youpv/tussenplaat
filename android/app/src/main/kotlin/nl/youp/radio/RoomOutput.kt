@@ -29,38 +29,53 @@ internal class RoomOutput(
     private val context: Context,
     private val changed: () -> Unit,
     private val failure: (String) -> Unit,
-    private val search: () -> List<RoomTarget> = RoomDiscovery(context)::search,
+    private val search: ((RoomTarget) -> Unit) -> Int = RoomDiscovery(context)::search,
     private val identify: (RoomTarget.Cast) -> String = RoomIdentity::identify,
+    levelChanged: () -> Unit = changed,
 ) {
     companion object {
         const val NAME = "room.name"
         const val READY = "room.ready"
         const val ERROR = "room.error"
+        const val DIGITAL = "room.digital"
         const val SCAN = "scan"
+        const val MORE = "more"
+        const val CANCEL = "cancel"
         const val CHECK = "check"
         const val SELECT = "select"
+        const val ASK_TIMING = "room.askTiming"
+        const val AFTER_SONG = "room.afterSong"
+        const val CAST_NOW = "castNow"
         const val STOP = "stop"
     }
 
     private val main = Handler(Looper.getMainLooper())
     private val network = Executors.newSingleThreadExecutor()
+    val volume = RoomVolumeControl(network, levelChanged)
     private val saved = context.getSharedPreferences("room_receivers", Context.MODE_PRIVATE)
     private var released = false
     private var generation = 0
-    private var found = emptyMap<String, RoomTarget>()
+    private val found = linkedMapOf<String, RoomTarget>()
+    private var scanning: java.util.concurrent.Future<*>? = null
+    private var waiting: SettableFuture<SessionResult>? = null
+    private var issue = 0
     private var inspected: Pair<String, String>? = null
     private var pin: String? = null
     @Volatile private var selected: RoomTarget? = null
     @Volatile var link: RoomLink? = null
         private set
     val active: Boolean get() = selected != null
+    var waitingForSpotify = false
+        private set
     private var ready = false
     private var message = ""
 
     fun writeTo(extras: Bundle) {
         extras.putString(NAME, selected?.name.orEmpty())
         extras.putBoolean(READY, ready)
+        extras.putBoolean(AFTER_SONG, waitingForSpotify)
         extras.putString(ERROR, message)
+        extras.putBoolean(DIGITAL, volume.digital)
     }
 
     private fun async(job: () -> (() -> Bundle)): ListenableFuture<SessionResult> {
@@ -85,23 +100,80 @@ internal class RoomOutput(
 
     fun scan(): ListenableFuture<SessionResult> {
         if (!context.canUseRoom()) return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
-        found = emptyMap()
+        cancelSearch()
+        found.clear()
         inspected = null
         message = ""
-        return async {
-            val devices = search().take(48).associateBy { UUID.randomUUID().toString() }
-            val result = Bundle().apply {
-                putStringArrayList("ids", ArrayList(devices.keys))
-                devices.forEach { (id, device) ->
-                    putString(id, device.name + "\n" + device.kind + " · " + device.address.hostAddress)
-                    putBoolean("cast.$id", device is RoomTarget.Cast)
+        issue = 0
+        val serial = ++generation
+        scanning = network.submit {
+            val result = try {
+                search { device ->
+                    main.post {
+                        if (serial != generation || scanning == null || found.size >= 48) return@post
+                        if (found.values.none { existing -> existing.sameReceiver(device) }) {
+                            found[UUID.randomUUID().toString()] = device
+                            deliver()
+                        }
+                    }
                 }
+            } catch (_: InterruptedException) {
+                return@submit
+            } catch (_: SecurityException) {
+                R.string.room_permission
+            } catch (_: Exception) {
+                R.string.room_search_failed
             }
-            return@async { found = devices; result }
+            main.post {
+                if (serial != generation || scanning == null) return@post
+                scanning = null
+                issue = result
+                deliver()
+            }
         }
+        return more(0)
+    }
+
+    private fun RoomTarget.sameReceiver(other: RoomTarget): Boolean {
+        // A speaker group and an individual Cast speaker can share an IP address.
+        if (this is RoomTarget.Cast && other is RoomTarget.Cast)
+            return id == other.id || (address == other.address && port == other.port)
+        return kind == other.kind && address == other.address
+    }
+
+    /** At most one outstanding request. Return as soon as something changes,
+     * without polling, reordering rows or exposing local devices to other apps. */
+    fun more(count: Int): ListenableFuture<SessionResult> {
+        val next = SettableFuture.create<SessionResult>()
+        waiting?.set(SessionResult(SessionError.ERROR_INVALID_STATE))
+        waiting = next
+        if (count != found.size || scanning == null) deliver()
+        return next
+    }
+
+    private fun deliver() {
+        val next = waiting ?: return
+        waiting = null
+        val data = Bundle().apply {
+            putStringArrayList("ids", ArrayList(found.keys))
+            putBoolean("scanning", scanning != null)
+            putInt("issue", issue)
+            found.forEach { (id, device) ->
+                putString(id, device.name + "\n" + device.kind)
+                putBoolean("cast.$id", device is RoomTarget.Cast)
+            }
+        }
+        next.set(SessionResult(SessionResult.RESULT_SUCCESS, data))
+    }
+
+    fun cancelSearch() {
+        scanning?.cancel(true)
+        scanning = null
+        deliver()
     }
 
     fun check(id: String): ListenableFuture<SessionResult> {
+        cancelSearch()
         val cast = found[id] as? RoomTarget.Cast
         if (cast == null || !context.canUseRoom())
             return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
@@ -118,7 +190,8 @@ internal class RoomOutput(
         }
     }
 
-    fun select(id: String, fingerprint: String?): Boolean {
+    fun select(id: String, fingerprint: String?, afterSong: Boolean = false): Boolean {
+        cancelSearch()
         val device = found[id] ?: return false
         if (!context.canUseRoom() || released) return false
         if (device is RoomTarget.Cast) {
@@ -127,6 +200,8 @@ internal class RoomOutput(
         }
         inspected = null
         pause()
+        volume.detach(reset = true)
+        waitingForSpotify = afterSong
         selected = device
         pin = fingerprint
         message = ""
@@ -134,24 +209,30 @@ internal class RoomOutput(
         return true
     }
 
-    fun resume(station: Station) {
-        if (message.isNotEmpty()) {
+    fun resume() {
+        if (waitingForSpotify || message.isNotEmpty()) {
+            waitingForSpotify = false
             message = ""
             changed()
         }
         val target = selected ?: return
         if (link != null) return
         val expected = pin
+        val title = context.applicationInfo.loadLabel(context.packageManager).toString()
         lateinit var current: RoomLink
         current = RoomLink(target.local, target.address, { url, lost ->
             when (target) {
-                is RoomTarget.Cast -> RoomCastSession.play(RoomIdentity.open(target, checkNotNull(expected)), url, station.name, lost)
-                is RoomTarget.Renderer -> target.device.play(url, station.name)
+                is RoomTarget.Cast -> RoomCastSession.play(RoomIdentity.open(target, checkNotNull(expected)), url, title, lost)
+                is RoomTarget.Renderer -> target.device.play(url, title)
             }
         }, ready = {
             main.post {
                 if (link === current && !released) {
                     ready = true
+                    volume.attach(when (target) {
+                        is RoomTarget.Cast -> current.volume
+                        is RoomTarget.Renderer -> target.device.volume
+                    })
                     changed()
                 }
             }
@@ -160,7 +241,10 @@ internal class RoomOutput(
                 if (link === current && !released) {
                     // Pause first: never start the phone loudspeaker on network loss.
                     failure(text)
-                    disconnect(text)
+                    // Retain the chosen room. A retry must never play through
+                    // the phone simply because the last connection failed.
+                    message = text
+                    changed()
                 }
             }
         })
@@ -171,6 +255,7 @@ internal class RoomOutput(
 
     fun pause() {
         val old = link
+        volume.detach()
         link = null
         ready = false
         old?.close()
@@ -180,6 +265,8 @@ internal class RoomOutput(
     fun disconnect(text: String = "") {
         pause()
         selected = null
+        waitingForSpotify = false
+        volume.detach(reset = true)
         pin = null
         message = text
         if (!released) changed()
@@ -187,8 +274,9 @@ internal class RoomOutput(
 
     fun release() {
         released = true
+        cancelSearch()
         disconnect()
         network.shutdownNow()
-        found = emptyMap()
+        found.clear()
     }
 }

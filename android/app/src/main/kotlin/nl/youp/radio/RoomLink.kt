@@ -31,6 +31,7 @@ internal class RoomLink(
     @Volatile private var relay: RoomRelay? = null
     @Volatile private var accepted = false
     @Volatile private var control: AutoCloseable? = null
+    val volume: RoomVolume? get() = control as? RoomVolume
     val canWrite: Boolean get() = !closed.get() && relay?.connected == true
 
     fun start() {
@@ -43,10 +44,18 @@ internal class RoomLink(
                         startReceiver(server.url)
                         var lastActive = System.nanoTime()
                         var started = false
+                        // A receiver expects continuous AAC even while a new
+                        // station fills its first buffer. Never advance the
+                        // radio or a replacement track to fill a network gap.
+                        val silence = ShortArray(96 * 60)
                         while (!closed.get()) {
                             if (server.connected) {
                                 lastActive = System.nanoTime()
-                                val audio = queue.poll(100, TimeUnit.MILLISECONDS) ?: continue
+                                val audio = queue.poll(60, TimeUnit.MILLISECONDS)
+                                if (audio == null) {
+                                    if (!closed.get() && server.connected) output.write(silence, 1f)
+                                    continue
+                                }
                                 output.write(audio.samples, audio.gain)
                                 if (accepted && !started) {
                                     started = true
@@ -80,8 +89,10 @@ internal class RoomLink(
                     }
                 }
                 session.close()
-            } catch (_: Exception) {
-                fail("Het afspelen op dit apparaat is mislukt.")
+            } catch (error: Exception) {
+                if (!closed.get()) android.util.Log.w("Radio", "Ontvanger starten: ${error.javaClass.simpleName}")
+                fail(if (error is RoomCastSession.Failure) error.message!!
+                    else "De ontvanger reageert niet. Tik op afspelen om het opnieuw te proberen.")
             }
         }
     }

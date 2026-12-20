@@ -26,6 +26,7 @@ internal data class Station(
     val guide: Guide? = null,
     val autoAds: Boolean = true,
     val newsAndTalk: Boolean = true,
+    val tritonMount: String? = null,
 ) {
     fun item() = MediaItem.Builder().setMediaId(id).setUri(stream).setMediaMetadata(
         MediaMetadata.Builder().setTitle(name).setIsBrowsable(false).setIsPlayable(true)
@@ -59,8 +60,11 @@ internal val stations = listOf(
         setOf("klassiek", "npo klassiek", "radio 4", "radio vier", "npo radio vier", "npo radio 4", "npo 4"),
         historyStream = "https://icecast.omroep.nl/radio4-sb-mp3", newsAndTalk = false),
     Station("radio10", "Radio 10", "https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3",
-        "https://www.radio10.nl/playlist/radio-10", ::radio10Tracks, R.drawable.ic_station_10,
-        setOf("radio tien", "10", "tien"), newsAndTalk = false),
+        "https://www.radio10.nl/playlist/radio-10", ::talpaTracks, R.drawable.ic_station_10,
+        setOf("radio tien", "10", "tien"), newsAndTalk = false, tritonMount = "RADIO10"),
+    Station("sky", "Sky Radio", "https://playerservices.streamtheworld.com/api/livestream-redirect/SKYRADIO.mp3",
+        "https://www.skyradio.nl/playlist/sky-radio", ::talpaTracks, R.drawable.ic_station_sky,
+        setOf("skyradio", "sky radio 101", "sky radio 101 fm", "sky 101 fm"), newsAndTalk = false, tritonMount = "SKYRADIO"),
 )
 
 internal fun stationForSearch(query: String): Station? {
@@ -91,9 +95,9 @@ internal fun npoTracks(json: String): List<BroadcastTrack> {
     }.sortedBy { it.startMs }
 }
 
-// Radio 10 publishes UTC starts interleaved with show headers, without a track duration.
+// Radio 10 and Sky Radio publish UTC starts interleaved with show headers, without a track duration.
 // Never turn a gap in that list (e.g. news) into a made-up song ending.
-internal fun radio10Tracks(page: String): List<BroadcastTrack> {
+internal fun talpaTracks(page: String): List<BroadcastTrack> {
     val batches = nextPageProps(page).getJSONArray("initialPlaylist")
     return buildList {
         for (i in 0 until minOf(3, batches.length())) {

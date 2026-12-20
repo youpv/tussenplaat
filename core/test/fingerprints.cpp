@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
         CHECK(start > rate && length > 0 && length % window == 0);
         Frame first = start;
         Samples pcm;
-        if (row[3] == "538" || row[3] == "radio10") {
+        if (row[3] == "538" || row[3] == "radio10" || row[3] == "sky") {
             // The comparison stream is 44.1 kHz. Decode from the beginning
             // to preserve its fractional resampling phase.
             SongReader source({{}, argv[2], start + length, 1});
