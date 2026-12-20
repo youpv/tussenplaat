@@ -94,6 +94,16 @@ Op [Radio 5](https://icecast.omroep.nl/radio5-bb-mp3) hoorde ik na *Heaven Must 
 
 Voor handmatig overslaan op deze twee zenders kijkt Radio bij een programmanaam terug naar het begin van de aaneengesloten spraak. De teruggaande mix begint 5,5 s vóór de eerste sterke score. Op Klassiek mag ook minstens vijf seconden aanhoudende spraak in de laatste minuut van een bevestigde compositie de terugkeer inluiden. De opname van *Winterdromen* liet het omgekeerde zien. Eén titel kan [ruim 43 minuten](https://www.npoklassiek.nl/api/tracks) beslaan, van 15:31:24 tot 16:14:28. Een grens van tien minuten zou dan een geldige eindtijd weggooien.
 
+## Radio 10 in de browser, nacht van 19 op 20 december
+
+De browser kreeg via de publieke stream na 32.768 bytes een gesloten verbinding. Met het open bereik `Range: bytes=0-` bleef de audio doorlopen. Muziektitels kwamen via het [aparte kanaal van Triton](https://help.tritondigital.com/docs/sideband-metadata). De speler plaatst elke titel op de audioklok van die verbinding. De [17 ontvangen titels](data/radio10-sideband.tsv) tonen hoe groot het verschil met de ontvangsttijd kan zijn. Bij *Don’t Fear the Reaper* wees de eerste titel naar 0 s, terwijl al 480.000 bytes (30 s) waren ontvangen.
+
+Om 00:59:18 kwam *What Have I Done to Deserve This* binnen. Op 1.336 s in de eerste nachtopname hoorde ik de begroeting van de nieuwslezer. Om 01:05:11 kwam Douwe Bob binnen op de parallelle verbinding. De dubbeltoon ontbrak rond het nieuws. Rond half twee liep *When Love Takes Over* door. Op 1.476 s in de tweede opname is de zang goed hoorbaar. Geen van beide kloktijden is dus op zichzelf een reclamesignaal.
+
+Op de drie eerder beluisterde reclameblokken maten we aan de randen 1,000 en 0,647, 0,687 en 0,753, 0,661 en 0,744. In de [nachtopnamen en de parallelle controle](data/radio10-night.sha256) kwam geen piek boven 0,35 uit. Zonder de lege ICY-velden gebruikt de speler daarom 0,60 als ondergrens. Hij verwacht een voorgaande muziektitel of een bevestigde uitgang in de laatste drie minuten. Zo valt ook het tweede blok na 124,05 s nieuws en verkeer binnen de marge. Een losse uitgang bij afstemmen midden in de reclame mag geen nieuw blok openen.
+
+In de [browserproef](../desktop/tests/radio10.mjs) gebruiken de middagopnamen alleen de niet-lege muziektitels op hun oorspronkelijke tijdstippen. De nachtopnamen gebruiken de echte Triton-berichten. Alle drie de gemeten blokken werden overgeslagen en de twee nachtopnamen bleven intact. De drie blokken dienden ook voor de afstelling. Een onafhankelijke meting op een volgend reclameblok blijft nodig.
+
 ## Vergelijking
 
 Ook [Sky Radio](https://playerservices.streamtheworld.com/api/livestream-redirect/SKYRADIO.mp3) en 538 gaven de spots door. De synthjingle van Sky vóór Veneta om 08:24:37 keerde na Hadestown om 08:30:38 terug (0,914 over 0,8 s). Op 538 volgden na nieuws en weer rond 09:02:48 onder meer Cewe en Albert Heijn. Beide zenders hebben eigen herkenningsgeluiden nodig.

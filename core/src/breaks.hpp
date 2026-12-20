@@ -48,6 +48,7 @@ class Detector {
 public:
     explicit Detector(Breaks& target) : breaks(target) {}
     virtual ~Detector() = default;
+    virtual void connect(bool /* hasIcy */) {}
     virtual void title(Frame, std::string_view) {}
     virtual void observe(Signal signal, bool programme) = 0;
     virtual const StationProfile& profile() const = 0;

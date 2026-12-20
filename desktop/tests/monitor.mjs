@@ -1,0 +1,47 @@
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import RadioEngine from '../site/engine.js'
+
+const songs = JSON.parse(readFileSync('build/web/library.json'))
+const media = new Map(songs.map(t => [t.file, readFileSync('assets/music/' + t.file)]))
+
+// Test the PCM that goes to the worklet. A jump is legal only inside
+// a rejoin fade. Track both songs independently during overlaps.
+export async function playing(station) {
+  const skips = []
+  let cursor = null, completed = 0, starts = 0, position = 0, next = 0
+  function trace(stage, radioAt, frames, songAt, length, incomingAt, incomingLength, progress) {
+    if (radioAt >= 0) {
+      if (cursor === null) assert.ok(radioAt < 4800, 'start on the first MP3 frames')
+      else if (cursor !== radioAt) {
+        assert.equal(stage, 4, 'only a return fade can advance the station')
+        assert.equal(progress, 0)
+        assert.ok(radioAt > cursor)
+        skips.push([cursor, radioAt])
+      }
+      cursor = radioAt + frames
+    }
+    if (songAt >= 0) {
+      assert.equal(songAt, position)
+      if (songAt === 0) starts++
+      position += frames
+      if (incomingAt >= 0) {
+        assert.ok(incomingAt + frames < incomingLength)
+        assert.equal(incomingAt, next)
+        if (!incomingAt) starts++
+        next += frames
+      }
+      if (position === length) {
+        assert.ok(stage === 3 || stage === 4)
+        completed++
+        position = next
+        next = 0
+      }
+    }
+  }
+  const engine = await RadioEngine.create(readFileSync('build/web/radio.wasm'), media, trace)
+  engine.start(station)
+  engine.configure({})
+  for (const item of songs) engine.add(item)
+  return { engine, skips, get starts() { return starts }, get completed() { return completed } }
+}

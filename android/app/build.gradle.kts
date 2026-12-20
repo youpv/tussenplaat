@@ -10,8 +10,8 @@ android {
         applicationId = "nl.youp.radio"
         minSdk = 28
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     externalNativeBuild {
@@ -21,6 +21,9 @@ android {
         }
     }
     sourceSets["main"].assets.directories.add("../../assets/music")
+    if (providers.gradleProperty("radioReplay").isPresent) {
+        sourceSets["test"].kotlin.srcDir("src/replay/kotlin")
+    }
     testOptions.unitTests.isIncludeAndroidResources = true
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

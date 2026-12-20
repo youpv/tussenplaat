@@ -99,6 +99,18 @@ static void titles() {
     overlap.playlist({"Miss Montreal", "Being Alone At Christmas", "", 391000, 566000});
     CHECK(overlap.at(410*rate, 410000).track.title == "Disappear");
     CHECK(overlap.at(500*rate, 500000).speechSlot);
+    // Radio 10, 02:06:32 CET. The next playlist entry arrived five
+    // seconds before its audio cue. A retired title must stay retired.
+    Broadcast ten("Radio 10");
+    ten.playlist({"Neil Young", "Heart Of Gold", "", 0, 183000});
+    ten.title(3*rate, "Neil Young - Heart Of Gold", 3000);
+    CHECK(ten.at(150*rate, 150000).track.artist == "Neil Young");
+    CHECK(ten.at(205*rate, 205000).speechSlot);
+    ten.playlist({"Madonna", "Hung Up", "", 305000, 545000});
+    CHECK(ten.at(306*rate, 306000).speechSlot);
+    ten.title(310*rate, "Madonna - Hung Up", 310000);
+    CHECK(ten.at(311*rate, 311000).track.artist == "Madonna");
+
     Broadcast join("NPO Radio 2");
     join.title(0, "Miss Montreal - Being alone at Christmas", 283000);
     join.playlist(inxs);

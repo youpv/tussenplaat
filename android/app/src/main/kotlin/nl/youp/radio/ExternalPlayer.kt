@@ -41,11 +41,12 @@ interface ExternalPlayer {
         const val SPOTIFY_TAIL_MS = 3_000L
 
         /** Productie: alleen [SPOTIFY_PACKAGE], gevonden via [ExternalSessionAccess]. */
-        fun spotify(context: Context, listener: ExternalListener): ExternalPlayer = spotify(context, listener, null)
+        fun spotify(context: Context, listener: ExternalListener): ExternalPlayer = spotify(context, listener, null, null)
 
-        internal fun spotify(context: Context, listener: ExternalListener, select: ((ExternalTrack?, List<SpotifyChoice>) -> SpotifyChoice?)?): ExternalPlayer =
+        internal fun spotify(context: Context, listener: ExternalListener, discover: (() -> List<SpotifyChoice>)?,
+                             select: ((ExternalTrack?, List<SpotifyChoice>) -> SpotifyChoice?)?): ExternalPlayer =
             ExternalSession(ExternalSpotifySource(context.applicationContext), ExternalMainClock(), listener,
-                endLeadMs = SPOTIFY_TAIL_MS, select = select)
+                endLeadMs = SPOTIFY_TAIL_MS, select = select, discover = discover)
 
         /**
          * Debug/test vanuit eigen code: bedient alleen een controller van een eigen [android.media.session.MediaSession]
@@ -126,14 +127,18 @@ enum class ExternalPauseCause {
     EXTERNAL,
 }
 
+enum class ExternalPick { DISCOVERY, QUEUE }
+
 sealed interface ExternalEvent {
     val requestId: Long
 
     /** PLAYING bevestigd. [fromStart]: positie stond bij bevestiging binnen de eerste seconden. */
-    data class Started(override val requestId: Long, val track: ExternalTrack, val fromStart: Boolean) : ExternalEvent
+    data class Started(override val requestId: Long, val track: ExternalTrack, val fromStart: Boolean,
+                       val pick: ExternalPick? = null) : ExternalEvent
 
     /** Andere metadata, ook bij een volgende keuze binnen hetzelfde verzoek. */
-    data class Metadata(override val requestId: Long, val track: ExternalTrack) : ExternalEvent
+    data class Metadata(override val requestId: Long, val track: ExternalTrack,
+                        val pick: ExternalPick? = null) : ExternalEvent
 
     data class Paused(override val requestId: Long, val cause: ExternalPauseCause) : ExternalEvent
 

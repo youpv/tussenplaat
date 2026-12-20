@@ -19,6 +19,7 @@ struct Snapshot {
     // The filler is the listener's own music app. Artist, title and times are
     // then empty: the adapter already has them from that app.
     bool external = false;
+    int64_t utcMs = 0;
 };
 
 struct Metadata {
@@ -132,9 +133,12 @@ public:
     ~Engine();
     void configure(Options options);
     void programmes(std::vector<Show> ignored);
+    void avoid(std::vector<Track> songs);
     void connect(int icyInterval);
     void history(Bytes mp3);
     void feed(Bytes data, int64_t receivedAtMs, bool eof = false);
+    // Out-of-band title from the same stream, relative to the write head.
+    void streamTitle(std::string title, int behindMs);
     void metadata(Metadata track);
     void add(Song song);
     int render(std::span<Stereo> out);

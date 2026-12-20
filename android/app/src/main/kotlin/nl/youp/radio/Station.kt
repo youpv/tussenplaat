@@ -38,6 +38,7 @@ internal data class Station(
 internal data class BroadcastTrack(
     val artist: String, val title: String, val artwork: String,
     val startMs: Long, val endMs: Long,
+    val spotifyUri: String? = null,
 )
 
 internal val stations = listOf(
@@ -74,7 +75,7 @@ internal fun npoTracks(json: String): List<BroadcastTrack> {
     }.getOrDefault(0)
     val data = JSONObject(json).getJSONArray("data")
     return buildList {
-        for (i in 0 until minOf(12, data.length())) {
+        for (i in 0 until minOf(50, data.length())) {
             val row = data.optJSONObject(i) ?: continue
             val artist = row.optString("artist").takeUnless { row.isNull("artist") || it.isBlank() }
                 .orEmpty().ifBlank { row.optString("composer_name", "") }.trim().take(180)
@@ -84,7 +85,8 @@ internal fun npoTracks(json: String): List<BroadcastTrack> {
             val url = row.optString("image_url_400x400")
             add(BroadcastTrack(artist, title,
                 url.takeIf { it.startsWith("https://npo-artistdb.b-cdn.net/") } ?: "",
-                start, timestamp(row.optString("enddatetime"))))
+                start, timestamp(row.optString("enddatetime")),
+                SpotifyChoice.fromLink(row.optString("spotify_url"))))
         }
     }.sortedBy { it.startMs }
 }
@@ -115,7 +117,7 @@ internal fun connection(url: String): HttpURLConnection = (URL(url).openConnecti
     connectTimeout = 8_000
     readTimeout = 12_000
     useCaches = false
-    setRequestProperty("User-Agent", "Radio/0.4 (Android)")
+    setRequestProperty("User-Agent", "Radio/0.5 (Android)")
 }
 
 internal val Context.settings: SharedPreferences
@@ -133,6 +135,19 @@ internal data class Options(
 }
 
 internal fun duration(ms: Int) = String.format(Locale.ROOT, "%d:%02d", ms / 60_000, ms / 1000 % 60)
+
+// Keep the full credit for selection and skip rules. A classical track
+// can have a complete orchestra roster where the car shows one line.
+internal fun Station.artistLabel(artist: String): String {
+    if (id != "klassiek" || "]," !in artist) return artist
+    val credits = artist.split("],")
+    if (credits.size < 3) return artist.replace("],", "], ")
+    return credits.take(2).joinToString(", ", postfix = " e.a.") { credit ->
+        val name = credit.substringBefore(" [").trim()
+        val pair = name.split(", ")
+        if (pair.size == 2) pair.asReversed().joinToString(" ") else name
+    }
+}
 
 internal data class NowPlaying(
     val artist: String = "",

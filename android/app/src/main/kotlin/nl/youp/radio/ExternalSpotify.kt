@@ -85,6 +85,7 @@ internal class ExternalControllerPort(private val controller: MediaController, p
             canPause = has(PlaybackState.ACTION_PAUSE) || has(PlaybackState.ACTION_PLAY_PAUSE),
             canSeek = has(PlaybackState.ACTION_SEEK_TO),
             canNext = has(PlaybackState.ACTION_SKIP_TO_NEXT),
+            canPlayId = has(PlaybackState.ACTION_PLAY_FROM_MEDIA_ID),
             track = track(controller.metadata),
         )
     }
@@ -107,7 +108,8 @@ internal class ExternalControllerPort(private val controller: MediaController, p
     }
 
     override fun playTrack(choice: SpotifyChoice) {
-        controller.transportControls.skipToQueueItem(choice.queueId)
+        if (choice.queueId >= 0) controller.transportControls.skipToQueueItem(choice.queueId)
+        else controller.transportControls.playFromMediaId(choice.uri, null)
     }
     override fun next() = controller.transportControls.skipToNext()
     override fun pause() = controller.transportControls.pause()

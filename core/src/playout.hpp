@@ -18,6 +18,8 @@ public:
     int render(std::span<Stereo> out);
     void configure(Options options);
     void programmes(std::vector<Show> ignored);
+    void avoid(std::vector<Track> tracks) { library.avoid(std::move(tracks)); titlesChanged(); }
+    void titlesChanged();
     void add(Song song) { library.add(std::move(song)); }
     void skip();
     void live();
@@ -55,6 +57,11 @@ private:
         Break interval{Content::show, 0, 0};
     };
     std::vector<Selection> shows;
+    struct Omitted {
+        Frame title;
+        Break interval;
+    };
+    std::vector<Omitted> omitted;
     // What is left of the radio song the listener skipped, measured from the
     // position and time of the button. end stays open until it is known.
     Break skipped{Content::manual, 0, 0};
@@ -76,7 +83,7 @@ private:
     Frame lead() const { return options.lookahead * rate; }
     Frame edge() const { return std::max<Frame>(0, stream.head() - lead()); }
     void alignShows();
-    std::optional<Frame> songEnd(Frame at, int64_t utcMs, Frame from) const;
+    std::optional<Frame> songEnd(Frame at, int64_t utcMs, Frame from, Frame* opening = nullptr) const;
     const Break* next(Frame at) const;
     Frame landing(const Break*& block) const;
     bool resume();

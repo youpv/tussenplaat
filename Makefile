@@ -98,3 +98,65 @@ verify-capture: build/fingerprints build/measure build/profile
 	cmp build/signals.tsv docs/data/signals.tsv
 	python3 tools/history.py --check-tempo --out build/history.tsv
 	cmp build/history.tsv docs/data/history.tsv
+
+# Portable browser build. Only the producer needs the NDK. Listening requires
+# a browser with WebAssembly and Web Audio on Windows or Linux.
+WEB_CORE = $(patsubst core/src/%.cpp,build/wasm/%.o,$(wildcard core/src/*.cpp))
+WEB_OBJECTS = $(WEB_CORE) build/wasm/bridge.o build/wasm/runtime.o
+
+build/wasm/%.o: core/src/%.cpp desktop/wasm/compile.sh
+	@mkdir -p $(@D)
+	sh desktop/wasm/compile.sh -MMD -MP -c $< -o $@
+
+build/wasm/%.o: desktop/wasm/%.cpp desktop/wasm/compile.sh
+	@mkdir -p $(@D)
+	sh desktop/wasm/compile.sh -MMD -MP -c $< -o $@
+
+-include $(WEB_OBJECTS:.o=.d)
+
+build/web/radio.wasm: $(WEB_OBJECTS)
+	@mkdir -p $(@D)
+	sh desktop/wasm/compile.sh -Wl,--no-entry,--export-memory,--allow-undefined,--strip-all,--max-memory=268435456,-z,stack-size=1048576 $(WEB_OBJECTS) -o $@
+
+build/web/library.json: build/web/radio.wasm desktop/catalogue.mjs desktop/site/engine.js assets/music/catalog.tsv $(wildcard assets/music/*.mp3)
+	node desktop/catalogue.mjs
+
+.PHONY: replay-web
+replay-web: build/web/library.json
+	sha256sum -c docs/data/radio10-night.sha256
+	node desktop/tests/replay.mjs
+	node desktop/tests/replay.mjs --show
+	node desktop/tests/radio10.mjs
+
+.PHONY: web web-test
+web: build/Radio.html build/web/index.html
+
+build/Radio.html build/web/index.html &: build/web/library.json desktop/build.mjs $(wildcard desktop/site/*) android/app/src/main/res/values/programmes.xml assets/music/spotify.tsv assets/music/CREDITS.txt core/vendor/minimp3/LICENSE
+	node desktop/build.mjs
+
+web-test: web
+	node --test desktop/tests/*.test.mjs
+	NODE_PATH="$${NODE_PATH:-$$HOME/.cache/ui-qa/node_modules}" node desktop/tests/browser.cjs
+
+.PHONY: receiver-test
+receiver-test:
+	python3 tools/receiver_check.py
+
+# The private capture is optional. Run the APK's Kotlin → JNI boundary on
+# Linux with the exact same sources and without installing anything on a phone.
+HOST_JDK ?= $(shell dirname $$(dirname $$(readlink -f $$(command -v javac))))
+HOST_CPP := $(patsubst build/%.o,build/jvm/%.o,$(CORE))
+build/jvm/%.o: core/src/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) -fPIC -MMD -MP -c $< -o $@
+
+-include $(HOST_CPP:.o=.d)
+
+build/jvm/libradio.so: $(HOST_CPP) android/app/src/main/cpp/bridge.cpp core/src/engine.hpp
+	$(CXX) $(CXXFLAGS) -shared -fPIC -I$(HOST_JDK)/include -I$(HOST_JDK)/include/linux $(HOST_CPP) android/app/src/main/cpp/bridge.cpp -o $@
+
+.PHONY: replay-android
+replay-android: build/jvm/libradio.so
+	test -s captures/replay/npo2.mp3
+	cd android && LD_LIBRARY_PATH="$(CURDIR)/build/jvm$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}" ./gradlew --no-daemon --offline -Pandroid.builder.sdkDownload=false -PradioReplay :app:testDebugUnitTest --rerun --tests nl.youp.radio.NativeReplayTest
+	@grep 'NPO replay' android/app/build/test-results/testDebugUnitTest/TEST-nl.youp.radio.NativeReplayTest.xml

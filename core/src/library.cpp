@@ -28,11 +28,27 @@ void Library::add(Song song) {
         songs.push_back(std::move(song));
 }
 
+void Library::avoid(std::vector<Track> songs) {
+    rules.clear();
+    for (const auto& track : songs) {
+        auto artist = key(track.artist), title = key(track.title);
+        if (!artist.empty() && !title.empty()) rules.emplace_back(std::move(artist), std::move(title));
+    }
+    std::sort(rules.begin(), rules.end());
+}
+
+bool Library::avoids(std::string_view artist, std::string_view title) const {
+    // Match both fields in full. A cover version or a longer title with
+    // the same prefix must remain eligible.
+    return !rules.empty() && std::binary_search(rules.begin(), rules.end(), std::pair{key(artist), key(title)});
+}
+
 const Song* Library::select(Vibe recent, Frame target, bool extended) const {
     const Song* best = nullptr;
     float minimum = std::numeric_limits<float>::infinity();
     int bestRotation = -1;
     for (const auto& song : songs) {
+        if (avoids(song.track.artist, song.track.title)) continue;
         const auto& v = song.track.vibe;
         float cost = fit(v, recent);
         const auto played = std::find(history.begin(), history.end(), song.path);

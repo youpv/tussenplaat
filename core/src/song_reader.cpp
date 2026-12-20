@@ -5,7 +5,7 @@
 
 namespace radio {
 
-SongReader::SongReader(const Song& file) : song(file), input(song.path, std::ios::binary) {}
+SongReader::SongReader(const Song& file) : song(file), input(song.path) {}
 
 size_t SongReader::read(std::span<Stereo> out) {
     size_t written = 0;
@@ -13,8 +13,8 @@ size_t SongReader::read(std::span<Stereo> out) {
         if (offset == pcm.size()) {
             if (!input) break;
             std::array<uint8_t, 16384> data;
-            input.read(reinterpret_cast<char*>(data.data()), data.size());
-            pcm = decoder.decode({data.data(), size_t(input.gcount())}, input.eof());
+            const auto packet = input.read(data);
+            pcm = decoder.decode(packet, input.eof());
             offset = 0;
             if (pcm.empty()) continue;
         }

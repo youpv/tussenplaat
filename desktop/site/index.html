@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="nl" data-theme="auto" data-station="npo2">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f6f5f0">
+  <title>Radio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23b51635'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='white' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='white'/%3E%3C/svg%3E">
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="currentColor"/><circle cx="20" cy="20" r="7" fill="var(--ground)"/><circle cx="20" cy="20" r="2"/><path d="M5 19a15 15 0 0 1 14-14M35 21a15 15 0 0 1-14 14" stroke="var(--ground)" stroke-width="2.1" fill="none"/></svg>Radio</h1>
+      <nav aria-label="Speler">
+        <button data-open="collection" aria-label="Mijn muziek" title="Mijn muziek" class="nav"><i data-icon="collection"></i><span>Mijn muziek</span></button>
+        <button data-open="sleep" aria-label="Slaaptimer" title="Slaaptimer" id="timer" class="nav"><i data-icon="moon"></i><span id="time-left">Slaaptimer</span></button>
+        <button id="mini" aria-label="Minispeler" title="Minispeler" class="icon" hidden><i data-icon="mini"></i></button>
+        <button data-open="settings" aria-label="Instellingen" title="Instellingen" class="icon"><i data-icon="sliders"></i></button>
+      </nav>
+    </header>
+    <noscript>Schakel JavaScript in om naar de radio te luisteren.</noscript>
+    <main>
+      <section id="deck" aria-label="Radiospeler">
+        <div id="art" aria-hidden="true">
+          <div class="record"><div class="label"></div></div>
+          <div id="sleeve"><div id="print"></div><img id="cover" alt="" referrerpolicy="no-referrer" hidden></div>
+        </div>
+        <div class="player">
+          <div class="source"><span id="on-air"><span id="led"></span><span id="broadcast">Op de radio</span></span><span class="source-name" id="station">NPO Radio 2</span></div>
+          <div class="now" aria-live="polite" aria-atomic="true">
+            <h2 id="title">NPO Radio 2</h2>
+            <p id="artist"></p>
+          </div>
+          <div class="tuner">
+            <div class="scale" aria-hidden="true"><div id="needle"></div></div>
+            <div class="ruler"><span id="status">Reclamefilter aan</span><button id="live" disabled title="Naar live (L)"><i data-icon="live"></i><span id="behind">Live</span></button></div>
+          </div>
+          <div class="transport">
+            <button id="play" class="play" aria-label="Afspelen" title="Afspelen (spatie)"><i data-icon="play"></i></button>
+            <button id="skip" class="skip" aria-label="Nummer overslaan" title="Nummer overslaan (S)" disabled><i data-icon="skip"></i><span>Overslaan</span></button>
+            <button id="save" class="icon" aria-label="Nummer bewaren" title="Nummer bewaren (B)" aria-pressed="false" disabled><i data-icon="heart"></i></button>
+            <div class="volume">
+              <button id="mute" class="icon" aria-label="Geluid uit" title="Geluid uit (M)"><i data-icon="volume"></i></button>
+              <input aria-label="Volume" id="level" type="range" min="0" max="100" step="1" value="80">
+            </div>
+            <button id="output" class="icon" aria-label="Geluidsuitvoer" title="Geluidsuitvoer" data-open="devices"><i data-icon="output"></i></button>
+          </div>
+        </div>
+      </section>
+      <section id="presets" aria-labelledby="stations-heading">
+        <div class="section-head">
+          <h2 id="stations-heading">Zenders</h2>
+          <button id="recent" class="small"><i data-icon="history"></i>Luistergeschiedenis</button>
+        </div>
+        <div id="stations"></div>
+      </section>
+    </main>
+    <footer><button id="filters" class="small" data-open="settings"><i data-icon="filter"></i><span>Reclamefilter aan</span></button>
+      <span class="quality" id="quality"></span>
+      <button class="small" data-open="keys"><i data-icon="keys"></i>Sneltoetsen</button>
+    </footer>
+  </div>
+
+  <dialog id="sleep" aria-labelledby="sleep-heading">
+    <h2 id="sleep-heading">Slaaptimer</h2>
+    <p id="sleep-state" role="status">De radio staat aan tot je hem zelf pauzeert.</p>
+    <div id="durations"></div>
+    <form class="custom" id="custom">
+      <label for="minutes">Eigen duur in minuten</label>
+      <div><input id="minutes" type="number" inputmode="numeric" min="1" max="720" value="45" required><button class="primary">Start timer</button></div>
+    </form>
+    <button id="cancel" class="link" hidden>Timer uitzetten</button>
+    <p class="note">Geeft de zender geen nieuw nummer door? Dan stopt ‘Na dit nummer’ na 15 minuten.</p>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-heading">
+    <h2 id="settings-heading">Instellingen</h2>
+    <h3>Overslaan</h3>
+    <label class="row">Reclame<input type="checkbox" role="switch" id="ads"></label>
+    <label class="row">NOS-nieuws <small>Radio 2</small><input type="checkbox" role="switch" id="news"></label>
+    <label class="row">Presentatie <small>Radio 2</small><input type="checkbox" role="switch" id="talk"></label>
+    <details id="programmes">
+      <summary>Programma’s overslaan<span id="show-count"></span></summary>
+      <label class="row">Zender<select id="guide-station"></select></label>
+      <p class="note" id="guide-status" role="status"></p>
+      <input type="search" id="show-search" aria-label="Zoek een programma" placeholder="Zoek een programma">
+      <div id="show-list"></div>
+    </details>
+    <label class="row">Vooruitluisteren <select id="ahead"><option value="10">10 seconden</option><option value="12">12 seconden</option><option value="15">15 seconden</option></select></label>
+    <p class="note">De speler luistert vooruit om reclame te herkennen. Tijdens de onderbreking hoor je een heel nummer. Daarna gaat de uitzending verder waar je was.</p>
+    <details id="omitted" hidden>
+      <summary>Nummers overslaan</summary>
+      <div id="omitted-list"></div>
+    </details>
+    <h3>Weergave</h3>
+    <label class="row">Thema<select id="theme"><option value="auto">Systeem</option><option value="light">Licht</option><option value="dark">Donker</option></select></label>
+    <label class="row">Albumhoezen<input type="checkbox" role="switch" id="artwork"></label>
+    <label class="row">Geschiedenis bijhouden<input type="checkbox" role="switch" id="remember"></label>
+    <button class="link" id="credits-link">Over de muziek en de speler</button>
+  </dialog>
+  <dialog id="devices" aria-labelledby="device-heading">
+    <h2 id="device-heading">Geluidsuitvoer</h2>
+    <p id="device-state">De radio gebruikt de geluidsuitvoer van je browser.</p>
+    <button id="sink" class="primary" hidden>Kies luidspreker</button>
+    <h3>Op je tv luisteren</h3>
+    <p>Open in Chrome het menu met de drie puntjes. Kies ‘Casten, opslaan en delen’ en dan ‘Casten’. Selecteer dit tabblad en je tv of luidspreker.</p>
+    <p class="note">De speler blijft in dit venster draaien. Je kunt ook de Android-app rechtstreeks met een ontvanger verbinden.</p>
+  </dialog>
+  <dialog id="collection" aria-labelledby="collection-heading">
+    <h2 id="collection-heading">Mijn muziek</h2>
+    <div class="tabs" role="group" aria-label="Weergeven">
+      <button data-tab="saved">Bewaard</button>
+      <button data-tab="history">Gehoord</button>
+      <button data-tab="suggestions">Ontdekken</button>
+      <button data-tab="local">Eigen mp3’s</button>
+    </div>
+    <p id="explain"></p>
+    <input type="search" id="search" placeholder="Zoek op nummer of artiest" aria-label="Zoek op nummer of artiest">
+    <div id="local-files" hidden>
+      <label class="row">Bij ontbrekend genre
+        <select id="genre"><option value="">Herken artiest</option><option value="pop">Pop</option><option value="rock">Rock</option>
+          <option value="acoustic">Akoestisch</option><option value="funk">Funk</option><option value="soul">Soul</option></select>
+      </label>
+      <label for="import" class="primary">Kies mp3’s<input type="file" id="import" accept=".mp3,audio/mpeg" multiple></label>
+      <p class="note" role="status" id="import-state">Je bestanden blijven op deze computer. Na het sluiten van dit tabblad kies je ze opnieuw.</p>
+    </div>
+    <div id="songs"></div>
+    <button class="link" id="clear" hidden>Geschiedenis wissen</button>
+  </dialog>
+  <dialog id="keys" aria-labelledby="keys-heading">
+    <h2 id="keys-heading">Sneltoetsen</h2>
+    <p>Je kunt ook de afspeelknoppen op je toetsenbord gebruiken.</p>
+    <dl id="shortcuts"></dl>
+  </dialog>
+  <dialog id="credits" aria-labelledby="credits-heading">
+    <h2 id="credits-heading">Muziek en techniek</h2>
+    <p>De zender levert de live-uitzending. De radio verwerkt het geluid hier op je computer. De nummers in ‘Ontdekken’ openen los in Spotify.</p>
+    <details open><summary>Ingebouwde muziek</summary><pre>/*CREDITS*/</pre></details>
+    <details><summary>MP3-decoder</summary><pre>/*LICENSE*/</pre></details>
+  </dialog>
+  <div id="toast" role="status" aria-atomic="true"></div>
+  <script>/*SCRIPTS*/</script>
+  <!--MEDIA-->
+</body>
+</html>

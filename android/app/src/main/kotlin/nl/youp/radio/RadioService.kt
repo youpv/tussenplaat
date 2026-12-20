@@ -34,6 +34,7 @@ import com.google.common.util.concurrent.ListenableFuture
 
 internal val skipCommand = SessionCommand("nl.youp.radio.SKIP", Bundle.EMPTY)
 internal val liveCommand = SessionCommand("nl.youp.radio.LIVE", Bundle.EMPTY)
+internal val sleepCommand = SessionCommand("nl.youp.radio.SLEEP", Bundle.EMPTY)
 internal const val STATION_KEY = "station"
 
 /** Big car and notification buttons. Next/previous station stay on the steering-wheel keys. */
@@ -53,30 +54,33 @@ class RadioService : MediaLibraryService() {
     private lateinit var session: MediaLibrarySession
     private lateinit var player: RadioPlayer
     private var spotifyButtons = false
+    private var roomButtons = false
+    private fun buttons() = mediaButtons(spotifyButtons, !player.room.active && settings.getBoolean(SPOTIFY_SOURCE, false))
     private val sourceChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == SPOTIFY_SOURCE)
-            session.setMediaButtonPreferences(mediaButtons(spotifyButtons, settings.getBoolean(SPOTIFY_SOURCE, false)))
+            session.setMediaButtonPreferences(buttons())
     }
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) player.pause()
+            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && !player.room.active) player.pause()
         }
     }
 
     override fun onCreate() {
         super.onCreate()
         player = RadioPlayer(this) {
-            session.setSessionExtras(it.asExtras())
-            if (it.spotify != spotifyButtons) {
+            session.setSessionExtras(it.asExtras().also(player.sleepTimer::writeTo).also(player.room::writeTo))
+            if (it.spotify != spotifyButtons || roomButtons != player.room.active) {
+                roomButtons = player.room.active
                 spotifyButtons = it.spotify
-                session.setMediaButtonPreferences(mediaButtons(spotifyButtons, settings.getBoolean(SPOTIFY_SOURCE, false)))
+                session.setMediaButtonPreferences(buttons())
             }
         }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaLibrarySession.Builder(this, player, Browser())
             .setSessionActivity(open)
-            .setMediaButtonPreferences(mediaButtons(spotifyButtons, settings.getBoolean(SPOTIFY_SOURCE, false)))
+            .setMediaButtonPreferences(buttons())
             .build()
         settings.registerOnSharedPreferenceChangeListener(sourceChanged)
         ContextCompat.registerReceiver(this, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
@@ -155,10 +159,11 @@ class RadioService : MediaLibraryService() {
                 return MediaSession.ConnectionResult.reject()
             }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
-                .buildUpon().add(skipCommand).add(liveCommand).build()
+                .buildUpon().add(skipCommand).add(liveCommand)
+            if (controller.uid == android.os.Process.myUid()) commands.add(sleepCommand).add(picksCommand).add(roomCommand)
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                .setAvailableSessionCommands(commands)
-                .setMediaButtonPreferences(mediaButtons(spotifyButtons, settings.getBoolean(SPOTIFY_SOURCE, false)))
+                .setAvailableSessionCommands(commands.build())
+                .setMediaButtonPreferences(buttons())
                 .build()
         }
 
@@ -170,9 +175,15 @@ class RadioService : MediaLibraryService() {
         override fun onCustomCommand(
             session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand, args: Bundle,
         ): ListenableFuture<SessionResult> {
+            if (command.customAction == roomCommand.customAction && controller.uid == android.os.Process.myUid())
+                return player.route(args)
+            if (command.customAction == picksCommand.customAction && controller.uid == android.os.Process.myUid())
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, player.suggestions()))
             val result = when (command.customAction) {
                 skipCommand.customAction -> { player.fill(); SessionResult.RESULT_SUCCESS }
                 liveCommand.customAction -> { player.goLive(); SessionResult.RESULT_SUCCESS }
+                sleepCommand.customAction -> if (player.setSleep(args.getInt(SleepTimer.MINUTES, Int.MIN_VALUE)))
+                    SessionResult.RESULT_SUCCESS else SessionError.ERROR_BAD_VALUE
                 else -> SessionError.ERROR_NOT_SUPPORTED
             }
             return Futures.immediateFuture(SessionResult(result))
@@ -218,6 +229,23 @@ private class RadioPlayer(
         .let { id -> stations.find { it.id == id } } ?: stations.first()
         private set
     private var current = NowPlaying()
+    val room = RoomOutput(context,
+        changed = {
+            stream?.configure()
+            publish(current)
+            invalidateState()
+        },
+        failure = { handleSetPlayWhenReady(false) },
+    )
+    val sleepTimer = SleepTimer(
+        volume = { stream?.sleepVolume(it) },
+        expire = {
+            // Also clear resumeAfterFocus when a call has already silenced the player.
+            handleSetPlayWhenReady(false)
+            publish(current)
+            invalidateState()
+        }
+    )
     private val focus = playbackFocus(
         duck = { stream?.duck(it) },
         pause = {
@@ -228,6 +256,7 @@ private class RadioPlayer(
             }
         },
         resume = {
+            if (resumeAfterFocus) sleepTimer.run()
             if (resumeAfterFocus && !externalFocus) {
                 resumeAfterFocus = false
                 setPlaying(true)
@@ -273,7 +302,7 @@ private class RadioPlayer(
         }
         val title = current.title.ifBlank { station.name }
         val subtitle = buildList {
-            if (current.artist.isNotBlank() && current.artist != station.name) add(current.artist)
+            if (current.artist.isNotBlank() && current.artist != station.name) add(station.artistLabel(current.artist))
             if (!current.filler || current.pendingLive) add(station.name)
             add(status)
             if (!current.filler) add(filter)
@@ -343,7 +372,8 @@ private class RadioPlayer(
         if (playWhenReady && playing) return Futures.immediateVoidFuture()
         resumeAfterFocus = false
         if (playWhenReady) {
-            if (externalFocus || requestRadioFocus()) {
+            sleepTimer.run()
+            if (room.active || externalFocus || requestRadioFocus()) {
                 setPlaying(true)
             } else {
                 publish(current.copy(status = "Een andere app gebruikt het geluid. Probeer het opnieuw."))
@@ -378,26 +408,62 @@ private class RadioPlayer(
         if (value) {
             prepared = true
             if (stream == null) {
-                stream = Stream(context, station, ::transferFocus, { if (playing) pause() }) { update ->
+                stream = Stream(context, station, room, ::transferFocus, { if (playing) pause() }) { update ->
                     if (current != update) {
                         current = update
+                        if (playing) sleepTimer.observe(update)
                         publish(update)
                         invalidateState()
                     }
                 }
             }
             if (!wake.isHeld) wake.acquire()
+            room.resume(station)
             stream?.play()
         } else {
             stream?.pause()
+            room.pause()
             stream?.duck(false)
             if (wake.isHeld) wake.release()
         }
     }
 
     // Radio song → music, or Spotify song → next Spotify song. Own music is never cut short.
+    fun suggestions() = stream?.suggestions(current) ?: Bundle.EMPTY
     fun fill() { if (playing && (!current.filler || current.spotify)) stream?.skip() }
     fun goLive() { stream?.live() }
+
+    fun route(args: Bundle): ListenableFuture<SessionResult> {
+        val id = args.getString("id", "")
+        fun result(code: Int) = Futures.immediateFuture(SessionResult(code))
+        return when (args.getString("action")) {
+            RoomOutput.SCAN -> room.scan()
+            RoomOutput.CHECK -> room.check(id)
+            RoomOutput.STOP -> {
+                if (room.active) {
+                    handleSetPlayWhenReady(false)
+                    room.disconnect()
+                }
+                result(SessionResult.RESULT_SUCCESS)
+            }
+            RoomOutput.SELECT -> {
+                if (stream?.externalBusy == true || externalFocus)
+                    return result(SessionError.ERROR_INVALID_STATE)
+                if (!room.select(id, args.getString("fingerprint"))) return result(SessionError.ERROR_BAD_VALUE)
+                audioManager.abandonAudioFocusRequest(focus)
+                if (playing) room.resume(station) else handleSetPlayWhenReady(true)
+                invalidateState()
+                result(SessionResult.RESULT_SUCCESS)
+            }
+            else -> result(SessionError.ERROR_BAD_VALUE)
+        }
+    }
+
+    fun setSleep(minutes: Int): Boolean {
+        if (!sleepTimer.set(minutes, current)) return false
+        publish(current)
+        return true
+    }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (key == STATION_KEY) return
@@ -417,14 +483,18 @@ private class RadioPlayer(
     }
 
     override fun handleStop(): ListenableFuture<*> {
+        sleepTimer.clear()
         stopStream()
+        room.disconnect()
         publish(current)
         return Futures.immediateVoidFuture()
     }
 
     override fun handleRelease(): ListenableFuture<*> {
+        sleepTimer.clear()
         context.settings.unregisterOnSharedPreferenceChangeListener(this)
         stopStream()
+        room.release()
         return Futures.immediateVoidFuture()
     }
 }

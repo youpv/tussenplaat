@@ -18,6 +18,7 @@ struct Remainder {
     Frame title = 0;    // where its ICY title began
     Frame next = -1;    // the first later title or programme name, -1 until one arrives
     int64_t endMs = 0;  // end in the playlist when ICY confirmed that entry, else 0
+    int64_t startMs = 0; // confirmed playlist start, within 15 s of the title
     int64_t nextMs = 0; // playlist start of that next title when ICY confirmed it, else 0
 };
 
@@ -39,6 +40,7 @@ public:
     std::optional<Remainder> remainder(Frame cursor, int64_t utcMs) const;
     // A planning hint for playlists that only publish starts. Never a seek point.
     Frame estimatedSongEnd(Frame cursor, int64_t utcMs) const;
+    const std::deque<Programme>& titles() const { return marks; }
     void discardBefore(Frame cursor);
 private:
     std::string station;

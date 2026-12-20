@@ -418,6 +418,55 @@ Outcome skipSong(const Carrier& carrier, const Song& song, const Skip& test) {
     return result;
 }
 
+void savedSongs(const Carrier& carrier, const Song& song) {
+    // The title of the first song comes six seconds late. Its confirmed
+    // playlist start, the matching next title and the presenter's handover
+    // must all resolve on the decoded audio clock.
+    Session s(carrier, &song);
+    const Track first{"Herbie Hancock", "Rockit", {}}, other{"Another Artist", "Rockit", {}};
+    s.player.avoid({first, {"Blondie", "Atomic", {}}});
+    const std::vector<Candidate> choices{{"Herbie Hancock", "Rockit", 180000},
+        {"Another Artist", "Rockit", 180000}, {"Herbie Hancock", "Rockit Again", 180000}};
+    auto order = s.player.rank(choices).order;
+    std::sort(order.begin(), order.end());
+    CHECK(order == std::vector<int>({1, 2}));
+    s.info.title(0, "Another Artist - Rockit", 0);
+    s.info.playlist({"Herbie Hancock", "Rockit", "", 25'000, 45'000});
+    s.info.playlist({"Blondie", "Atomic", "", 45'000, 55'000});
+    s.player.titlesChanged();
+    auto until = [&](int seconds) { while (s.stream.head() < seconds * rate) s.step(); };
+    until(31);
+    CHECK(!s.app.seen);
+    s.info.title(31*rate, "HERBIE HANCOCK - Rockit!", 31'000);
+    s.player.titlesChanged();
+    until(46);
+    CHECK(s.app.seen == 1);
+    s.info.title(46*rate, "Blondie - Atomic", 46'000);
+    s.player.titlesChanged();
+    until(55);
+    s.info.title(55*rate, "NPO Radio 2 - De middag", 55'000);
+    s.player.titlesChanged();
+    until(82);
+    CHECK(s.app.finished == 1 && s.app.seen == 1);
+    CHECK(s.audit.skipped.size() == 1);
+    const auto gap = s.audit.skipped.front();
+    CHECK(std::abs(gap.begin - 25*rate) < rate/5);
+    CHECK(std::abs(gap.end - 55*rate) < rate/5);
+    s.player.avoid({});
+    CHECK(s.player.rank(choices).order.size() == 3);
+    s.info.title(82*rate, "Herbie Hancock - Rockit", 82'000);
+    s.player.titlesChanged();
+    until(112);
+    CHECK(s.app.seen == 1);
+    Library test;
+    test.add(song);
+    test.avoid({song.track});
+    CHECK(!test.select({}, 0));
+    test.avoid({other});
+    CHECK(test.select({}, 0));
+    ++cases;
+}
+
 void skips(const Carrier& carrier, const Song& song) {
     // Confirmed playlist end at 50 s: one 40 s song covers the 30 s that were
     // left, and the next broadcast is kept from its first sample.
@@ -504,6 +553,7 @@ int main() {
     switchedOff(carrier, *song);
     nothingLocal(carrier);
     skips(carrier, *song);
+    savedSongs(carrier, *song);
     std::cout << cases << " external source cases: whole songs only, no block or local file"
               << " under the other app, exact silence and fades, 0 underflows\n";
 }

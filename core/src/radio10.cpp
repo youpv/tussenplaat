@@ -17,6 +17,7 @@ constexpr Frame ms(int value) { return Frame(value) * rate / 1000; }
 class Radio10 final : public Detector {
 public:
     using Detector::Detector;
+    void connect(bool hasIcy) override { icy = hasIcy; }
     const StationProfile& profile() const override {
         static const Signature signatures[] = {{Cue::radio10, tenShape}};
         static const StationProfile data{"Radio 10", signatures, ms(185965), 0, 0, 0, 0,
@@ -42,14 +43,17 @@ public:
     }
 
     void observe(Signal s, bool) override {
-        if (s.cue == Cue::radio10 && s.score >= 550 && s.time - ident > 3 * rate) {
+        // The browser receives song titles via Triton, without empty ICY
+        // fields. All six boundaries scored at least .647. No other peak
+        // reached .35 in the comparison recordings.
+        if (s.cue == Cue::radio10 && s.score >= (icy ? 550 : 600) && s.time - ident > 3 * rate) {
             ident = s.time - ms(960);
             checkBoundary();
         }
         if (auto* ad = breaks.active(Content::ad)) {
             // A missing ident/metadata after a reconnect must eventually
             // release the station. The captured gap across two joins was 75 s.
-            if (s.time - blank > 90 * rate || s.time - ad->begin > 6 * 60 * rate)
+            if ((icy && s.time - blank > 90 * rate) || s.time - ad->begin > 6 * 60 * rate)
                 breaks.finish(Content::ad, s.time);
         }
     }
@@ -57,16 +61,19 @@ public:
 private:
     Frame lastSong = -1;
     Frame blank = -10 * rate, ident = -10 * rate, lastExit = -10 * rate;
-    bool paired = false;
+    bool icy = true, paired = false;
 
     void checkBoundary() {
-        if (ident <= lastExit || std::abs(blank - ident) > ms(2100)) return;
+        if (ident <= lastExit || (icy && std::abs(blank - ident) > ms(2100))) return;
+        // A 124.05 s bulletin separated the two blocks at 16:00. Don't
+        // mistake an exit for an opening when tuning in during commercials.
+        const bool afterNews = icy ? paired : (lastExit >= 0 && ident - lastExit <= 180 * rate);
         if (auto* ad = breaks.active(Content::ad)) {
             if (ident > ad->begin + 3 * rate) {
                 breaks.finish(Content::ad, ident + ms(120));
                 lastExit = ident;
             }
-        } else if ((lastSong >= 0 && ident > lastSong) || paired) {
+        } else if ((lastSong >= 0 && ident > lastSong) || afterNews) {
             breaks.begin(Content::ad, std::max<Frame>(0, ident - ms(140)));
             lastSong = -1;
         }

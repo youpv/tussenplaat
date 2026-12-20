@@ -10,7 +10,7 @@
     <string name="spotify">Spotify als muziekbron</string>
     <string name="open_spotify">Spotify openen</string>
     <string name="spotify_off">Laat Radio bij reclame of een overgeslagen nummer muziek kiezen op Spotify.</string>
-    <string name="spotify_on">Pauzeer in Spotify een afspeellijst op deze telefoon. Radio kiest uit de wachtrij. Zonder passend nummer hoor je lokale muziek.</string>
+    <string name="spotify_on">Pauzeer in Spotify een afspeellijst op deze telefoon. Radio zoekt ook buiten de wachtrij. Kan Spotify geen passend nummer starten, dan hoor je lokale muziek.</string>
     <string name="spotify_revoked">De toegang is ingetrokken. Radio speelt lokale muziek. Zet de schakelaar aan om opnieuw te koppelen.</string>
     <string name="spotify_missing">Spotify staat niet op deze telefoon.</string>
     <string name="spotify_access">Spotify bedienen</string>
@@ -28,4 +28,9 @@
     <string name="ads_unavailable">Reclame overslaan werkt niet op %1$s</string>
     <string name="news_talk_unavailable">Nieuws en presentatie overslaan werkt niet op %1$s.</string>
     <string name="spotify_crossfade">Zet Crossfade in Spotify op 0 s. Radio pauzeert Spotify 3 seconden voor het einde van elk nummer.</string>
+    <string name="remember_skip">‘%1$s’ voortaan overslaan</string>
+    <string name="undo_skip">‘%1$s’ weer toestaan</string>
+    <string name="skipped_songs">Nummers overslaan (%1$d)</string>
+    <string name="skip_selection">Deze nummers overslaan</string>
+    <string name="skip_save">Opslaan</string>
 </resources>

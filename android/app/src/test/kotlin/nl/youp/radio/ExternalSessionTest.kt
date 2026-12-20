@@ -31,7 +31,8 @@ class ExternalSessionTest {
         var observer: ExternalObserver? = null
         override fun snapshot() = snapshot
         override fun play() { commands += "play" }
-        override fun queue() = emptyList<SpotifyChoice>()
+        var upcoming = emptyList<SpotifyChoice>()
+        override fun queue() = upcoming
         override fun playTrack(choice: SpotifyChoice) { commands += "track:${choice.uri}" }
         override fun next() { commands += "next" }
         override fun pause() { commands += "pause" }
@@ -89,8 +90,8 @@ class ExternalSessionTest {
         port.push(snap(ExternalState.TRANSITION, 140_000))
         port.push(snap(ExternalState.PLAYING, 0, next))
         assertEquals(next, player.status().track)
-        assertEquals(listOf(ExternalEvent.Started(7, song, true), ExternalEvent.Stalled(7, true),
-            ExternalEvent.Metadata(7, next), ExternalEvent.Stalled(7, false)), events)
+        assertEquals(listOf(ExternalEvent.Started(7, song, true, ExternalPick.DISCOVERY), ExternalEvent.Stalled(7, true),
+            ExternalEvent.Metadata(7, next, ExternalPick.DISCOVERY), ExternalEvent.Stalled(7, false)), events)
         clock.advance(196_999)
         assertEquals(3_001L, player.remainingMs(7))
         assertFalse("pause" in port.commands)
@@ -394,5 +395,83 @@ class ExternalSessionTest {
         val player = player(null)
         clock.main = false
         assertThrows(IllegalStateException::class.java) { player.start(1) }
+    }
+
+    private fun discovering(port: FakePort) = ExternalSession(FakeSource(port), clock, { events += it },
+        endLeadMs = ExternalPlayer.SPOTIFY_TAIL_MS,
+        select = { current, choices -> choices.lastOrNull { it.uri != current?.key } },
+        discover = { listOf(firstChoice, secondChoice) })
+
+    @Test fun directWithEmptyQueueNeedsTheSelectedRecordingAndPlayingBeforeTheTimerStarts() {
+        val port = FakePort(ExternalPlayer.SPOTIFY_PACKAGE, snap(ExternalState.PAUSED).copy(canPlayId = true))
+        val session = discovering(port)
+        assertNull(session.start(1))
+        assertEquals(listOf("track:${next.key}"), port.commands)
+        port.push(snap(ExternalState.TRANSITION, 0, next))
+        clock.advance(750)
+        assertTrue(events.isEmpty())
+        port.push(snap(ExternalState.PLAYING, 0, next).copy(canPlayId = true))
+        assertEquals(ExternalEvent.Started(1, next, true, ExternalPick.DISCOVERY), events.single())
+        assertTrue(session.next(1))
+        assertEquals("track:${song.key}", port.commands.last())
+        port.push(snap(ExternalState.PLAYING, 0, song))
+        assertEquals(ExternalPick.DISCOVERY, events.filterIsInstance<ExternalEvent.Metadata>().single().pick)
+        clock.advance(176_999)
+        assertEquals("track:${song.key}", port.commands.last())
+        clock.advance(1)
+        assertEquals("pause", port.commands.last())
+    }
+
+    @Test fun ignoredDirectStartFallsBackToAConfirmedQueueItemOnceAndDisablesThatAction() {
+        val ready = snap(ExternalState.PAUSED).copy(canPlayId = true)
+        val port = FakePort(ExternalPlayer.SPOTIFY_PACKAGE, ready)
+        val queued = firstChoice.copy(uri = "queued", title = "Queue", queueId = 29)
+        port.upcoming = listOf(queued)
+        val session = discovering(port)
+        session.start(2)
+        clock.advance(699)
+        assertEquals(listOf("track:${next.key}"), port.commands)
+        clock.advance(1)
+        assertEquals(listOf("track:${next.key}", "track:queued"), port.commands)
+        assertTrue(events.isEmpty())
+        val confirmed = next.copy(key = "queued", title = "Queue")
+        port.push(snap(ExternalState.PLAYING, track = confirmed))
+        assertEquals(confirmed, session.status().track)
+        assertEquals(ExternalPick.QUEUE, (events.single() as ExternalEvent.Started).pick)
+        session.finish(2)
+        port.push(ready)
+        session.start(3)
+        assertEquals("track:queued", port.commands.last())
+        session.release()
+    }
+
+    @Test fun unadvertisedDirectPlayNeverSendsAQueueIdOfMinusOne() {
+        val port = FakePort(ExternalPlayer.SPOTIFY_PACKAGE, snap(ExternalState.PAUSED))
+        val session = discovering(port)
+        assertEquals(ExternalReason.NO_TRACK, session.start(1))
+        assertTrue(port.commands.isEmpty())
+        port.upcoming = listOf(secondChoice.copy(queueId = 13))
+        session.start(2)
+        assertEquals(listOf("track:${next.key}"), port.commands)
+        clock.advance(800)
+        assertEquals(1, port.commands.size)
+        session.release()
+    }
+
+    @Test fun directTimeoutMustNotSendASecondStartToANewRouteOrWhenClosed() {
+        val ready = snap(ExternalState.PAUSED).copy(canPlayId = true)
+        val port = FakePort(ExternalPlayer.SPOTIFY_PACKAGE, ready)
+        port.upcoming = listOf(secondChoice.copy(queueId = 9))
+        val session = discovering(port)
+        session.start(1)
+        port.push(ready.copy(local = false))
+        clock.advance(2_000)
+        assertEquals(1, port.commands.size)
+        port.push(ready)
+        session.start(2)
+        session.release()
+        val before = port.commands.toList()
+        clock.advance(8_000)
+        assertEquals(before, port.commands)
     }
 }

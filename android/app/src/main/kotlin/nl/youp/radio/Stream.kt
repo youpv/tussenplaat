@@ -22,15 +22,17 @@ import java.util.concurrent.TimeoutException
 internal class Stream(
     private val context: Context,
     private val station: Station,
+    private val room: RoomOutput,
     private val transferFocus: (Boolean) -> Unit,
     private val pauseFromSource: () -> Unit,
     private val publish: (NowPlaying) -> Unit,
 ) {
     private val radio = NativeRadio(station.id)
     private val selection = SpotifySelection(station.id == "klassiek", radio::rank)
+    private val suggestions = SpotifySearch(context) { selection.addResults(it) }
     private val source = MusicHandoff(radio, transferFocus, pauseFromSource) {
-        ExternalPlayer.spotify(context, it) { current, queue ->
-            selection.choose(current, queue).also { prepareSpotify(queue) }
+        ExternalPlayer.spotify(context, it, selection::discover) { current, available ->
+            selection.choose(current, available).also { prepareSpotify(available.filter { it.queueId >= 0 }) }
         }
     }
     private val main = Handler(Looper.getMainLooper())
@@ -43,12 +45,14 @@ internal class Stream(
     @Volatile private var closed = false
     @Volatile private var paused = true
     @Volatile private var outputGain = 1f
+    @Volatile private var sleepGain = 1f
     @Volatile private var reconnecting = false
     @Volatile private var audioError = false
     @Volatile private var libraryError = false
     @Volatile private var firstPacketAt = 0L
     private val library = MusicLibrary(context)
     private var spotifyEnabled = false
+    val externalBusy: Boolean get() = source.busy
     private val guide = ProgrammeGuide(context, station)
     private var selected = emptyList<Programme>()
     @Volatile private var awaitingGuide = guide.ignored.isNotEmpty() &&
@@ -81,6 +85,11 @@ internal class Stream(
                 main.postDelayed(this, 500)
             }
         })
+    }
+
+    private fun browseSpotify() {
+        if (spotifyEnabled && !closed && !paused && context.hasMusicAccess())
+            selection.seed?.let(suggestions::find)
     }
 
     private fun prepareSpotify(queue: List<SpotifyChoice>? = null) {
@@ -199,7 +208,8 @@ internal class Stream(
                 val tracks = request.inputStream.bufferedReader().use { station.parse(it.readText()) }
                 if (tracks != previous) {
                     selection.onAir(tracks)
-                    for (track in tracks) {
+                    main.post(::browseSpotify)
+                    for (track in tracks.takeLast(12)) {
                         val local = CoverProvider.local(context, track.artwork, load = false)
                         radio.metadata(track.artist, track.title, local, track.startMs, track.endMs)
                     }
@@ -239,11 +249,25 @@ internal class Stream(
                 output = track
                 audioError = false
                 var appliedGain = 1f
+                var nextWrite = 0L
                 while (!closed) {
                     if (paused) {
                         if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
                         Thread.sleep(30)
                         continue
+                    }
+                    val remote = room.active
+                    val link = room.link
+                    if (remote) {
+                        if (track.playState != AudioTrack.PLAYSTATE_STOPPED) {
+                            track.pause()
+                            track.flush()
+                            track.stop()
+                        }
+                        if (link?.canWrite != true) {
+                            Thread.sleep(20)
+                            continue
+                        }
                     }
                     if (position == count) {
                         // Wait for the initial Icecast burst. Choosing a cursor halfway
@@ -260,7 +284,20 @@ internal class Stream(
                             continue
                         }
                     }
-                    val gain = outputGain
+                    val gain = outputGain * sleepGain
+                    if (remote && link != null) {
+                        // AudioTrack normally provides the clock. Pace the same
+                        // 48 kHz stereo output while the receiver owns the sound.
+                        val now = System.nanoTime()
+                        if (nextWrite < now - 80_000_000L) nextWrite = now
+                        if (nextWrite > now) TimeUnit.NANOSECONDS.sleep(nextWrite - now)
+                        if (paused || closed || link !== room.link) continue
+                        link.write(pcm, position, count, gain)
+                        nextWrite += (count - position) * 1_000_000_000L / 96_000
+                        position = count
+                        continue
+                    }
+                    if (paused || closed || room.active) continue
                     if (gain != appliedGain) {
                         track.setVolume(gain)
                         appliedGain = gain
@@ -283,11 +320,18 @@ internal class Stream(
     fun configure() {
         val o = Options(context.settings)
         radio.configure(o.lookahead, o.ads && station.autoAds, o.news && station.newsAndTalk, o.talk && station.newsAndTalk)
-        val requested = context.settings.getBoolean(SPOTIFY_SOURCE, false)
+        radio.skippedSongs(context.settings)
+        val requested = !room.active && context.settings.getBoolean(SPOTIFY_SOURCE, false)
         source.configure(requested)
         if (spotifyEnabled != requested) {
             spotifyEnabled = requested
-            if (requested && !paused) prepareSpotify()
+            if (requested && !paused) {
+                prepareSpotify()
+                browseSpotify()
+            } else if (!requested) {
+                suggestions.stop()
+                selection.clearResults()
+            }
         }
         updateProgrammes()
     }
@@ -312,18 +356,23 @@ internal class Stream(
         source.play()
         paused = false
         prepareSpotify()
+        browseSpotify()
     }
     fun pause() {
         paused = true
+        suggestions.stop()
         source.pause()
     }
     fun duck(quiet: Boolean) { outputGain = if (quiet) .2f else 1f }
+    fun sleepVolume(gain: Float) { sleepGain = gain }
+    fun suggestions(current: NowPlaying) = selection.suggestions(current.artist, current.title)
     fun skip() {
         if (!paused && !source.next()) radio.skip()
     }
     fun live() = radio.live()
     fun close() {
         closed = true
+        suggestions.stop()
         source.close()
         workers.shutdownNow()
     }

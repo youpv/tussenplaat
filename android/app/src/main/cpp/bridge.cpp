@@ -83,6 +83,19 @@ RADIO_JNI(void, programmes)(JNIEnv* env, jobject self, jobjectArray selected) {
     locked(env, self, [&](auto& radio) { radio.programmes(std::move(shows)); });
 }
 
+RADIO_JNI(void, avoid)(JNIEnv* env, jobject self, jobjectArray selected) {
+    std::vector<radio::Track> ignored;
+    const auto count = env->GetArrayLength(selected);
+    for (jsize i = 0; i + 1 < count; i += 2) {
+        if (env->PushLocalFrame(12) != JNI_OK) return;
+        auto artist = static_cast<jstring>(env->GetObjectArrayElement(selected, i));
+        auto title = static_cast<jstring>(env->GetObjectArrayElement(selected, i + 1));
+        ignored.push_back({value(env, artist), value(env, title), {}});
+        env->PopLocalFrame(nullptr);
+    }
+    locked(env, self, [&](auto& radio) { radio.avoid(std::move(ignored)); });
+}
+
 RADIO_JNI(void, connect)(JNIEnv* env, jobject self, jint interval) {
     locked(env, self, [&](auto& radio) { radio.connect(interval); });
 }

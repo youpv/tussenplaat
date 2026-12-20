@@ -67,6 +67,13 @@ class MainActivity : ComponentActivity() {
     private val station by lazy { findViewById<TextView>(R.id.station) }
     private val position by lazy { findViewById<TextView>(R.id.position) }
     private val scale by lazy { findViewById<TuningScale>(R.id.scale) }
+    private val rooms = RoomDialog(this) { controller }
+    private val roomButton by lazy { findViewById<ImageButton>(R.id.room) }
+    private val roomStatus by lazy { findViewById<TextView>(R.id.room_status) }
+    private val offer by lazy { SkipOffer(this) }
+    private val picks by lazy { SpotifyPicks(this, io) }
+    private val sleepTimer by lazy { SleepTimerDialog(this) { controller } }
+    private val sleepButton by lazy { findViewById<ImageButton>(R.id.sleep) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,6 +86,12 @@ class MainActivity : ComponentActivity() {
         }
         addStationTiles()
         findViewById<View>(R.id.settings).setOnClickListener { showSettings() }
+        findViewById<View>(R.id.picks).setOnClickListener {
+            controller?.let { player -> picks.show(player, currentStation()) }
+        }
+        roomButton.setOnClickListener { rooms.show() }
+        roomStatus.setOnClickListener { rooms.show() }
+        sleepButton.setOnClickListener { sleepTimer.show() }
         findViewById<Switch>(R.id.filter).apply {
             isChecked = Options(settings).ads
             setOnCheckedChangeListener { _, value ->
@@ -93,7 +106,11 @@ class MainActivity : ComponentActivity() {
                 player.play()
             }
         }
-        skip.setOnClickListener { controller?.sendCustomCommand(skipCommand, Bundle.EMPTY) }
+        skip.setOnClickListener {
+            val session = controller ?: return@setOnClickListener
+            offer.show(playing)
+            session.sendCustomCommand(skipCommand, Bundle.EMPTY)
+        }
         live.setOnClickListener { controller?.sendCustomCommand(liveCommand, Bundle.EMPTY) }
         if (savedInstanceState == null) playRequest(intent)
         render()
@@ -186,6 +203,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        offer.clear()
+        rooms.dismiss()
+        picks.dismiss()
+        sleepTimer.dismiss()
         controller?.removeListener(playerListener)
         controller = null
         MediaController.releaseFuture(connection)
@@ -198,6 +219,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun render() {
+        sleepTimer.render(sleepButton)
+        val inRoom = rooms.render(roomButton, roomStatus)
         val player = controller
         val active = player?.playWhenReady == true
         val selected = currentStation()
@@ -217,7 +240,7 @@ class MainActivity : ComponentActivity() {
         val state = playing
         val waiting = active && state.buffering
         title.text = state.title.ifBlank { if (waiting) "Even geduld…" else selected.name }
-        artist.text = state.artist.ifBlank {
+        artist.text = selected.artistLabel(state.artist).ifBlank {
             when {
                 waiting -> "De uitzending wordt geladen"
                 state.filler -> "Eigen muziek"
@@ -244,7 +267,7 @@ class MainActivity : ComponentActivity() {
         }
         sleeve.filler = state.filler
         scale.update(state, options.lookahead)
-        val spotify = settings.getBoolean(SPOTIFY_SOURCE, false)
+        val spotify = !inRoom && settings.getBoolean(SPOTIFY_SOURCE, false)
         skip.setCompoundDrawablesWithIntrinsicBounds(0, if (state.spotify) R.drawable.ic_next else R.drawable.ic_music, 0, 0)
         skip.setText(when {
             state.spotify -> R.string.next_track
@@ -358,6 +381,14 @@ class MainActivity : ComponentActivity() {
         column.addView(source)
         column.addView(sourceDetails)
         column.addView(openSpotify, ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
+        column.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            isAllCaps = false
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setTextColor(getColor(R.color.ink))
+            setPadding(0, 0, 0, 0)
+            textSize = 17f
+            offer.manage(this)
+        })
         if (selected.guide != null) {
             val guide = ProgrammeGuide(this, selected)
             val summary = TextView(this).apply {

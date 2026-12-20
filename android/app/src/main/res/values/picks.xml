@@ -1,0 +1,9 @@
+<resources>
+    <string name="picks">Ontdek op Spotify</string>
+    <string name="picks_station">Past bij %1$s</string>
+    <string name="picks_search">Nummer of artiest zoeken</string>
+    <string name="picks_loading">Passende nummers zoeken…</string>
+    <string name="picks_hint">Gekozen op stijl en speelduur. Tik op een nummer om de radio te pauzeren en het in Spotify te openen.</string>
+    <string name="picks_missing">Geen passende nummers gevonden.</string>
+    <string name="picks_close">Sluiten</string>
+</resources>

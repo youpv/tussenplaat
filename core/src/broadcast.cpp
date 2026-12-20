@@ -140,7 +140,10 @@ Programme Broadcast::at(Frame cursor, int64_t utcMs) const {
         // Joining mid-song may give us the spurious text as the very first ICY
         // update. Correct it once the playlist arrives. Retire a stale cover
         // after the scheduled end rather than attributing speech to the artist.
-        if (labelMs < it->endMs - overlapMs && labelMs >= it->startMs - overlapMs) {
+        // An early announcement for the next song cannot make a retired
+        // label current again. Find the entry belonging to the heard cue.
+        if (labelMs < it->startMs - overlapMs) continue;
+        if (labelMs < it->endMs - overlapMs) {
             if (utcMs > it->endMs + 20'000) return {cursor, {station, "", {}}, true};
             if (utcMs < it->endMs && label == marks.rend() - 1 &&
                 !sameSong(label->track, it->artist, it->title))
@@ -219,6 +222,7 @@ std::optional<Remainder> Broadcast::remainder(Frame cursor, int64_t utcMs) const
     for (const auto& entry : tracks) {
         // Only an entry that was on air when its title appeared counts. A
         // repeated or stale entry, or one in another time zone, fails this.
+        if (corroborates(heard, entry)) rest.startMs = entry.startMs;
         if (sameSong(song, entry.artist, entry.title) && entry.endMs - entry.startMs <= maxDurationMs &&
             entry.startMs <= heard.announcedMs && heard.announcedMs < entry.endMs)
             rest.endMs = entry.endMs;

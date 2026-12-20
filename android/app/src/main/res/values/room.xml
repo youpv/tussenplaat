@@ -1,0 +1,20 @@
+<resources>
+    <string name="room">Op tv of luidspreker afspelen</string>
+    <string name="room_connecting">Verbinden met %1$s…</string>
+    <string name="room_active">Speelt op %1$s</string>
+    <string name="room_paused">Gepauzeerd op %1$s</string>
+    <string name="room_stop">Verbinding verbreken</string>
+    <string name="room_stop_hint">De radio pauzeert als je de verbinding verbreekt. Tik daarna op afspelen om hier verder te luisteren.</string>
+    <string name="room_wait">Zoeken op je wifi-netwerk…</string>
+    <string name="room_check">Apparaat controleren…</string>
+    <string name="room_intro">Kies een apparaat op je wifi-netwerk. Je telefoon stuurt de radio met reclamefilter door. Tijdens onderbrekingen hoor je lokale muziek. Spotify blijft op je telefoon.</string>
+    <string name="room_empty">Geen ontvanger gevonden. Controleer of je tv of luidspreker aanstaat en met dezelfde wifi is verbonden. Je kunt Google Cast, Sonos en geschikte DLNA-ontvangers gebruiken.</string>
+    <string name="room_permission">Geef Radio toegang tot het lokale netwerk om ontvangers te zoeken. Je kunt op je telefoon blijven luisteren.</string>
+    <string name="room_failed">Verbinden is mislukt. Controleer je wifi en zoek het apparaat opnieuw.</string>
+    <string name="room_busy">Laat het Spotify-nummer eerst uitspelen. Daarna kun je de radio verbinden.</string>
+    <string name="room_verify">%1$s\n\nDit is de eerste verbinding. Bevestig alleen een apparaat dat je herkent op je eigen netwerk. Radio onthoudt de vingerafdruk van dit apparaat.\n\n%2$s</string>
+    <string name="room_changed">%1$s\n\nDe vingerafdruk is veranderd. Verbind alleen opnieuw als je weet waarom, bijvoorbeeld na het vervangen van je ontvanger.\n\n%2$s</string>
+    <string name="room_trust">Vertrouw en verbind</string>
+    <string name="room_again">Opnieuw zoeken</string>
+    <string name="room_choose">Ander apparaat</string>
+</resources>

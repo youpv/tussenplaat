@@ -10,8 +10,12 @@ public:
     size_t size() const { return songs.size(); }
     const Song* select(Vibe recent, Frame target, bool extended = false) const;
     void played(const Song& song);
+    void avoid(std::vector<Track> songs);
+    bool avoids(std::string_view artist, std::string_view title) const;
+    bool hasRules() const { return !rules.empty(); }
 private:
     std::vector<Song> songs;
+    std::vector<std::pair<std::string, std::string>> rules;
     std::deque<std::string> history;
 };
 

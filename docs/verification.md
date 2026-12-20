@@ -19,6 +19,71 @@ De aparte nieuwsstand herkende 99,920% van het gelabelde nieuws. Bij lange aanko
 
 Bij 468 keuzes op basis van 39 platen uit de uitzending pasten 458 keuzes bij de genrecombinaties uit de test. De gemiddelde absolute verschillen waren 8,4 jaar, 14,9 bpm en 0,047 op de energieschaal van 0 tot 1. In de Top 2000-proef vielen alle 78 keuzes binnen rock of pop. De verschillen waren 5,6 jaar, 17,1 bpm en 0,113 energie. Bij een proef van twee uur na de laatste plaat van de ochtend koos de speler 64 nummers uit acht passende titels. De zes laatst gespeelde nummers kwamen bij de volgende keuze niet terug.
 
+## Wat is getest in versie 0.5.0?
+
+De tests van 20 december draaiden op Linux. De [APK](../android/app/build/outputs/apk/debug/app-debug.apk) is gebouwd voor arm64 en x86-64. De handtekening en het zipbestand zijn gecontroleerd. De telefoon, de autoradio en apparatuur in huis bleven buiten deze proef. De toestelmetingen verderop horen bij de vorige versie.
+
+### Android en Android Auto
+
+Voer dit uit met een gevulde Gradle-cache en de [bouwgereedschappen](../README.md#bouwen) uit de README.
+
+```sh
+(cd android && ./gradlew --no-daemon --offline -Pandroid.builder.sdkDownload=false :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest)
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
+unzip -tq android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Alle 76 tests slaagden en lint vond geen problemen. De proef tekende het hoofdscherm met Robolectric op Android 16 en controleerde de zenderkeuze, de knoppen voor de timer en de luidsprekers en de mogelijkheid om een vaste skip terug te draaien. Bij de timer zijn ook een titelwissel, het annuleren en de laatste vijf seconden van de volumeregeling getest. De [afspeelproeven](../core/test/external_test.cpp) gebruiken de echte mixer en een nagebootste tweede speler.
+
+De [speellijst van 20 december](../android/app/src/test/resources/npo2-airplay.json) bevat 50 platen uit de [live lijst van Radio 2](https://www.nporadio2.nl/api/tracks). Bij 18 stond een Spotify-link. Na uitsluiting van de laatste zes radioplaten bleven 16 verschillende opnamen over, nog vóór toevoeging van de eigen tabel of een wachtrij. De Android-test controleert de keuze en de browser test de rangschikking in WebAssembly.
+
+Met de originele opname op deze computer test je ook de koppeling tussen Kotlin en de C++-speler. De proef bouwt dezelfde JNI-code voor Linux, leest het reclameblok met de gemelde spot en laat de speler zonder wachtrij kiezen. De speelklok van Spotify is gesimuleerd. Er is geen telefoon of Spotify-account nodig.
+
+```sh
+make -j5 replay-android
+```
+
+De [proef](../android/app/src/replay/kotlin/nl/youp/radio/NativeReplayTest.kt) schakelde bij 46,720 s over. Voor een verwachte 211,387 s koos de speler *New Light* van John Mayer uit de meegeleverde tabel met Spotify-opnamen. Met de gevraagde drie seconden eraf duurde het nummer 214,426 s. Buiten de overgangen bleef de radiomix 212,140 s stil. Het eerste teruggehaalde radiosample lag op 256,750 s in de opname, 63 ms na het einde van de laatste spot. Na **Voortaan overslaan** viel dezelfde opname af bij de volgende keuze.
+
+De [sessietest](../android/app/src/test/kotlin/nl/youp/radio/ExternalSessionTest.kt) bootst een Spotify-app na die een directe keuze bevestigt, negeert of te laat beantwoordt. De werkelijke Spotify-versie op de Samsung kan toegang tot zoeken of afspelen op nummer-ID weigeren. Controleer op de telefoon of **Spotify · ontdekt** pas verschijnt als de aangevraagde plaat speelt. **Spotify · wachtrij** betekent dat de keuze uit de wachtrij kwam. Herhaal met een lege wachtrij en controleer of er lokale muziek begint als Spotify de opdracht negeert.
+
+### Windows en Ubuntu via de browser
+
+De proef gebruikt Node.js 22, Playwright met Chromium en axe-core. De opdracht gebruikt de lokaal beschikbare browserpakketten. Geef bij een andere installatie hun map door in `NODE_PATH`.
+
+```sh
+export NODE_PATH="${NODE_PATH:-$HOME/.cache/ui-qa/node_modules}"
+make web-test
+node desktop/tests/browser.cjs --live --timer
+node desktop/tests/continuous.cjs 25
+make replay-web
+```
+
+De zeven tests van de webspeler en de bediening in Chromium 159 op Linux slaagden voor het [losse bestand](../build/Radio.html) en de [website](../build/web/index.html). De websitetest laadt de gebouwde bestanden via Playwright. Er is geen site gepubliceerd. De proef bediende onder meer de minispeler, de zenderknoppen, de programmagids, het bewaren en overslaan van platen, de mp3-import en beide soorten slaaptimers. De pagina paste op de geteste breedtes van 320 tot 1.440 pixels. De automatische controles met axe-core vonden in de onderzochte schermen geen overtredingen van de geteste WCAG 2.0- en 2.1-regels op niveau A en AA.
+
+Bij de live proef leverden alle vier de zenders stereogeluid aan de browser. De uitvoer stond gedempt. Een meter ná de volumeregeling controleerde de samples. De laatste minuutproef stopte na 60,042 s. Windows en Edge zijn niet apart getest.
+
+Van 01:46 tot 02:11 op 20 december speelden Radio 2 en Radio 10 tegelijk in twee gedempte browservensters. Alle 3.000 meetmomenten per zender bevatten geluid. Er waren geen lege audiobuffers of herverbindingen. Beide timers stopten de speler binnen de meetresolutie van één seconde na de ingestelde 25 minuten. Op Radio 10 begon na **Overslaan** om 01:46:23 *Essence (short Version)* van Jason Shaw. Om 01:48:32 schakelde de speler terug naar de uitzending en verscheen *Sovereign Light Cafe* van Keane.
+
+Tijdens die proef toonde Radio 10 om 02:06:32 vijf seconden lang opnieuw de vorige titel. De speellijst liep vooruit op de titel in het geluid. De [regressietest](../core/test/audio_test.cpp) bootst de overgang van Neil Young naar Madonna na. Hij faalde vóór de correctie en slaagt nu. Bij de daaropvolgende live proef toonde de speler *Hung Up*. De lange proef is niet herhaald na die wijziging.
+
+Voor `make replay-web` heb je de lokale opnamen nodig. De [webtest](../desktop/tests/replay.mjs) voert alle 91 titelwissels en 55 speellijstregels in op de oorspronkelijke posities. Na een herverbinding liggen die niet meer elke 64.000 bytes. De herhaling gebruikt daarom dezelfde intervallen van 128 bytes als de Android-engine. Beide spelers herkenden 12 van de 12 reclameblokken en speelden 22 van de 22 gekozen nummers uit, zonder verlies van nieuws of presentatie. Met **Spijkers Met Koppen** aangevinkt vervingen beide spelers de volle 7.200 s in één keer. In die proef speelden 79 van de 79 gekozen nummers uit. De begroeting van de volgende presentator bleef hoorbaar.
+
+### Google Cast, Sonos en Denon
+
+```sh
+make receiver-test
+```
+
+Deze proef vereist ook Python 3 en FFmpeg. Er gaat geen geluid het netwerk op. Een nagebootste Cast-ontvanger leest het adres uit het echte [LOAD-bericht](https://developers.google.com/cast/docs/media/messages), opent de tijdelijke audiolink op `127.0.0.1` en ontvangt alle 72.873 bytes ongewijzigd. De Android-code maakt de ADTS-koppen. FFmpeg verzorgt voor deze proef de AAC-codering en het teruglezen. Bij 48 kHz kwamen 145.408 stereoframes terug, links 440 Hz op sterkte 0,250 en rechts 660 Hz op sterkte 0,100. De proef controleert ook dat de kanalen niet door elkaar lopen.
+
+De losse tests controleren onder meer de certificaatkeuze, een tweede verbinding na een proefverzoek, het wegvallen van de ontvanger, de Sonos-radio-URI en de bedieningsopdrachten voor een Denon. De echte Android-encoder, het zoeken op wifi en het afspelen op een fysieke ontvanger zijn nog onbeproefd.
+
+1. Zet op hetzelfde wifi-netwerk de ontvanger zacht. Start Radio en kies het apparaat via de luidsprekerknop. Bevestig de eerste Cast-verbinding alleen als je het apparaat herkent.
+2. Luister op de ontvanger. De telefoon hoort stil te blijven. Sla een plaat over en controleer of de vervangende muziek en de terugkeer naar de uitzending op dezelfde ontvanger te horen zijn.
+3. Probeer een timer van één minuut. Controleer ook of Radio pauzeert als de verbinding wegvalt. Een ontvanger kan zelf enkele seconden geluid bewaren.
+4. Start een andere bron op de ontvanger. Verbreek de verbinding vanuit Radio en controleer of die andere bron blijft spelen. Herhaal de proef per model.
+
 ## Met de gegevens uit de repo
 
 Voer de opdrachten uit vanuit de hoofdmap met Make, een C++20-compiler en Python 3. De [metingen](data/signals.tsv) bevatten de scores van de geluidsherkenning in tijdvolgorde en per meting het soort titel dat de zender op dat moment doorgaf. De [luisterlabels](data/annotations.tsv) zijn de referentie voor de beoordeling. Ze sturen de detector niet aan.
@@ -129,7 +194,7 @@ Op Radio 10 liep de uitzending door van 434,280 tot 558,330 s, inclusief de laat
 
 Voor een nieuwe opname van alle vier de zenders kun je `uv run --no-project tools/capture.py captures/vier --minutes 60 --extra-minutes 60` gebruiken. De recorder bewaart voor alle zenders de audiobytes en ICY-velden. Voor NPO Radio 2 bewaart hij ook de antwoorden van de speellijst.
 
-## Spotify op de Samsung
+## Spotify op de Samsung in versie 0.4.0
 
 Deze proef gebruikt de echte Spotify-app en slaat op verzoek het midden van één nummer over. Zet in Spotify Crossfade op 0 s, pauzeer een afspeellijst op de telefoon en kies Spotify in Radio. De test bewaart de eerste schone radio na het blok. Hij controleert de radio-uitvoer zonder die op de luidspreker te zetten. Spotify is hoorbaar. De eerste proef gebruikt hetzelfde fragment van 330 s als de lokale proef. De tweede proef gebruikt live radio en vraagt met de knop om een volgende Spotify-plaat. Begin de live proef buiten een reclameblok.
 
@@ -151,7 +216,7 @@ De toestelproef spoelt Spotify door tot 15 s voor het einde en voert de opgenome
 
 Tijdens de live proef begon na de tweede tik een andere Spotify-plaat. Na de opdracht **Naar live** pauzeerde Spotify op 244,031 van 246,840 s. Radio hervatte de uitzending. Beide proeven eindigden met `INSTRUMENTATION_CODE: -1`. De extra beveiliging van de proef hoefde Spotify niet te stoppen. Laat Crossfade in Spotify op 0 s. Bij een eerdere meting met 6 s kondigde Spotify de volgende titel al 5,95 s voor het einde aan.
 
-## Samsung en Android Auto
+## Samsung en Android Auto in versie 0.4.0
 
 De app is getest op een Samsung SM-S938B met Android 17 (API 37). De test in de debugversie gebruikt de Android-mediabrowser en de publieke afspeelknoppen van de service. Hij controleert het zenderoverzicht, de speellijst, de live audio en de beschikbaarheid van alle dertien nummers. Begin buiten de reclame. De test vraagt tijdens het eerste nummer om terug te gaan naar live en controleert de verstreken tijd voordat hij de radio pauzeert en stopt.
 

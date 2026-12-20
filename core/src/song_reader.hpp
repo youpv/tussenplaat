@@ -1,7 +1,7 @@
 #pragma once
 
 #include "music.hpp"
-#include <fstream>
+#include "song_file.hpp"
 
 namespace radio {
 
@@ -15,7 +15,7 @@ public:
     Frame remaining() const { return song.frames - cursor; }
     const Song song;
 private:
-    std::ifstream input;
+    SongFile input;
     Mp3 decoder;
     Samples pcm;
     size_t offset = 0;

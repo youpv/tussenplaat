@@ -88,11 +88,32 @@ void Playout::alignShows() {
     }
 }
 
+// Only stream titles confirm a broadcast. A future playlist entry alone
+// cannot silence the presenter, even when it matches a saved rule.
+void Playout::titlesChanged() {
+    if (!library.hasRules() && omitted.empty()) return;
+    Frame active = -1;
+    for (const auto& row : omitted) if (current == &row.interval) {
+        active = row.title;
+        current = nullptr;
+    }
+    omitted.clear();
+    for (const auto& mark : info.titles()) {
+        if (!mark.speechSlot && library.avoids(mark.track.artist, mark.track.title))
+            omitted.push_back({mark.start, {Content::manual, mark.start}});
+    }
+    for (const auto& row : omitted) if (active == row.title) current = &row.interval;
+}
+
 // Where the song at a position ends, at or after from. openEnd while only a
 // new title can tell. Empty when there is no song to replace: the plain button.
-std::optional<Frame> Playout::songEnd(Frame at, int64_t utcMs, Frame from) const {
+std::optional<Frame> Playout::songEnd(Frame at, int64_t utcMs, Frame from, Frame* opening) const {
     const auto rest = info.remainder(at, utcMs);
     if (!rest) return {};
+    if (opening) {
+        if (rest->title != at) return {};
+        *opening = rest->startMs ? std::max<Frame>(0, std::min(at, clock.position(rest->startMs))) : at;
+    }
     Frame end = openEnd;
     if (rest->endMs) end = clock.position(rest->endMs);
     if (rest->next >= 0) end = std::min(end, rest->next);
@@ -113,6 +134,11 @@ const Break* Playout::next(Frame at) const {
     for (const auto& choice : shows) {
         const auto& span = choice.interval;
         if (span.end > at && span.end > span.begin && (!block || span.begin <= block->begin))
+            block = &span;
+    }
+    for (const auto& row : omitted) {
+        const auto& span = row.interval;
+        if (span.end > at && span.end > span.begin && (!block || span.begin < block->begin))
             block = &span;
     }
     return block;
@@ -432,6 +458,12 @@ int Playout::away(std::span<Stereo> out) {
 
 int Playout::render(std::span<Stereo> out) {
     alignShows();
+    for (auto& [title, span] : omitted) {
+        if (span.end <= cursor && current != &span) continue;
+        const auto end = songEnd(title, clock.at(title), title, &span.begin);
+        span.end = end.value_or(span.begin);
+        if (!end && current == &span) current = nullptr;
+    }
     if (current == &skipped) {
         if (const auto end = songEnd(skipAt, skipMs, skipped.begin)) skipped.end = *end;
         else current = nullptr;
@@ -476,12 +508,17 @@ Ranking Playout::rank(const std::vector<Candidate>& tracks) const {
         const auto end = songEnd(cursor, clock.at(cursor), cursor + fadeIn);
         if (end && *end != openEnd) goal = std::max<Frame>(1, *end - edge() + fadeOut);
     }
-    return {radio::rank(tracks, vibe, profile.name, millis(goal)), millis(goal)};
+    auto order = radio::rank(tracks, vibe, profile.name, millis(goal));
+    if (library.hasRules()) std::erase_if(order, [&](int i) {
+        return library.avoids(tracks[i].artist, tracks[i].title);
+    });
+    return {std::move(order), millis(goal)};
 }
 
 Snapshot Playout::snapshot() const {
     Snapshot state;
     state.librarySize = int(library.size());
+    state.utcMs = clock.at(cursor);
     state.buffering = !song && waiting;
     state.bufferedMs = millis(std::min(lead(), stream.head() - cursor));
     const bool elsewhere = stage == Stage::leave || stage == Stage::away;
@@ -504,7 +541,9 @@ Snapshot Playout::snapshot() const {
             for (const auto& selection : shows)
                 if (&selection.interval == current) state.status = selection.slot.name + " overslaan";
             break;
-        case Content::manual: state.status = "Eigen muziek"; break;
+        case Content::manual:
+            state.status = current && current != &skipped ? "Nummer overslaan" : "Eigen muziek";
+            break;
         }
     } else {
         auto programme = info.at(cursor, clock.at(cursor));

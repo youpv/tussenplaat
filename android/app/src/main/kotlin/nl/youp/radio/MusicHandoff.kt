@@ -21,6 +21,7 @@ internal class MusicHandoff(
     private var closed = false
     private var id = 0
     private var track: ExternalTrack? = null
+    private var pick: ExternalPick? = null
     private var elapsed = 0
     private var stalled = false
     private var pendingSince = 0L
@@ -83,10 +84,17 @@ internal class MusicHandoff(
                     return
                 }
                 track = event.track
+                pick = event.pick
                 elapsed = 0
                 if (paused) player.pause(event.requestId) else updateTime()
             }
-            is ExternalEvent.Metadata -> track = event.track
+            is ExternalEvent.Metadata -> {
+                track = event.track
+                if (event.pick != null) {
+                    pick = event.pick
+                    elapsed = 0
+                }
+            }
             is ExternalEvent.Stalled -> {
                 stalled = event.stalled
                 if (stalled) radio.externalRemaining(id, -1) else updateTime()
@@ -110,6 +118,7 @@ internal class MusicHandoff(
         val finished = id
         id = 0
         track = null
+        pick = null
         stalled = false
         unavailable = !natural
         if (natural) lastEnd = SystemClock.elapsedRealtime()
@@ -129,6 +138,8 @@ internal class MusicHandoff(
             status = when {
                 song == null -> "Spotify starten…"
                 stalled -> "Spotify laadt…"
+                pick == ExternalPick.DISCOVERY -> "Spotify · ontdekt"
+                pick == ExternalPick.QUEUE -> "Spotify · wachtrij"
                 else -> "Spotify"
             },
             filler = true, spotify = song != null, buffering = false, elapsed = elapsed,
@@ -143,6 +154,8 @@ internal class MusicHandoff(
         if (!enabled && id != 0 && track == null) player.finish(id.toLong())
         schedule()
     }
+
+    val busy: Boolean get() = id != 0
 
     fun next(): Boolean {
         if (id == 0) return false

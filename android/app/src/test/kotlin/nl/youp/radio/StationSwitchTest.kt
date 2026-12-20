@@ -134,4 +134,79 @@ class StationSwitchTest {
 
     private fun player(service: RadioService) = RadioService::class.java.getDeclaredField("player")
         .apply { isAccessible = true }.get(service) as Player
+
+    @Test fun longClassicalCreditsKeepTheFirstTwoPerformersOnScreen() {
+        val names = "Steele Johnson, Graeme [klarinet],Shifrin, David [klarinet],Kibbey, Bridget [harp]"
+        assertEquals("Graeme Steele Johnson, David Shifrin e.a.", stations.single { it.id == "klassiek" }.artistLabel(names))
+        assertEquals(names, stations.first().artistLabel(names))
+    }
+
+    @Test fun realNpoPlaylistContributesSixteenUnqueuedRecordingsAndNeverRepeatsTheLastSix() {
+        val history = javaClass.getResourceAsStream("/npo2-airplay.json")!!.bufferedReader().use { npoTracks(it.readText()) }
+        assertEquals(50, history.size)
+        assertEquals(18, history.count { it.spotifyUri != null })
+        val selection = SpotifySelection(false) { rows -> rows.indices.toList().toIntArray() }
+        selection.onAir(history)
+        val suggestions = selection.discover()
+        assertEquals(16, suggestions.size)
+        assertTrue(suggestions.all { it.queueId == -1L && history.takeLast(6).none { recent -> recent.spotifyUri == it.uri } })
+        assertEquals(16, List(16) { selection.choose(null, suggestions)!!.uri }.distinct().size)
+        val queue = suggestions.take(2).mapIndexed { index, song -> song.copy(queueId = index.toLong()) }
+        assertEquals(0L, selection.choose(null, queue)?.queueId)
+        assertEquals(1L, selection.choose(null, queue)?.queueId)
+        val playing = queue.last()
+        val current = ExternalTrack(playing.uri, playing.title, playing.artist, null, null)
+        assertNull(selection.choose(current, listOf(playing)))
+    }
+
+    @Test fun suggestionsUseBroadcastRecordingIdsOutsideTheQueueWithoutProposingRecentSongs() {
+        val rows = """{"data":[{"artist":"Bill Withers","title":"Who Is He (And What Is He To You)",
+            "startdatetime":"2026-12-20T00:49:39","enddatetime":"2026-12-20T00:52:51",
+            "spotify_url":"https://open.spotify.com/track/1KywyxekfDEp3Ym7YP7S25"}]}"""
+        val broadcast = npoTracks(rows).single()
+        assertEquals("spotify:track:1KywyxekfDEp3Ym7YP7S25", broadcast.spotifyUri)
+        assertNull(npoTracks(rows.replace("open.spotify.com", "open.spotify.com.example")).single().spotifyUri)
+        assertNull(npoTracks(rows.replace("/track/", "/playlist/")).single().spotifyUri)
+        val selection = SpotifySelection(false) { set -> set.indices.toList().toIntArray() }
+        selection.onAir(listOf(broadcast))
+        assertTrue(selection.discover().isEmpty())
+        selection.onAir(listOf(broadcast) + List(6) { BroadcastTrack("Ander", "Nummer $it", "", 0, 0) })
+        val match = selection.discover().single()
+        assertEquals(192_000, match.durationMs)
+        assertEquals(broadcast.spotifyUri, match.uri)
+        selection.load(context.assets.open("spotify.tsv").reader())
+        assertTrue(match in selection.discover())
+        assertTrue(selection.discover().size > 50)
+        val inQueue = match.copy(queueId = 123, durationMs = 189_700)
+        val ranked = selection.ranked(null, listOf(inQueue) + selection.discover())
+        assertEquals(inQueue, ranked.single { it.uri == match.uri })
+    }
+
+    @Test fun browsableSpotifyResultsAreMatchedWithoutTheQueueAndDiscardedWhenDisabled() {
+        val id = "spotify:track:1KywyxekfDEp3Ym7YP7S25"
+        fun fromService(mediaId: String, playable: Boolean, duration: Long = 192_833) =
+            androidx.media3.common.MediaItem.Builder().setMediaId(mediaId).setMediaMetadata(
+                androidx.media3.common.MediaMetadata.Builder().setArtist("Bill Withers")
+                    .setTitle("Who Is He (And What Is He To You)").setRecordingYear(1972).setGenre("Soul")
+                    .setDurationMs(duration).setIsPlayable(playable).build()).build()
+        assertNull(SpotifySearch.recording(fromService("spotify:episode:" + id.takeLast(22), true)))
+        assertNull(SpotifySearch.recording(fromService(id, false)))
+        val hit = requireNotNull(SpotifySearch.recording(fromService(id, true)))
+        assertEquals(192_833, hit.durationMs)
+        assertEquals(1972, hit.era)
+        val selection = SpotifySelection(false) { set -> set.indices.toList().toIntArray() }
+        selection.addResults(listOf(hit, hit))
+        val choices = selection.discover()
+        assertEquals(listOf(hit), choices)
+        val fromQueue = hit.copy(queueId = 9, durationMs = 0, style = "", era = 0)
+        val enriched = selection.ranked(null, listOf(fromQueue) + choices).single()
+        assertEquals(hit.copy(queueId = 9), enriched)
+        val queueOnly = selection.ranked(null, listOf(fromQueue.copy(durationMs = 192_810))).single()
+        assertEquals(hit.copy(queueId = 9, durationMs = 192_810), queueOnly)
+        val answer = selection.suggestions("", "")
+        assertEquals(id, answer.getBundle("0")?.getString("uri"))
+        assertEquals(hit, selection.choose(null, choices))
+        selection.clearResults()
+        assertTrue(selection.discover().isEmpty())
+    }
 }

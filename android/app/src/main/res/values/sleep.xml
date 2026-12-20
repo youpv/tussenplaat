@@ -1,0 +1,16 @@
+<resources>
+    <string name="sleep_timer">Slaaptimer</string>
+    <string name="sleep_prompt">Wanneer wil je dat de radio stopt?</string>
+    <string name="sleep_left">Nog %1$s</string>
+    <string name="sleep_track_left">Na dit nummer, uiterlijk over %1$s</string>
+    <string name="sleep_active">Slaaptimer. %1$s</string>
+    <string name="sleep_preset">%1$d min</string>
+    <string name="sleep_custom">Anders</string>
+    <string name="sleep_minutes">Aantal minuten</string>
+    <string name="sleep_range">Kies een aantal minuten tussen 1 en %1$d.</string>
+    <string name="sleep_start">Start</string>
+    <string name="sleep_track">Na dit nummer</string>
+    <string name="sleep_limit">Radio stopt bij een nieuwe titel, uiterlijk na %1$s.</string>
+    <string name="sleep_off">Uitzetten</string>
+    <string name="sleep_close">Sluiten</string>
+</resources>

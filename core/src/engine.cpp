@@ -18,6 +18,16 @@ struct Engine::Impl {
           info(detector->profile().name),
           player(stream, info, clock, breaks, detector->profile(), std::move(monitor)) {}
 
+    void title(Frame at, std::string text) {
+        const auto previous = breaks.active(Content::ad);
+        detector->title(at, text);
+        if (!previous) {
+            if (auto* ad = breaks.active(Content::ad)) info.adStarted(ad->begin);
+        }
+        info.title(at, std::move(text), clock.at(at));
+        player.titlesChanged();
+    }
+
     void analyse(Audio data) {
         auto observe = [&](Signal s) {
             s.time -= prefix;
@@ -48,7 +58,10 @@ Engine::~Engine() = default;
 void Engine::configure(Options o) { impl->player.configure(o); }
 void Engine::programmes(std::vector<Show> ignored) { impl->player.programmes(std::move(ignored)); }
 
+void Engine::avoid(std::vector<Track> songs) { impl->player.avoid(std::move(songs)); }
+
 void Engine::connect(int interval) {
+    impl->detector->connect(interval > 0);
     impl->clock.connect();
     impl->stream.connect(interval);
 }
@@ -74,13 +87,13 @@ void Engine::feed(Bytes bytes, int64_t receivedAtMs, bool eof) {
         p.info.audio(data);
         p.analyse(data);
     }, [&](Frame at, std::string title) {
-        const auto previous = p.breaks.active(Content::ad);
-        p.detector->title(at, title);
-        if (!previous) {
-            if (auto* ad = p.breaks.active(Content::ad)) p.info.adStarted(ad->begin);
-        }
-        p.info.title(at, std::move(title), p.clock.at(at));
+        p.title(at, std::move(title));
     }, eof);
+}
+
+void Engine::streamTitle(std::string title, int behindMs) {
+    if (behindMs < 0 || behindMs > 60'000 || !impl->stream.head()) return;
+    impl->title(std::max<Frame>(0, impl->stream.head() - Frame(behindMs) * rate / 1000), std::move(title));
 }
 
 void Engine::metadata(Metadata track) { impl->info.playlist(std::move(track)); }

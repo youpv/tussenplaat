@@ -1,9 +1,9 @@
 #include "music.hpp"
+#include "song_file.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <fstream>
 #include <limits>
 #include <unordered_map>
 
@@ -252,15 +252,15 @@ float MusicMeter::gain() const {
 }
 
 std::optional<Song> scanSong(const std::string& path, Track track) {
-    std::ifstream input(path, std::ios::binary);
+    SongFile input(path);
     if (!input) return {};
     Mp3 decoder;
     MusicMeter meter;
     Frame duration = 0;
     std::array<uint8_t, 16384> bytes;
     while (input) {
-        input.read(reinterpret_cast<char*>(bytes.data()), bytes.size());
-        auto pcm = decoder.decode({bytes.data(), static_cast<size_t>(input.gcount())}, input.eof());
+        const auto packet = input.read(bytes);
+        auto pcm = decoder.decode(packet, input.eof());
         duration += static_cast<Frame>(pcm.size());
         if (duration > rate * 15 * 60) return {};
         meter.feed(pcm);

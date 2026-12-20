@@ -50,7 +50,7 @@ class SpotifyBreakCheck : Instrumentation() {
             runOnMainSync {
                 probe = SpotifyProbe(targetContext)
                 control = MusicHandoff(radio, { focus.add(it) }, { interrupted = true }) {
-                    ExternalPlayer.spotify(targetContext, it, selection::choose)
+                    ExternalPlayer.spotify(targetContext, it, null, selection::choose)
                 }.apply { configure(true) }
             }
             val player = requireNotNull(control)

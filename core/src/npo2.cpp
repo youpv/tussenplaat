@@ -209,7 +209,11 @@ std::unique_ptr<Detector> detectorFor(std::string_view station, Breaks& target) 
     if (station == "npo5") return std::make_unique<SterStation>(target, "NPO Radio 5");
     if (station == "klassiek") return std::make_unique<SterStation>(target, "NPO Klassiek");
     if (station == "radio10") return radio10Detector(target);
+#ifdef __wasm32__
+    __builtin_trap(); // The worker only accepts one of the exported station indices.
+#else
     throw std::invalid_argument("No detector registered for this station");
+#endif
 }
 
 } // namespace radio
