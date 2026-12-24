@@ -132,7 +132,7 @@ make web
 
 Bouw de webversie op Linux x86-64 met Node.js 22 en de Clang-compiler uit dezelfde Android NDK. Stel `ANDROID_HOME` of `ANDROID_NDK_HOME` in. Naast het losse bestand maakt `make web` een statische site in `build/web`. Zet voor die variant alle bestanden uit `build/web` samen op een HTTPS-host.
 
-De debug-APK verschijnt na de build in `android/app/build/outputs/apk/debug`. De app verwerkt geluid lokaal. Voor de live uitzending, de speellijst en de hoesjes gebruikt hij internet. De [meetresultaten](break-analysis.md) beschrijven welke onderbrekingen we werkelijk hoorden.
+De debug-APK verschijnt na de build in `android/app/build/outputs/apk/debug`. Die staat als aparte app naast de versie uit een release. `make release` maakt een ondertekende APK als je een eigen sleutel hebt ingesteld in `~/.config/tussenplaat/signing.properties`. De app verwerkt geluid lokaal. Voor de live uitzending, de speellijst en de hoesjes gebruikt hij internet. De [meetresultaten](break-analysis.md) beschrijven welke onderbrekingen we werkelijk hoorden.
 
 De [testhandleiding](verification.md) beschrijft de afspeelproeven, de opname en de controles op een Samsung en in Android Auto. De ruwe radio-opname blijft lokaal. De scores en de gelabelde tijdlijn staan in de repo, zodat je de detector ook zonder de uitzending kunt testen.
 

@@ -1,9 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <instrumentation android:name=".RadioCheck" android:targetPackage="nl.youp.radio" />
-    <instrumentation android:name=".ReplayCheck" android:targetPackage="nl.youp.radio" />
-    <instrumentation android:name=".ProgrammeCheck" android:targetPackage="nl.youp.radio" />
-    <instrumentation android:name=".SessionCheck" android:targetPackage="nl.youp.radio" />
-    <instrumentation android:name=".SpotifyBreakCheck" android:targetPackage="nl.youp.radio" />
-    <instrumentation android:name=".RoomSwitchCheck" android:targetPackage="nl.youp.radio" />
-    <instrumentation android:name=".RoomCheck" android:targetPackage="nl.youp.radio" />
+    <instrumentation android:name=".RadioCheck" android:targetPackage="${applicationId}" />
+    <instrumentation android:name=".ReplayCheck" android:targetPackage="${applicationId}" />
+    <instrumentation android:name=".ProgrammeCheck" android:targetPackage="${applicationId}" />
+    <instrumentation android:name=".SessionCheck" android:targetPackage="${applicationId}" />
+    <instrumentation android:name=".SpotifyBreakCheck" android:targetPackage="${applicationId}" />
+    <instrumentation android:name=".RoomSwitchCheck" android:targetPackage="${applicationId}" />
+    <instrumentation android:name=".RoomCheck" android:targetPackage="${applicationId}" />
 </manifest>
