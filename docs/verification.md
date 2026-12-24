@@ -2,7 +2,7 @@
 
 ## Resultaat op de uitzending van 19 december
 
-De eerste twee uur dienden voor de afstelling. Daarna volgde de gemiste campagne van 10.57 uur. De derde rij begint om 11:51:08, na het vastleggen van de aangepaste reclameherkenning in `07a934c`. De opnamen rond 12, 13 en 14 uur kwamen pas daarna binnen. Deze indeling geldt voor reclame. De afbakening van de optionele nieuwsfunctie en het programmafilter zijn later nog aangepast.
+De eerste twee uur dienden voor de afstelling. Daarna volgde de gemiste campagne van 10.57 uur. De derde rij begint om 11:51:08, na het vastleggen van de aangepaste reclameherkenning in `3b4c7ba`. De opnamen rond 12, 13 en 14 uur kwamen pas daarna binnen. Deze indeling geldt voor reclame. De afbakening van de optionele nieuwsfunctie en het programmafilter zijn later nog aangepast.
 
 | Uitzending | Blokken gevonden | Precisie in tijd | Recall in tijd | Verloren presentatie | Doorgelaten reclame |
 |---|---:|---:|---:|---:|---:|
