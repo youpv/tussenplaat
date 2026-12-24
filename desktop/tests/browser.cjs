@@ -108,7 +108,9 @@ async function exercise(browser, url) {
     assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Racoon'])
     await access()
     await click('#tab-music')
-    assert.ok(await page.isVisible('#spotify-command'))
+    // Only a page in its own folder can name the program to run.
+    assert.equal(await page.isVisible('#spotify-command'),url === portable)
+    assert.equal(await page.isVisible('#spotify-guide'),url !== portable)
     await access()
     await page.focus('#tab-music')
     await page.keyboard.press('ArrowDown')
