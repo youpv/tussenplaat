@@ -1,0 +1,39 @@
+name: Reclame gehoord
+description: Tussenplaat liet een spot door, of sloeg juist te veel over
+title: "[zender] "
+labels: [herkenning]
+body:
+  - type: dropdown
+    id: zender
+    attributes:
+      label: Zender
+      options: [NPO Radio 2, NPO Radio 5, NPO Klassiek, Radio 10, Sky Radio]
+    validations:
+      required: true
+  - type: input
+    id: tijd
+    attributes:
+      label: Datum en tijd
+      description: Zo precies mogelijk. Daarmee is het blok terug te vinden.
+      placeholder: 24 december 2026, 13.57 uur
+    validations:
+      required: true
+  - type: dropdown
+    id: wat
+    attributes:
+      label: Wat gebeurde er?
+      options: [Ik hoorde reclame, Een deel van de uitzending viel weg, Tussenplaat kwam te laat terug, Iets anders]
+    validations:
+      required: true
+  - type: textarea
+    id: gehoord
+    attributes:
+      label: Wat hoorde je?
+      description: Bijvoorbeeld de adverteerder, een jingle ervoor of erna, of dat je net had ingeschakeld. Voeg geen opname toe.
+  - type: dropdown
+    id: waar
+    attributes:
+      label: Waar luisterde je?
+      options: [Android, Android Auto, Speaker of tv via de telefoon, Browser]
+    validations:
+      required: true

@@ -59,28 +59,28 @@ class PlayerScreenTest {
             val prefs = activity.settings
             val songs = listOf(SkippedSong("Ed Sheeran", "Perfect"))
             prefs.saveSkipped(songs)
-            // A choice from a version with one switch per artist.
-            prefs.edit().putBoolean("skip_ed_sheeran", false).apply()
+            assertTrue(prefs.skippedArtists().isEmpty())
             fun open() = activity.findViewById<View>(R.id.settings).run {
                 performClick()
                 org.robolectric.shadows.ShadowDialog.getLatestDialog()
             }
             val panel = open()
             fun views() = panel.window!!.decorView.allViews
-            assertEquals(listOf("Ella Langley", "Taylor Swift", "Alex Warren", "Stella Lefty"), prefs.skippedArtists())
             val field = views().filterIsInstance<android.widget.EditText>().single()
+            field.setText("Ella Langley")
+            field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE)
             field.setText("  Racoon ")
             views().filterIsInstance<android.widget.Button>().single { it.text == "Toevoegen" }.performClick()
             field.setText("racoon")
             field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE)
-            assertEquals(listOf("Ella Langley", "Taylor Swift", "Alex Warren", "Stella Lefty", "Racoon"), prefs.skippedArtists())
+            assertEquals(listOf("Ella Langley", "Racoon"), prefs.skippedArtists())
             views().single { it.contentDescription == "Ella Langley weer toestaan" }.performClick()
-            assertEquals(listOf("Taylor Swift", "Alex Warren", "Stella Lefty", "Racoon"), prefs.skippedArtists())
+            assertEquals(listOf("Racoon"), prefs.skippedArtists())
             views().filterIsInstance<Switch>().single { it.text.contains("Temper City") }.apply {
-                assertTrue(isChecked)
+                assertFalse(isChecked)
                 performClick()
             }
-            assertFalse(prefs.getBoolean(SKIP_BANDS_IL, true))
+            assertTrue(prefs.getBoolean(SKIP_BANDS_IL, false))
             assertEquals(songs, prefs.skippedSongs())
             panel.dismiss()
         } finally { controller.destroy() }

@@ -1,13 +1,13 @@
 #!/usr/bin/python3
-"""Radio on a Linux desktop: serves the web player to this computer only and
+"""Tussenplaat on a Linux desktop: serves the web player to this computer only and
 lets it drive the Spotify app through MPRIS, the desktop's media controls.
 
-Spotify plays the song itself. Radio asks it to start one recording, follows
+Spotify plays the song itself. Tussenplaat asks it to start one recording, follows
 the position and pauses it just before the end. No account, token or audio
 passes through here.
 
-  desktop/radio              start Radio and open the browser
-  desktop/radio --install    add Radio to the application menu
+  desktop/radio              start Tussenplaat and open the browser
+  desktop/radio --install    add Tussenplaat to the application menu
   desktop/radio --uninstall  remove it again
 """
 import argparse
@@ -314,15 +314,15 @@ def install():
     MENU.parent.mkdir(parents=True, exist_ok=True)
     MENU.write_text(f"""[Desktop Entry]
 Type=Application
-Name=Radio
-Comment=Radio zonder reclame, met muziek uit Spotify
+Name=Tussenplaat
+Comment=Tussenplaat zonder reclame, met muziek uit Spotify
 Exec="{ROOT / 'desktop' / 'radio'}"
 Icon={ROOT / 'assets' / 'icon.svg'}
 Terminal=false
 Categories=AudioVideo;Audio;Player;
 """)
     subprocess.run(["update-desktop-database", str(MENU.parent)], check=False, stderr=subprocess.DEVNULL)
-    print("Radio staat in je programmamenu.")
+    print("Tussenplaat staat in je programmamenu.")
 
 
 def main():
@@ -336,9 +336,9 @@ def main():
         return install()
     if args.uninstall:
         MENU.unlink(missing_ok=True)
-        return print("Radio staat niet meer in je programmamenu.")
+        return print("Tussenplaat staat niet meer in je programmamenu.")
     if not (SITE / "index.html").is_file():
-        sys.exit("Bouw Radio eerst met: make web")
+        sys.exit("Bouw Tussenplaat eerst met: make web")
     url = f"http://127.0.0.1:{args.port}/"
     try:
         server = Server(("127.0.0.1", args.port), Handler)
@@ -348,14 +348,14 @@ def main():
             page = urllib.request.urlopen(url, timeout=2).read(4096)
         except OSError:
             page = b""
-        if b"<title>Radio</title>" not in page:
+        if b"<title>Tussenplaat</title>" not in page:
             sys.exit(f"Poort {args.port} is bezet door een ander programma.")
         return None if args.no_browser else webbrowser.open(url)
     Handler.spotify = Spotify(Bus())
     threading.Thread(target=server.serve_forever, daemon=True).start()
     if not args.no_browser:
         webbrowser.open(url)
-    print("Radio draait op", url, flush=True)
+    print("Tussenplaat draait op", url, flush=True)
     try:
         # Stop a few minutes after the last tab closed.
         while Handler.listeners > 0 or time.monotonic() - Handler.last < 180:

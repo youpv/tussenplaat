@@ -49,7 +49,7 @@ function changeRule(song, add) {
   const stored = persist('avoid',avoid)
   player.send('config',{ options:options() })
   showRules()
-  if (!stored) message('Radio onthoudt dit alleen zolang dit venster open is.')
+  if (!stored) message('Tussenplaat onthoudt dit alleen zolang dit venster open is.')
   return stored
 }
 function showRules() {
@@ -91,7 +91,7 @@ function message(text) {
   toastTimeout = setTimeout(() => { $('toast').textContent = '' }, 3900)
 }
 
-const switches = { ads:true, news:false, talk:false, skipBandsIL:true, artwork:true, remember:true }
+const switches = { ads:true, news:false, talk:false, skipBandsIL:false, artwork:true, remember:true }
 const previous = read('settings')
 const settings = { lookahead:12,theme:'auto',level:80 }
 for (const [k,v] of Object.entries(switches)) settings[k] = typeof previous?.[k] === 'boolean' ? previous[k] : v
@@ -99,9 +99,9 @@ if ([10,12,15].includes(previous?.lookahead)) settings.lookahead = previous.look
 if (['auto','light','dark'].includes(previous?.theme)) settings.theme = previous.theme
 if (Number.isInteger(previous?.level) && previous.level >= 0 && previous.level <= 100) settings.level = previous.level
 settings.spotify = previous?.spotify === true
-// Older versions had one switch per artist.
+// The first versions had one switch per artist. Keep what was chosen there.
 settings.artists = Array.isArray(previous?.artists) ? previous.artists.filter(name => typeof name === 'string' && name).slice(0,100) :
-  ['Ella Langley','Ed Sheeran','Taylor Swift','Alex Warren','Stella Lefty'].filter(name => previous?.['skip' + name.replace(' ','')] !== false)
+  ['Ella Langley','Ed Sheeran','Taylor Swift','Alex Warren','Stella Lefty'].filter(name => previous?.['skip' + name.replace(' ','')] === true)
 const dark = matchMedia('(prefers-color-scheme: dark)')
 function theme() {
   root.dataset.tone = settings.theme === 'auto' ? (dark.matches ? 'dark' : 'light') : settings.theme
@@ -142,7 +142,7 @@ function onPlayback(event) {
     case 'audible': audible = true; fault = ''; break
     case 'starved': audible = false; break
     case 'retry': fault = 'Opnieuw verbinden…'; break
-    case 'error': fault = 'Afspelen mislukt. Open Radio in een recente browser en probeer het opnieuw.'; break
+    case 'error': fault = 'Afspelen mislukt. Open Tussenplaat in een recente browser en probeer het opnieuw.'; break
     case 'sleep': endSleep(); return
     case 'track':
       lists.set(selected.id,[...currentList().filter(t => t.start !== event.track.start),event.track].slice(-50))
@@ -366,7 +366,7 @@ function chooseTab(tab) {
     saved:'Je bewaarde nummers staan op deze computer.',
     history:settings.remember ? 'De laatste 100 nummers die je hier hebt gehoord.' : 'Je luistergeschiedenis staat uit.',
     suggestions:'De speler kiest nummers die bij de zender passen. Je opent ze in Spotify.',
-    local:'Tijdens reclame gaan je eigen nummers voor. Zonder tags leest Radio de naam uit ‘Artiest - Titel.flac’. Mp3, FLAC en WAV werken.',
+    local:'Tijdens reclame gaan je eigen nummers voor. Zonder tags leest Tussenplaat de naam uit ‘Artiest - Titel.flac’. Mp3, FLAC en WAV werken.',
   }[tab]
   $('local-files').hidden = tab !== 'local'
   $('clear').hidden = tab !== 'history' || !heard.length
@@ -541,12 +541,12 @@ function showSources() {
   const app = spotifyApp?.app || 'Spotify', reason = spotifyApp?.reason
   const linked = hosted && settings.spotify
   const offer = 'Spotify speelt tijdens reclame een nummer dat bij de zender past.'
-  const text = !hosted ? offer + (phone ? ' Op je telefoon koppel je Spotify in de Android-app van Radio.' : ' Daarvoor heeft Radio een klein programma op je computer nodig. Dat werkt op Linux.') :
-    !spotifyApp ? 'Radio op deze computer reageert niet. Start Radio opnieuw vanuit je programmamenu.' :
+  const text = !hosted ? offer + (phone ? ' Op je telefoon koppel je Spotify in de Android-app van Radio.' : ' Daarvoor heeft Tussenplaat een klein programma op je computer nodig. Dat werkt op Linux.') :
+    !spotifyApp ? 'Tussenplaat op deze computer reageert niet. Start Tussenplaat opnieuw vanuit je programmamenu.' :
     reason === 'missing' ? 'Er staat geen Spotify-app op deze computer. Spotifast en de app van Spotify werken allebei.' :
-    !linked ? offer + (app === 'Spotify' ? '' : ' Radio gebruikt ' + app + ' op deze computer.') :
+    !linked ? offer + (app === 'Spotify' ? '' : ' Tussenplaat gebruikt ' + app + ' op deze computer.') :
     reason === 'closed' ? app + ' is gesloten. Tot die tijd hoor je andere muziek.' :
-    reason === 'busy' ? app + ' speelt al iets. Pauzeer het, dan kan Radio zelf een nummer kiezen.' :
+    reason === 'busy' ? app + ' speelt al iets. Pauzeer het, dan kan Tussenplaat zelf een nummer kiezen.' :
     app + ' speelt tijdens reclame een nummer dat bij de zender past.'
   $('spotify-state').textContent = text
   $('spotify-card').classList.toggle('linked',linked && !reason && !!spotifyApp)
@@ -587,7 +587,7 @@ async function miniPlayer() {
     mini = win
     const doc = win.document
     doc.documentElement.lang = 'nl'
-    doc.title = 'Radio'
+    doc.title = 'Tussenplaat'
     doc.head.append(document.querySelector('style').cloneNode(true))
     const style = create('style')
     style.textContent = 'body{display:grid;align-content:center;min-height:100vh;padding:14px;gap:12px}strong,small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}strong{font-size:19px;letter-spacing:-.03em}small{color:var(--soft)}.transport{justify-content:space-between}.play{width:50px}.skip span{display:inline}#mini-info{min-width:0}'

@@ -11,18 +11,9 @@ internal const val SKIPPED_SONGS = "skipped_songs"
 
 internal const val SKIP_BANDS_IL = "skip_bands_il"
 private const val SKIPPED_ARTISTS = "skipped_artists"
-// The starting list. Versions up to 0.8.3 kept one switch for each of these.
-private val firstArtists = mapOf(
-    "skip_ella_langley" to "Ella Langley",
-    "skip_ed_sheeran" to "Ed Sheeran",
-    "skip_taylor_swift" to "Taylor Swift",
-    "skip_alex_warren" to "Alex Warren",
-    "skip_stella_lefty" to "Stella Lefty",
-)
 
 internal fun SharedPreferences.skippedArtists(): List<String> =
-    getString(SKIPPED_ARTISTS, null)?.lines()?.filter(String::isNotBlank)
-        ?: firstArtists.filterKeys { getBoolean(it, true) }.values.toList()
+    getString(SKIPPED_ARTISTS, null)?.lines()?.filter(String::isNotBlank).orEmpty()
 
 internal fun SharedPreferences.saveArtists(names: List<String>) = edit {
     putString(SKIPPED_ARTISTS, names.map { it.replace('\n', ' ').trim() }.distinctBy { it.lowercase() }.take(100).joinToString("\n"))
@@ -51,7 +42,7 @@ internal fun SharedPreferences.saveSkipped(songs: List<SkippedSong>) {
 
 internal fun NativeRadio.skippedSongs(settings: SharedPreferences) {
     val songs = settings.skippedSongs().flatMap { listOf(it.artist, it.title) }.toTypedArray()
-    avoid(songs, settings.skippedArtists().toTypedArray(), settings.getBoolean(SKIP_BANDS_IL, true))
+    avoid(songs, settings.skippedArtists().toTypedArray(), settings.getBoolean(SKIP_BANDS_IL, false))
 }
 
 internal class SkipOffer(private val activity: Activity) {

@@ -261,7 +261,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         position.text = when {
-            !active -> if (player?.playbackState == Player.STATE_READY) "Gepauzeerd" else "Radio"
+            !active -> if (player?.playbackState == Player.STATE_READY) "Gepauzeerd" else "Klaar"
             state.filler -> if (state.pendingLive) "Daarna live" else state.status
             waiting -> "Verbinden…"
             state.delay >= 1000 -> "${duration(state.delay)} achter live"

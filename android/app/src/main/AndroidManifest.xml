@@ -12,7 +12,7 @@
         <package android:name="com.spotify.music" />
     </queries>
     <application
-        android:label="Radio"
+        android:label="Tussenplaat"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/RadioTheme"
         android:allowBackup="false"

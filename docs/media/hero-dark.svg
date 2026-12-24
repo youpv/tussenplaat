@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-labelledby="t d">
-<title id="t">Radio</title><desc id="d">Een langzaam draaiende plaat in een hoes en een afstemschaal met vijf Nederlandse zenders</desc>
+<title id="t">Tussenplaat</title><desc id="d">Een langzaam draaiende plaat in een hoes en een afstemschaal met vijf Nederlandse zenders</desc>
 <style>
 .disc{animation:spin 6s linear infinite}
 .needle{animation:tune 20s cubic-bezier(.6,0,.2,1) infinite}
@@ -8,7 +8,7 @@
 @media (prefers-reduced-motion:reduce){.disc,.needle{animation:none}}
 </style>
 <g font-family="Helvetica Neue,Helvetica,Arial,Liberation Sans,sans-serif">
-<text x="60" y="142" font-size="128" font-weight="700" letter-spacing="-7" fill="#faf9f4">Radio</text>
+<text x="60" y="142" font-size="112" font-weight="700" letter-spacing="-6" fill="#faf9f4">Tussenplaat</text>
 <text x="64" y="204" font-size="29" letter-spacing="-.5" fill="#bab8b2">Nederlandse radio, met muziek in plaats van reclame</text>
 <text x="104.8" y="364" font-size="19" text-anchor="middle" fill="#bab8b2">Radio 2</text>
 <text x="254.4" y="364" font-size="19" text-anchor="middle" fill="#bab8b2">Radio 5</text>

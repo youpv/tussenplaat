@@ -2,14 +2,14 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.svg">
-  <img src="docs/media/hero-light.svg" alt="Radio. Nederlandse radio, met muziek in plaats van reclame." width="100%">
+  <img src="docs/media/hero-light.svg" alt="Tussenplaat. Nederlandse radio, met muziek in plaats van reclame." width="100%">
 </picture>
 
 [**Aan de slag**](#aan-de-slag) · [**Hoe het werkt**](#hoe-het-werkt) · [**Handleiding**](docs/handleiding.md) · [**Metingen**](docs/verification.md)
 
 </div>
 
-Radio speelt vijf Nederlandse zenders op je telefoon, in Android Auto en op je computer. Begint de reclame, dan hoor je een nummer dat bij de zender past, uit Spotify of uit je eigen map. Dat nummer speelt helemaal uit. Daarna gaat de uitzending verder bij het eerste woord na de reclame.
+Tussenplaat is een radio-app met vijf Nederlandse zenders, voor je telefoon, Android Auto en je computer. Begint de reclame, dan hoor je een nummer dat bij de zender past, uit Spotify of uit je eigen map. Dat nummer speelt helemaal uit. Daarna gaat de uitzending verder bij het eerste woord na de reclame.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/timeline-dark.svg">
@@ -18,14 +18,14 @@ Radio speelt vijf Nederlandse zenders op je telefoon, in Android Auto en op je c
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/showcase-dark.png">
-  <img src="docs/media/showcase-light.png" alt="Radio in de browser en op een Android-telefoon, terwijl Spotify tijdens de reclame Rockit van Herbie Hancock speelt" width="100%">
+  <img src="docs/media/showcase-light.png" alt="Tussenplaat in de browser en op een Android-telefoon, terwijl Spotify tijdens de reclame Rockit van Herbie Hancock speelt" width="100%">
 </picture>
 
 ## Wat je ermee kunt
 
 - **Reclame overslaan** op alle vijf de zenders.
 - **Zelf de muziek kiezen.** Koppel Spotify met één knop, of wijs een map aan met mp3, FLAC of WAV.
-- **Platen, artiesten en programma's overslaan.** Radio onthoudt wat je niet meer wilt horen.
+- **Platen, artiesten en programma's overslaan.** Tussenplaat onthoudt wat je niet meer wilt horen.
 - **Luisteren waar je wilt.** Speel af op Google Cast, Sonos en andere speakers in huis, of bedien de zenders vanaf het stuur.
 - **In slaap vallen.** De timer draait het geluid langzaam weg, of stopt na het nummer dat nu speelt.
 
@@ -39,7 +39,7 @@ Radio speelt vijf Nederlandse zenders op je telefoon, in Android Auto en op je c
 
 ## Aan de slag
 
-Je bouwt Radio nu nog zelf. Installeer eerst de [bouwgereedschappen](docs/handleiding.md#bouwen).
+Je bouwt Tussenplaat nu nog zelf. Installeer eerst de [bouwgereedschappen](docs/handleiding.md#bouwen).
 
 ### Android
 
@@ -48,7 +48,7 @@ make android
 adb install android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Je hebt Android 9 of nieuwer nodig. Tik op **Spotify koppelen** onderaan het scherm. De eerste keer vraagt Android om meldingstoegang. Daarmee bedient Radio de Spotify-app; je meldingen leest hij niet.
+Je hebt Android 9 of nieuwer nodig. Tik op **Spotify koppelen** onderaan het scherm. De eerste keer vraagt Android om meldingstoegang. Daarmee bedient Tussenplaat de Spotify-app; je meldingen leest hij niet.
 
 ### Computer
 
@@ -58,20 +58,20 @@ make web
 
 Open `build/Radio.html` in je browser. Het is één bestand met de muziek erin, dus je kunt het ook meenemen naar een andere computer.
 
-Wil je Spotify erbij? Op Linux bedient Radio de app van Spotify of [Spotifast](https://github.com/crmne/spotifast):
+Wil je Spotify erbij? Op Linux bedient Tussenplaat de app van Spotify of [Spotifast](https://github.com/crmne/spotifast):
 
 ```sh
 desktop/radio --install
 ```
 
-Start Radio daarna vanuit je programmamenu en klik op **Spotify koppelen**.
+Start Tussenplaat daarna vanuit je programmamenu en klik op **Spotify koppelen**.
 
 > [!TIP]
-> Zet crossfade uit in Spotify. Anders hoor je het begin van het volgende nummer voordat Radio pauzeert.
+> Zet crossfade uit in Spotify. Anders hoor je het begin van het volgende nummer voordat Tussenplaat pauzeert.
 
 ## Hoe het werkt
 
-Radio loopt standaard 12 seconden achter op de zender en luistert vooruit. Reclameblokken beginnen en eindigen met vaste tunes, en die herkent hij aan het geluid. Radio 10 en Sky Radio sturen daarnaast berichten mee over elke spot.
+Tussenplaat loopt standaard 12 seconden achter op de zender en luistert vooruit. Reclameblokken beginnen en eindigen met vaste tunes, en die herkent hij aan het geluid. Radio 10 en Sky Radio sturen daarnaast berichten mee over elke spot.
 
 ```mermaid
 flowchart LR
@@ -91,20 +91,20 @@ Op een opgenomen zaterdag van NPO Radio 2[^meting] was dit het resultaat:
 | **12 van 12** | **0 s** van 38 minuten | **0 s** | **0** van 22 |
 
 <details>
-<summary><b>Naar welke diensten maakt Radio verbinding?</b></summary>
+<summary><b>Naar welke diensten maakt Tussenplaat verbinding?</b></summary>
 
 <br>
 
-Met de zenders voor geluid, speellijst en programmagids, en met hun servers voor albumhoezen. Radio heeft geen eigen server, geen account en geen statistieken. Je instellingen, bewaarde nummers en geschiedenis blijven op je apparaat.
+Met de zenders voor geluid, speellijst en programmagids, en met hun servers voor albumhoezen. Tussenplaat heeft geen eigen server, geen account en geen statistieken. Je instellingen, bewaarde nummers en geschiedenis blijven op je apparaat.
 
 </details>
 
 <details>
-<summary><b>Speelt Radio zelf muziek van Spotify af?</b></summary>
+<summary><b>Speelt Tussenplaat zelf muziek van Spotify af?</b></summary>
 
 <br>
 
-Nee. De Spotify-app speelt het nummer. Radio start het, volgt de speelduur en pauzeert 3 seconden voor het einde. Zonder Spotify hoor je je eigen bestanden of een van de 13 ingebouwde nummers. Op een speaker in huis kan Spotify niet meespelen.
+Nee. De Spotify-app speelt het nummer. Tussenplaat start het, volgt de speelduur en pauzeert 3 seconden voor het einde. Zonder Spotify hoor je je eigen bestanden of een van de 13 ingebouwde nummers. Op een speaker in huis kan Spotify niet meespelen.
 
 </details>
 
@@ -122,7 +122,7 @@ Een nieuwe tune of losse spot kan erdoor glippen. Tik dan op **Overslaan**. Zend
 
 <br>
 
-Die is er niet. Op Android en Linux bedient Radio de Spotify-app via de mediabediening van het systeem. iOS geeft apps die toegang niet.
+Die is er niet. Op Android en Linux bedient Tussenplaat de Spotify-app via de mediabediening van het systeem. iOS geeft apps die toegang niet.
 
 </details>
 
@@ -134,15 +134,17 @@ make android    # APK, tests en lint
 make web-test   # de webspeler in een echte browser
 ```
 
-Een zender toevoegen begint met een opname en een lijst van waar de reclame zit. De [handleiding](docs/handleiding.md#een-zender-toevoegen) wijst de bestanden aan.
+Hulp is welkom, vooral bij nieuwe zenders en gemiste reclame. Begin bij [CONTRIBUTING.md](CONTRIBUTING.md). Hoorde je toch een spot? [Meld welke zender en hoe laat](../../issues/new?template=reclame.yml).
 
 > [!IMPORTANT]
 > Zet geen opnamen van uitzendingen in een issue of pull request. Meet de tunes op je eigen computer en deel alleen de meetwaarden, zoals in [`docs/data`](docs/data).
 
-## Met dank aan
+## Licentie en dank
+
+De code valt onder de [MIT-licentie](LICENSE). Je mag haar gebruiken, aanpassen en verder verspreiden.
 
 De ingebouwde muziek is van [Jason Shaw](https://audionautix.com) en [Kevin MacLeod](https://incompetech.com), onder [CC BY 4.0](assets/music/CREDITS.txt). [minimp3](https://github.com/lieff/minimp3) en [dr_libs](https://github.com/mackron/dr_libs) lezen de audiobestanden. [MusicBrainz](https://musicbrainz.org) leverde de namen van bands.
 
-Radio hoort niet bij de NPO, Talpa, Spotify of een van de zenders. Hun namen staan hier om aan te geven waar je naar luistert.
+Tussenplaat hoort niet bij de NPO, Talpa, Spotify of een van de zenders. Hun namen staan hier om aan te geven waar je naar luistert.
 
 [^meting]: 5,9 uur op 19 december 2026. De herkenning is afgesteld op de eerste zes blokken. De laatste zes kwamen daarna pas binnen. Nieuwe campagnes en andere dagen kunnen anders uitpakken. Zie de [volledige meting](docs/verification.md).

@@ -108,7 +108,7 @@ class RadioService : MediaLibraryService() {
             putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
             putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
         }
-        private val root = folder("radio", "Radio")
+        private val root = folder("radio", "Tussenplaat")
         // A single tab holding every station as a large tile, so none sits behind a further page.
         private val stationsTab = folder("stations", "Zenders").let { tab ->
             tab.buildUpon().setMediaMetadata(tab.mediaMetadata.buildUpon().setExtras(grid).build()).build()

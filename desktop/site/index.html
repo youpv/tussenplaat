@@ -6,14 +6,14 @@
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f6f5f0">
-  <title>Radio</title>
+  <title>Tussenplaat</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23b51635'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='white' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='white'/%3E%3C/svg%3E">
   <style>/*STYLE*/</style>
 </head>
 <body>
   <div class="page">
     <header>
-      <h1><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="currentColor"/><circle cx="20" cy="20" r="7" fill="var(--ground)"/><circle cx="20" cy="20" r="2"/><path d="M5 19a15 15 0 0 1 14-14M35 21a15 15 0 0 1-14 14" stroke="var(--ground)" stroke-width="2.1" fill="none"/></svg>Radio</h1>
+      <h1><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="currentColor"/><circle cx="20" cy="20" r="7" fill="var(--ground)"/><circle cx="20" cy="20" r="2"/><path d="M5 19a15 15 0 0 1 14-14M35 21a15 15 0 0 1-14 14" stroke="var(--ground)" stroke-width="2.1" fill="none"/></svg><span>Tussenplaat</span></h1>
       <nav aria-label="Speler">
         <button data-open="collection" aria-label="Mijn muziek" title="Mijn muziek" class="nav"><i data-icon="collection"></i><span>Mijn muziek</span></button>
         <button id="spotify-nav" aria-label="Spotify koppelen" title="Spotify koppelen" class="nav"><i data-icon="music"></i><span>Spotify koppelen</span></button>
@@ -95,7 +95,7 @@
             <ol id="spotify-setup" hidden>
               <li>Voer dit één keer uit in een terminal:
                 <span class="command"><code id="spotify-command"></code><button class="secondary" id="spotify-copy">Kopiëren</button></span></li>
-              <li>Open Radio daarna vanuit je programmamenu en kies daar ‘Spotify koppelen’.</li>
+              <li>Open Tussenplaat daarna vanuit je programmamenu en kies daar ‘Spotify koppelen’.</li>
             </ol>
           </div>
           <div class="source-actions" id="spotify-actions">
@@ -110,7 +110,7 @@
           </div>
           <div class="source-actions"><button class="secondary" id="own-open">Bestanden kiezen</button></div>
         </div>
-        <p class="note">Is er niets anders beschikbaar? Dan hoor je een van de 13 instrumentale nummers uit Radio zelf.</p>
+        <p class="note">Is er niets anders beschikbaar? Dan hoor je een van de 13 instrumentale nummers uit Tussenplaat zelf.</p>
       </section>
       <section role="tabpanel" id="pane-skip" aria-labelledby="tab-skip" hidden>
         <h3>Overslaan in de uitzending</h3>
@@ -142,12 +142,12 @@
       <section role="tabpanel" id="pane-listen" aria-labelledby="tab-listen" hidden>
         <h3>Buffer</h3>
         <fieldset class="choices" id="ahead">
-          <legend>Zo ver loopt Radio achter op de zender</legend>
+          <legend>Zo ver loopt Tussenplaat achter op de zender</legend>
           <label><input type="radio" name="ahead" value="10"><span>10 s</span></label>
           <label><input type="radio" name="ahead" value="12"><span>12 s</span></label>
           <label><input type="radio" name="ahead" value="15"><span>15 s</span></label>
         </fieldset>
-        <p class="note">Met een grotere buffer herkent Radio reclame zekerder en overbrugt hij een langere storing.</p>
+        <p class="note">Met een grotere buffer herkent Tussenplaat reclame zekerder en overbrugt hij een langere storing.</p>
         <h3>Geschiedenis</h3>
         <label class="row"><span>Bijhouden wat je hoort<small>De laatste 100 nummers, alleen op deze computer</small></span><input type="checkbox" role="switch" id="remember" aria-label="Bijhouden wat je hoort"></label>
       </section>

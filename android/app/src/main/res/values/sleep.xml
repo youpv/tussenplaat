@@ -10,7 +10,7 @@
     <string name="sleep_range">Kies een aantal minuten tussen 1 en %1$d.</string>
     <string name="sleep_start">Start</string>
     <string name="sleep_track">Na dit nummer</string>
-    <string name="sleep_limit">Radio stopt bij een nieuwe titel, uiterlijk na %1$s.</string>
+    <string name="sleep_limit">Tussenplaat stopt bij een nieuwe titel, uiterlijk na %1$s.</string>
     <string name="sleep_off">Uitzetten</string>
     <string name="sleep_close">Sluiten</string>
 </resources>

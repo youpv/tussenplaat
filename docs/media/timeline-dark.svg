@@ -18,7 +18,7 @@
 <g><rect x="447.52" y="182" width="415.2" height="64" rx="8" fill="#ff8399" /><text x="465.52" y="222" font-size="21" font-weight="600" fill="#251013">Heel nummer uit Spotify</text></g>
 <g><rect x="866.72" y="182" width="153.2" height="64" rx="8" fill="#2a2a2f" /><text x="884.72" y="222" font-size="21" font-weight="600" fill="#faf9f4">Nieuws</text></g>
 <g><rect x="1023.92" y="182" width="216.08" height="64" rx="8" fill="#2a2a2f" /><text x="1041.92" y="222" font-size="21" font-weight="600" fill="#faf9f4">Volgende plaat</text></g>
-<text x="447.52" y="284" font-size="20" fill="#bab8b2">Duurt het nummer langer? Dan bewaart Radio de uitzending. Je mist niets.</text>
+<text x="447.52" y="284" font-size="20" fill="#bab8b2">Duurt het nummer langer? Dan bewaart Tussenplaat de uitzending. Je mist niets.</text>
 </g>
 <g class="head"><path d="M196 34V256" stroke="#faf9f4" stroke-width="3"/><circle cx="196" cy="32" r="6" fill="#faf9f4"/></g>
 </svg>

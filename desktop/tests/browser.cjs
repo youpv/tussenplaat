@@ -77,7 +77,13 @@ async function exercise(browser, url) {
   await access()
   await shot('desktop-idle')
   if (!live) {
-    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Ed Sheeran','Taylor Swift','Alex Warren','Stella Lefty'])
+    assert.deepEqual(await page.evaluate(()=>options().artists),[])
+    assert.equal(await page.evaluate(()=>options().skipBandsIL),false)
+    // Choices from a version with one switch per artist survive.
+    await page.evaluate(()=>localStorage.setItem('radio.settings',JSON.stringify({ skipEllaLangley:true,skipEdSheeran:true,skipTaylorSwift:false,skipBandsIL:true })))
+    await page.reload()
+    await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')})
+    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Ed Sheeran'])
     // The preview uses its own engine before the first press of Play.
     await page.evaluate(()=>bundle.catalogue.push({
       id:'a'.repeat(22),artist:'Ed Sheeran & Elton John',title:'Merry Christmas',durationMs:200000,
@@ -93,13 +99,13 @@ async function exercise(browser, url) {
     await click('#skipBandsIL')
     assert.equal(await page.evaluate(()=>options().skipBandsIL),false)
     await click('[aria-label="Ed Sheeran weer toestaan"]')
-    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Taylor Swift','Alex Warren','Stella Lefty'])
+    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley'])
     await page.fill('#artist-name','  Racoon ')
     await page.keyboard.press('Enter')
     await page.fill('#artist-name','racoon')
     await page.keyboard.press('Enter')
     assert.match(await page.textContent('#artist-state'),/staat al in de lijst/)
-    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Taylor Swift','Alex Warren','Stella Lefty','Racoon'])
+    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Racoon'])
     await access()
     await click('#tab-music')
     assert.ok(await page.isVisible('#spotify-command'))
@@ -248,7 +254,7 @@ async function exercise(browser, url) {
   assert.deepEqual(await page.evaluate(()=>[selected.id,settings.lookahead,settings.news,guides.get('npo2').ignored.size===1,
     document.documentElement.dataset.tone]),['sky',15,true,true,'dark'])
   if (!live) {
-    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Taylor Swift','Alex Warren','Stella Lefty','Racoon'])
+    assert.deepEqual(await page.evaluate(()=>options().artists),['Ella Langley','Racoon'])
     assert.equal(await page.evaluate(()=>saved.length),1)
     await page.keyboard.press('1')
     await wait(()=>audible && state.title==='Rockit')

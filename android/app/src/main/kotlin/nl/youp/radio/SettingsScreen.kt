@@ -339,7 +339,7 @@ internal class SettingsScreen(
         draw()
         group.divider()
         group.toggle(R.string.skip_bands_il, text(R.string.skip_bands_il_details),
-            settings.getBoolean(SKIP_BANDS_IL, true), SKIP_BANDS_IL)
+            settings.getBoolean(SKIP_BANDS_IL, false), SKIP_BANDS_IL)
     }
 
     private fun buffer(group: LinearLayout) {
