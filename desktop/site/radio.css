@@ -357,6 +357,7 @@ input::placeholder { color:var(--soft) }
 .choices input:checked + span { background:var(--ink); border-color:var(--ink); color:var(--ground); font-weight:600 }
 .choices input:focus-visible + span { outline:2px solid var(--ink); outline-offset:3px }
 #spotify-nav.running { color:var(--accent) }
+#spotify-guide { justify-content:flex-start; margin:0; font-weight:600 }
 #collection { width:min(600px,100% - 32px); height:min(675px,100dvh - 40px) }
 .tabs { gap:8px; margin-bottom:20px; flex-wrap:wrap }
 .tabs button { font-size:14px; min-height:42px; padding:6px 12px; background:var(--ground) }

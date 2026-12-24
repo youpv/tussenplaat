@@ -518,6 +518,9 @@ function showArtists() {
 // opened as a file or from a website has no such partner.
 const hosted = location.protocol === 'http:' && location.hostname === '127.0.0.1'
 const phone = matchMedia('(pointer:coarse) and (max-width:760px)').matches
+// A page opened from its own folder knows where the program is. A downloaded
+// copy has no such program next to it.
+const home = location.protocol === 'file:' ? decodeURIComponent(location.pathname).match(/^(.*)\/build\/Radio\.html$/)?.[1] : null
 let spotifyApp = null
 function shareSpotify() {
   if (hosted) player.send('spotify',{ linked:settings.spotify, status:spotifyApp,
@@ -551,7 +554,8 @@ function showSources() {
   $('spotify-state').textContent = text
   $('spotify-card').classList.toggle('linked',linked && !reason && !!spotifyApp)
   $('spotify-crossfade').hidden = !linked
-  $('spotify-setup').hidden = hosted || phone
+  $('spotify-setup').hidden = hosted || phone || !home
+  $('spotify-guide').hidden = hosted || phone || !!home
   $('spotify-actions').hidden = !hosted
   $('spotify-link').hidden = !hosted || !spotifyApp || reason === 'missing' || (linked && reason !== 'closed')
   $('spotify-link').textContent = linked ? app + ' openen' : 'Spotify koppelen'
@@ -764,8 +768,6 @@ if (hosted) {
   }
   events.onerror = () => { spotifyApp = null; showSources() }
 }
-// A page opened from its own folder knows where the program is.
-const home = location.protocol === 'file:' ? decodeURIComponent(location.pathname).match(/^(.*)\/build\/Radio\.html$/)?.[1] : null
 $('spotify-command').textContent = (home ? (/^[\w./-]+$/.test(home) ? home : "'" + home.replaceAll("'","'\\''") + "'") + '/' : '') + 'desktop/radio --install'
 $('spotify-copy').onclick = async () => {
   try {

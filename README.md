@@ -50,17 +50,12 @@ Tik daarna op **Spotify koppelen** onderaan het scherm. Android vraagt om meldin
 
 ### Computer
 
-De webspeler bouw je zelf. Installeer eerst de [bouwgereedschappen](docs/handleiding.md#bouwen).
+**[Download Tussenplaat.html](https://github.com/youpv/tussenplaat/releases/latest/download/Tussenplaat.html)** (40 MB) en open het bestand in Chrome, Edge of Firefox. De muziek zit erin, dus je hoeft niets te installeren.
+
+Wil je Spotify erbij? Op Linux bedient Tussenplaat de app van Spotify of [Spotifast](https://github.com/crmne/spotifast). Daarvoor heb je de broncode en de [bouwgereedschappen](docs/handleiding.md#bouwen) nodig:
 
 ```sh
 make web
-```
-
-Open `build/Radio.html` in je browser. Het is één bestand met de muziek erin, dus je kunt het ook meenemen naar een andere computer.
-
-Wil je Spotify erbij? Op Linux bedient Tussenplaat de app van Spotify of [Spotifast](https://github.com/crmne/spotifast):
-
-```sh
 desktop/radio --install
 ```
 
