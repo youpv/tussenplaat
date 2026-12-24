@@ -39,18 +39,18 @@ Tussenplaat is een radio-app met vijf Nederlandse zenders, voor je telefoon, And
 
 ## Aan de slag
 
-Je bouwt Tussenplaat nu nog zelf. Installeer eerst de [bouwgereedschappen](docs/handleiding.md#bouwen).
-
 ### Android
 
-```sh
-make android
-adb install android/app/build/outputs/apk/debug/app-debug.apk
-```
+**[Download Tussenplaat.apk](https://github.com/youpv/tussenplaat/releases/latest/download/Tussenplaat.apk)** (44 MB, voor Android 9 of nieuwer) en open het bestand op je telefoon. Android vraagt eerst of je browser apps mag installeren.
 
-Je hebt Android 9 of nieuwer nodig. Tik op **Spotify koppelen** onderaan het scherm. De eerste keer vraagt Android om meldingstoegang. Daarmee bedient Tussenplaat de Spotify-app; je meldingen leest hij niet.
+Tik daarna op **Spotify koppelen** onderaan het scherm. Android vraagt om meldingstoegang. Daarmee bedient Tussenplaat de Spotify-app; je meldingen leest hij niet.
+
+> [!NOTE]
+> Is de schakelaar voor meldingstoegang grijs? Android blokkeert die bij apps van buiten de Play Store. Open **Instellingen → Apps → Tussenplaat**, tik op de drie puntjes rechtsboven en kies **Beperkte instellingen toestaan**.
 
 ### Computer
+
+De webspeler bouw je zelf. Installeer eerst de [bouwgereedschappen](docs/handleiding.md#bouwen).
 
 ```sh
 make web

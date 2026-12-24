@@ -1,18 +1,39 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application") version "9.5.3"
 }
+
+// The release key lives outside the repository. Without it a release build
+// stays unsigned and everything else works as usual.
+val signing = file(providers.environmentVariable("TUSSENPLAAT_SIGNING").orNull
+    ?: "${System.getProperty("user.home")}/.config/tussenplaat/signing.properties")
 
 android {
     namespace = "nl.youp.radio"
     compileSdk = 37
     ndkVersion = "27.1.12297006"
     defaultConfig {
-        applicationId = "nl.youp.radio"
+        // Published. A different id is a different app to Android.
+        applicationId = "dev.youp.tussenplaat"
         minSdk = 28
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.9.0"
+        versionCode = 14
+        versionName = "0.10.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+    buildFeatures.buildConfig = true
+    if (signing.isFile) signingConfigs.create("release") {
+        val values = Properties().apply { signing.inputStream().use(::load) }
+        storeFile = file(values.getProperty("storeFile"))
+        storePassword = values.getProperty("storePassword")
+        keyAlias = values.getProperty("keyAlias")
+        keyPassword = values.getProperty("keyPassword")
+    }
+    buildTypes {
+        // A development build sits next to the released app.
+        debug { applicationIdSuffix = ".debug" }
+        release { signingConfig = signingConfigs.findByName("release") }
     }
     externalNativeBuild {
         cmake {

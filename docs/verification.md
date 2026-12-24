@@ -19,6 +19,10 @@ De aparte nieuwsstand herkende 99,920% van het gelabelde nieuws. Bij lange aanko
 
 Bij 468 keuzes op basis van 39 platen uit de uitzending pasten 458 keuzes bij de genrecombinaties uit de test. De gemiddelde absolute verschillen waren 8,4 jaar, 14,9 bpm en 0,047 op de energieschaal van 0 tot 1. In de Top 2000-proef vielen alle 78 keuzes binnen rock of pop. De verschillen waren 5,6 jaar, 17,1 bpm en 0,113 energie. Bij een proef van twee uur na de laatste plaat van de ochtend koos de speler 64 nummers uit acht passende titels. De zes laatst gespeelde nummers kwamen bij de volgende keuze niet terug.
 
+## De release-APK van versie 0.10.0
+
+Op 24 december is de ondertekende APK geïnstalleerd op een schone emulator met Android 17. Sky Radio speelde live met titel en artiest, het instellingenscherm opende en de app startte opnieuw na een geforceerde stop. Er waren geen crashes. Spotify, Android Auto en speakers zijn met dit bestand niet geprobeerd.
+
 ## Haperingen op de speaker en versie 0.9.0
 
 Op 24 december viel de muziek op een Sonos weg terwijl het logboek van de Samsung meeliep. De encoder verwerkt normaal 50 blokken van 20 ms per seconde. Tussen 13:33:40 en 13:34:06 zakte dat in stukken van vijf seconden naar 41, 36 en 21. De vaste controle van de speaker, elke 3,02 s, kwam om 13:33:43 een halve seconde te laat en om 13:33:50 1,3 s. De wifi-sterkte was -40 dBm en de radiostream werd niet verbroken. Radio stuurde het geluid precies op tijd, zonder reserve op de speaker, en vulde elk gat van meer dan 60 ms met stilte.
@@ -110,8 +114,8 @@ Bij de [toestelproef](../android/app/src/debug/kotlin/nl/youp/radio/RoomSwitchCh
 Deze twee opdrachten in de debugversie zoeken eerst de apparaten en spelen daarna kort af. Vul in de tweede opdracht de exacte naam in van een al eerder gekozen speaker.
 
 ```sh
-adb shell am instrument -w nl.youp.radio/.RoomCheck
-adb shell am instrument -w -e speaker 'Woonkamer' nl.youp.radio/.RoomSwitchCheck
+adb shell am instrument -w dev.youp.tussenplaat.debug/nl.youp.radio.RoomCheck
+adb shell am instrument -w -e speaker 'Woonkamer' dev.youp.tussenplaat.debug/nl.youp.radio.RoomSwitchCheck
 ```
 
 Zo controleer je de andere functies op een ontvanger.
@@ -263,9 +267,9 @@ Voor een nieuwe opname van alle vier de zenders kun je `uv run --no-project tool
 Deze proef gebruikt de echte Spotify-app en slaat op verzoek het midden van één nummer over. Zet in Spotify Crossfade op 0 s, pauzeer een afspeellijst op de telefoon en kies Spotify in Radio. De test bewaart de eerste schone radio na het blok. Hij controleert de radio-uitvoer zonder die op de luidspreker te zetten. Spotify is hoorbaar. De eerste proef gebruikt hetzelfde fragment van 330 s als de lokale proef. De tweede proef gebruikt live radio en vraagt met de knop om een volgende Spotify-plaat. Begin de live proef buiten een reclameblok.
 
 ```sh
-dd if=captures/replay/npo2.mp3 bs=24000 skip=9624 count=330 status=none | adb -d shell -T run-as nl.youp.radio dd of=cache/campaign-test.mp3 bs=65536
-adb -d shell am instrument -w -r -e spotify last15 nl.youp.radio/.SpotifyBreakCheck
-adb -d shell am instrument -w -r -e spotify last15 -e next yes nl.youp.radio/.RadioCheck
+dd if=captures/replay/npo2.mp3 bs=24000 skip=9624 count=330 status=none | adb -d shell -T run-as dev.youp.tussenplaat.debug dd of=cache/campaign-test.mp3 bs=65536
+adb -d shell am instrument -w -r -e spotify last15 dev.youp.tussenplaat.debug/nl.youp.radio.SpotifyBreakCheck
+adb -d shell am instrument -w -r -e spotify last15 -e next yes dev.youp.tussenplaat.debug/nl.youp.radio.RadioCheck
 ```
 
 De Samsung bood zowel directe links als zoekopdrachten aan de mediasessie aan. Bij de toestelproef startte geen van beide een nummer. De keuze via `skipToQueueItem` startte het gewenste nummer wel. De proef startte Spotify bij 46,720 s in de opname zonder handmatige opdracht. De laatste spot eindigde op 256,687 s. Bij alle drie de proeven begon de radio op 256,750 s, 63 ms na de laatste spot.
@@ -287,7 +291,7 @@ De app is getest op een Samsung SM-S938B met Android 17 (API 37). De test in de 
 ```sh
 make android
 adb -d install --user 0 -r android/app/build/outputs/apk/debug/app-debug.apk
-adb -d shell am instrument -w -r nl.youp.radio/.RadioCheck
+adb -d shell am instrument -w -r dev.youp.tussenplaat.debug/nl.youp.radio.RadioCheck
 ```
 
 In de toesteltest van 10.50 uur was de extra vertraging bij de start 0 ms boven de ingestelde 12 s. *Impact Moderato* duurt 75.624 ms. Na 76.146 ms meldde de mediasessie dat de radio weer speelde. De test slaagde met `INSTRUMENTATION_CODE: -1`. De rapportage van de app ververst elke halve seconde. De controles per sample gebeuren in de afspeeltest op de computer.
@@ -295,8 +299,8 @@ In de toesteltest van 10.50 uur was de extra vertraging bij de start 0 ms boven 
 De tweede toesteltest stuurt 330 s van de echte opname door dezelfde decoder en mixer in de APK. Hij laat de foutieve titel van Miss Montreal gedurende het hele fragment staan. De telefoon speelt hierbij geen geluid af. De test gebruikt alleen de cache van de debugversie en verwijdert beide tijdelijke bestanden na afloop.
 
 ```sh
-dd if=captures/replay/npo2.mp3 bs=24000 skip=9624 count=330 status=none | adb -d shell -T run-as nl.youp.radio dd of=cache/campaign-test.mp3 bs=65536
-adb -d shell am instrument -w -r nl.youp.radio/.ReplayCheck
+dd if=captures/replay/npo2.mp3 bs=24000 skip=9624 count=330 status=none | adb -d shell -T run-as dev.youp.tussenplaat.debug dd of=cache/campaign-test.mp3 bs=65536
+adb -d shell am instrument -w -r dev.youp.tussenplaat.debug/nl.youp.radio.ReplayCheck
 ```
 
 In de Samsung-test begon de overgang naar muziek op 46,710 s in dit fragment. De campagne begint op 47,556 s. De drie nummers speelden uit. De eerste radio in de teruggaande mix lag rond 256,792 s, vlak na de laatste spot op 256,687 s. De extra vertraging bedroeg 12,308 s. De tijd op de telefoon is afgeleid uit de blokken van 20 ms en de mp3-frames van 24 ms. De afspeeltest op de computer controleert de precieze positie.
@@ -306,7 +310,7 @@ Bij de herhaling op dezelfde Samsung met versies 0.2.0 en 0.4.0 kwam de radio te
 Voor de volgende proef hoeft geen opname naar de telefoon. Begin midden in een uitzending. De test opent de echte gids en stream. Hij vervangt alleen voor deze sessie het huidige programma door muziek.
 
 ```sh
-adb -d shell am instrument -w -r nl.youp.radio/.ProgrammeCheck
+adb -d shell am instrument -w -r dev.youp.tussenplaat.debug/nl.youp.radio.ProgrammeCheck
 ```
 
 Om 12.57 uur leverde de [NPO-gids](https://www.nporadio2.nl/programmering) op de Samsung *Spijkers Met Koppen* op. Met de drie andere filters uit kwam vanaf het eerste blok van 20 ms *Impact Moderato* uit de mixer. Na het verwijderen van de keuze speelde dat nummer door. Beide stille toestelproeven gaven `INSTRUMENTATION_CODE: -1` terug en ruimden hun bestanden op. De controles veranderden geen voorkeuren.

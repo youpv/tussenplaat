@@ -32,7 +32,7 @@ internal data class Station(
         MediaMetadata.Builder().setTitle(name).setIsBrowsable(false).setIsPlayable(true)
             .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
             // Car hosts cache artwork across installs. Resource ids can move on every build.
-            .setArtworkUri("android.resource://nl.youp.radio/$icon?station=$id".toUri()).build()
+            .setArtworkUri("android.resource://${BuildConfig.APPLICATION_ID}/$icon?station=$id".toUri()).build()
     ).build()
 }
 

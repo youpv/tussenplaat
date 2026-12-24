@@ -17,6 +17,14 @@ test: build/audio_test build/music_test build/detection_test build/vibe_test bui
 android:
 	cd android && ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 
+# A signed APK for a GitHub release. The key is not part of the repository.
+.PHONY: release
+release:
+	cd android && ./gradlew --no-daemon -Pandroid.builder.sdkDownload=false :app:assembleRelease :app:testDebugUnitTest :app:lintDebug
+	@mkdir -p build/release
+	cp android/app/build/outputs/apk/release/app-release.apk build/release/Tussenplaat.apk
+	cd build/release && sha256sum Tussenplaat.apk > Tussenplaat.apk.sha256
+
 build/%_test: core/test/%_test.cpp $(CORE) core/test/test.hpp
 	$(CXX) $(CXXFLAGS) $< $(CORE) -o $@
 
