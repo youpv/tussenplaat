@@ -54,6 +54,7 @@ function changeRule(song, add) {
 }
 function showRules() {
   $('omitted').hidden = !avoid.length
+  $('omitted-count').textContent = ' · ' + avoid.length
   $('omitted-list').replaceChildren()
   for (const song of avoid) {
     const row = create('div',null,'row')
@@ -63,7 +64,7 @@ function showRules() {
       clearTimeout(toastTimeout)
       $('toast').replaceChildren()
       changeRule(song,false)
-      const focus = $('omitted-list').querySelector('button') || $('ahead')
+      const focus = $('omitted-list').querySelector('button') || $('artist-name')
       focus.focus()
     }
     row.append(create('span',song.artist + ' · ' + song.title),allow)
@@ -90,14 +91,17 @@ function message(text) {
   toastTimeout = setTimeout(() => { $('toast').textContent = '' }, 3900)
 }
 
-const switches = { ads:true, news:false, talk:false, skipEllaLangley:true, skipEdSheeran:true,
-  skipTaylorSwift:true, skipAlexWarren:true, skipBandsIL:true, artwork:true, remember:true }
+const switches = { ads:true, news:false, talk:false, skipBandsIL:true, artwork:true, remember:true }
 const previous = read('settings')
 const settings = { lookahead:12,theme:'auto',level:80 }
 for (const [k,v] of Object.entries(switches)) settings[k] = typeof previous?.[k] === 'boolean' ? previous[k] : v
 if ([10,12,15].includes(previous?.lookahead)) settings.lookahead = previous.lookahead
 if (['auto','light','dark'].includes(previous?.theme)) settings.theme = previous.theme
 if (Number.isInteger(previous?.level) && previous.level >= 0 && previous.level <= 100) settings.level = previous.level
+settings.spotify = previous?.spotify === true
+// Older versions had one switch per artist.
+settings.artists = Array.isArray(previous?.artists) ? previous.artists.filter(name => typeof name === 'string' && name).slice(0,100) :
+  ['Ella Langley','Ed Sheeran','Taylor Swift','Alex Warren','Stella Lefty'].filter(name => previous?.['skip' + name.replace(' ','')] !== false)
 const dark = matchMedia('(prefers-color-scheme: dark)')
 function theme() {
   root.dataset.tone = settings.theme === 'auto' ? (dark.matches ? 'dark' : 'light') : settings.theme
@@ -105,12 +109,7 @@ function theme() {
 function options() {
   const guide = guides.get(selected.id)
   const shows = guide ? showRulesFor([...guide.ignored],guide.slots) : []
-  const artists = []
-  if (settings.skipEllaLangley) artists.push('Ella Langley')
-  if (settings.skipEdSheeran) artists.push('Ed Sheeran')
-  if (settings.skipTaylorSwift) artists.push('Taylor Swift')
-  if (settings.skipAlexWarren) artists.push('Alex Warren')
-  return { ads:settings.ads, news:settings.news, talk:settings.talk, lookahead:settings.lookahead, shows, avoid, artists, skipBandsIL:settings.skipBandsIL }
+  return { ads:settings.ads, news:settings.news, talk:settings.talk, lookahead:settings.lookahead, shows, avoid, artists:settings.artists, skipBandsIL:settings.skipBandsIL }
 }
 function configure() {
   persist('settings',settings)
@@ -131,7 +130,7 @@ const library = () => player.additions.map(entry => entry.item)
 function current() {
   if (!state?.title || !state.artist || state.artist === selected.name) return null
   const match = currentList().findLast(track => key(track) === key(state))
-  return { artist:state.artist,title:state.title,station:state.filler ? 'Eigen muziek' : selected.name,
+  return { artist:state.artist,title:state.title,station:state.spotify ? 'Spotify' : state.filler ? 'Eigen muziek' : selected.name,
     when:Date.now(),id:match?.id,art:coverUrl(state.art) }
 }
 function onPlayback(event) {
@@ -142,7 +141,7 @@ function onPlayback(event) {
       break
     case 'audible': audible = true; fault = ''; break
     case 'starved': audible = false; break
-    case 'retry': fault = 'Opnieuw verbinden over ' + event.seconds + ' s'; break
+    case 'retry': fault = 'Opnieuw verbinden…'; break
     case 'error': fault = 'Afspelen mislukt. Open Radio in een recente browser en probeer het opnieuw.'; break
     case 'sleep': endSleep(); return
     case 'track':
@@ -178,8 +177,8 @@ function render() {
   root.dataset.playing = String(active && audible)
   const set = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value }
   const reason = state?.status?.replace(/ overslaan$/,'')
-  set('broadcast',waiting ? 'Verbinden' : active ? (filler ? reason : 'Op de radio') : state ? 'Gepauzeerd' : 'Nu op')
-  set('station', selected.name)
+  set('broadcast',waiting ? 'Verbinden' : active ? (state?.spotify && reason === 'Eigen muziek' ? 'Spotify' : filler ? reason : 'Op de radio') : state ? 'Gepauzeerd' : 'Nu op')
+  set('station', selected.name + (state?.spotify ? ' · Spotify' : ''))
   set('title',selected.id === 'klassiek' && !filler ? title.replace(/ - compleet$/, '') : title)
   set('artist',filler ? artist : artistLabel(selected.id, artist))
   $('artist').title = artist
@@ -189,7 +188,7 @@ function render() {
   const timing = real ? currentList().findLast(song => key(real) === key(song)) : preview
   const at = state?.utcMs || Date.now()
   const progress = timing && timing.start <= at && timing.end > at ? seconds(at-timing.start) + ' / ' + seconds(timing.end-timing.start) : ''
-  const currentStatus = filler ? seconds(state.elapsed) + ' / ' + seconds(state.total) + ' · uitzending bewaard'
+  const currentStatus = state?.spotify && !state.total ? 'Spotify starten…' : filler ? seconds(state.elapsed) + ' / ' + seconds(state.total) + ' · uitzending bewaard'
     : back >= 1000 ? seconds(back) + ' achter op live' : progress || settings.lookahead + ' s vooruitluisteren'
   set('status', fault || (pendingSkip && !filler ? 'Een nummer kiezen…' :
     waiting ? (state?.buffered ? 'Buffer vullen · ' + seconds(state.buffered) : 'Stream openen…') : currentStatus))
@@ -203,8 +202,8 @@ function render() {
   $('live').disabled = !active || waiting || state?.pendingLive || (!filler && back < 1000)
   glyph($('play'),active ? 'pause' : 'play')
   label($('play'),active ? 'Pauzeren' : 'Afspelen','spatie')
-  $('skip').disabled = !active || !audible || filler || pendingSkip
-  label($('skip'),filler ? 'Overslaan kan weer na dit nummer' : 'Nummer overslaan','S')
+  $('skip').disabled = !active || !audible || (filler && !state.spotify) || pendingSkip
+  label($('skip'),filler && !state.spotify ? 'Overslaan kan weer na dit nummer' : 'Nummer overslaan','S')
   const canKeep = real || preview
   const kept = canKeep && saved.some(song => key(canKeep) === key(song))
   $('save').disabled = !canKeep
@@ -249,7 +248,7 @@ function tune(station, start = true) {
   if (guides.get(station.id)?.ignored.size) refreshGuide(station)
   if (start && (!player.playing || player.standby !== station.id)) {
     fault = ''
-    player.start(station, currentList().slice(-12), options())
+    player.start(station, currentList().slice(-12), options()).then(shareSpotify)
   }
   render()
 }
@@ -263,7 +262,7 @@ function toggle() { if (player.playing) pause(); else tune(selected) }
 function skip() {
   if ($('skip').disabled) return
   offerRule(current())
-  pendingSkip = true
+  pendingSkip = !state.filler
   player.send('skip')
   setTimeout(() => {
     if (pendingSkip) { pendingSkip = false; render() }
@@ -320,6 +319,7 @@ async function refresh(station) {
     lists.set(station.id,songs)
     if (selected === station) {
       player.send('tracks',{ station:station.id,tracks:songs.slice(-12) })
+      shareSpotify()
       render()
     }
     presets()
@@ -366,7 +366,7 @@ function chooseTab(tab) {
     saved:'Je bewaarde nummers staan op deze computer.',
     history:settings.remember ? 'De laatste 100 nummers die je hier hebt gehoord.' : 'Je luistergeschiedenis staat uit.',
     suggestions:'De speler kiest nummers die bij de zender passen. Je opent ze in Spotify.',
-    local:'De speler geeft je eigen nummers voorrang tijdens onderbrekingen. Gebruik ‘Artiest - Titel.mp3’ als bestandsnaam.',
+    local:'Tijdens reclame gaan je eigen nummers voor. Zonder tags leest Radio de naam uit ‘Artiest - Titel.flac’. Mp3, FLAC en WAV werken.',
   }[tab]
   $('local-files').hidden = tab !== 'local'
   $('clear').hidden = tab !== 'history' || !heard.length
@@ -468,9 +468,109 @@ function showSongs() {
   }
 }
 
-function openPanel(id, tab = 'saved') {
+function showPane(name) {
+  for (const tab of all('[role=tab]')) {
+    const chosen = tab.id === 'tab-' + name
+    tab.setAttribute('aria-selected',String(chosen))
+    tab.tabIndex = chosen ? 0 : -1
+    $(tab.getAttribute('aria-controls')).hidden = !chosen
+  }
+}
+
+function skipArtist(value, add) {
+  const name = value.trim().replace(/\s+/g,' ')
+  const same = other => key({ title:other }) === key({ title:name })
+  if (!key({ title:name })) return false
+  if (add && settings.artists.some(same)) {
+    $('artist-state').textContent = name + ' staat al in de lijst.'
+    return false
+  }
+  if (add && settings.artists.length >= 100) {
+    $('artist-state').textContent = 'De lijst is vol. Haal eerst een artiest weg.'
+    return false
+  }
+  settings.artists = add ? [...settings.artists,name] : settings.artists.filter(other => !same(other))
+  $('artist-state').textContent = add ? 'Je hoort ' + name + ' niet meer.' : name + ' mag weer.'
+  configure()
+  showArtists()
+  return true
+}
+
+function showArtists() {
+  $('artist-list').replaceChildren(...[...settings.artists].sort((a,b) => a.localeCompare(b,'nl')).map(name => {
+    const item = create('li')
+    const remove = create('button',null,'icon')
+    remove.append(symbol('close'))
+    label(remove,name + ' weer toestaan')
+    remove.onclick = () => { skipArtist(name,false); $('artist-name').focus() }
+    item.append(create('span',name),remove)
+    return item
+  }))
+  const now = state?.filler ? null : current() || latest()
+  const name = now && now.artist !== selected.name && now.artist.length <= 180 ? now.artist : ''
+  const listed = settings.artists.some(other => key({ title:other }) === key({ title:name }))
+  $('artist-current').hidden = !name || listed
+  $('artist-current').textContent = name + ' overslaan (nu op de radio)'
+  $('artist-current').onclick = () => { skipArtist(name,true); $('artist-name').focus() }
+}
+
+// Only the Radio program on this computer can reach the Spotify app. A page
+// opened as a file or from a website has no such partner.
+const hosted = location.protocol === 'http:' && location.hostname === '127.0.0.1'
+const phone = matchMedia('(pointer:coarse) and (max-width:760px)').matches
+let spotifyApp = null
+function shareSpotify() {
+  if (hosted) player.send('spotify',{ linked:settings.spotify, status:spotifyApp,
+    choices:candidates(selected.id,currentList().filter(t => t.start <= Date.now()),bundle.catalogue,current()).filter(song => song.id) })
+}
+function linkSpotify(value) {
+  settings.spotify = value
+  persist('settings',settings)
+  shareSpotify()
+  if (value && spotifyApp?.reason === 'closed') openSpotify()
+  showSources()
+}
+async function openSpotify() {
+  $('spotify-link').disabled = true
+  try { await fetch('/spotify/open',{ method:'POST',body:'{}',headers:{ 'Content-Type':'application/json','X-Radio':'1' } }) }
+  catch { spotifyApp = null }
+  setTimeout(() => { $('spotify-link').disabled = false },3000)
+  showSources()
+}
+function showSources() {
+  const app = spotifyApp?.app || 'Spotify', reason = spotifyApp?.reason
+  const linked = hosted && settings.spotify
+  const offer = 'Spotify speelt tijdens reclame een nummer dat bij de zender past.'
+  const text = !hosted ? offer + (phone ? ' Op je telefoon koppel je Spotify in de Android-app van Radio.' : ' Daarvoor heeft Radio een klein programma op je computer nodig. Dat werkt op Linux.') :
+    !spotifyApp ? 'Radio op deze computer reageert niet. Start Radio opnieuw vanuit je programmamenu.' :
+    reason === 'missing' ? 'Er staat geen Spotify-app op deze computer. Spotifast en de app van Spotify werken allebei.' :
+    !linked ? offer + (app === 'Spotify' ? '' : ' Radio gebruikt ' + app + ' op deze computer.') :
+    reason === 'closed' ? app + ' is gesloten. Tot die tijd hoor je andere muziek.' :
+    reason === 'busy' ? app + ' speelt al iets. Pauzeer het, dan kan Radio zelf een nummer kiezen.' :
+    app + ' speelt tijdens reclame een nummer dat bij de zender past.'
+  $('spotify-state').textContent = text
+  $('spotify-card').classList.toggle('linked',linked && !reason && !!spotifyApp)
+  $('spotify-crossfade').hidden = !linked
+  $('spotify-setup').hidden = hosted || phone
+  $('spotify-actions').hidden = !hosted
+  $('spotify-link').hidden = !hosted || !spotifyApp || reason === 'missing' || (linked && reason !== 'closed')
+  $('spotify-link').textContent = linked ? app + ' openen' : 'Spotify koppelen'
+  $('spotify-unlink').hidden = !linked
+  const nav = linked ? 'Spotify gekoppeld' : 'Spotify koppelen'
+  $('spotify-nav').querySelector('span').textContent = nav
+  $('spotify-nav').classList.toggle('running',linked)
+  label($('spotify-nav'),nav)
+  const count = player.additions.length
+  $('own-state').textContent = count ? (count === 1 ? '1 nummer staat klaar.' : count + ' nummers staan klaar.') + ' Ze gaan voor op de muziek van Radio.' :
+    'Speel je eigen mp3-, FLAC- of WAV-bestanden. Ze blijven op deze computer.'
+}
+
+function openPanel(id, tab = id === 'settings' ? 'music' : 'saved') {
   if (id === 'settings') {
+    showPane(tab)
     showRules()
+    showArtists()
+    showSources()
     $('guide-station').value = selected.guide ? selected.id : 'npo2'
     $('show-search').value = ''
     showCount()
@@ -580,9 +680,9 @@ $('import').onchange = async () => {
   try {
     const count = await player.add(files,$('genre').value,progress)
     $('import-state').textContent = count + ' toegevoegd.' + (count !== files.length ?
-      ' Alleen herkenbare nummers van 15 seconden tot 15 minuten die bij de zenders passen. Kies bij een ontbrekend genre zelf de stijl. Maximaal 32 MB per bestand en 256 MB in totaal.' : '')
+      ' Alleen herkenbare nummers van 15 seconden tot 15 minuten die bij de zenders passen. Kies bij een ontbrekend genre zelf de stijl. Maximaal 200 MB per bestand en 512 MB in totaal.' : '')
     if (selectedTab === 'local') showSongs()
-  } catch { $('import-state').textContent = 'Kan dit bestand niet openen. Kies een mp3-bestand.' }
+  } catch { $('import-state').textContent = 'Kan dit bestand niet openen. Kies een mp3-, FLAC- of WAV-bestand.' }
   finally { $('import').value = ''; $('import').disabled = false }
 }
 $('credits-link').onclick = () => { $('settings').close(); openPanel('credits') }
@@ -590,10 +690,33 @@ for (const name of Object.keys(switches)) {
   $(name).checked = settings[name]
   $(name).onchange = () => { settings[name] = $(name).checked; configure() }
 }
-$('theme').value = settings.theme
-$('theme').onchange = () => { settings.theme = $('theme').value; configure() }
-$('ahead').value = settings.lookahead
-$('ahead').onchange = () => { settings.lookahead = +$('ahead').value; configure() }
+for (const [id,key,parse] of [['theme','theme',String],['ahead','lookahead',Number]]) {
+  $(id).querySelector('[value="' + settings[key] + '"]').checked = true
+  $(id).onchange = event => { settings[key] = parse(event.target.value); configure() }
+}
+$('artist-form').onsubmit = event => {
+  event.preventDefault()
+  if (skipArtist($('artist-name').value,true)) $('artist-name').value = ''
+}
+for (const tab of all('[role=tab]')) {
+  tab.onclick = () => showPane(tab.id.slice(4))
+  tab.onkeydown = event => {
+    const move = { ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1 }[event.key]
+    if (!move) return
+    event.preventDefault()
+    const tabs = all('[role=tab]')
+    const next = tabs[(tabs.indexOf(tab) + move + tabs.length) % tabs.length]
+    showPane(next.id.slice(4))
+    next.focus()
+  }
+}
+$('spotify-nav').onclick = () => {
+  if (hosted && !settings.spotify) linkSpotify(true)
+  openPanel('settings','music')
+}
+$('spotify-link').onclick = () => settings.spotify ? openSpotify() : linkSpotify(true)
+$('spotify-unlink').onclick = () => { linkSpotify(false); $('spotify-link').focus() }
+$('own-open').onclick = () => { $('settings').close(); openPanel('collection','local') }
 $('play').onclick = toggle
 $('live').onclick = goLive
 $('save').onclick = save
@@ -632,6 +755,26 @@ if ('mediaSession' in navigator) {
   for (const [name,fn] of Object.entries({ play:() => tune(selected), pause, stop:pause, nexttrack:skip }))
     try { navigator.mediaSession.setActionHandler(name,fn) } catch { /* Optional media key. */ }
 }
+if (hosted) {
+  const events = new EventSource('/spotify/events')
+  events.onmessage = event => {
+    spotifyApp = JSON.parse(event.data)
+    player.send('spotify',{ status:spotifyApp })
+    showSources()
+  }
+  events.onerror = () => { spotifyApp = null; showSources() }
+}
+// A page opened from its own folder knows where the program is.
+const home = location.protocol === 'file:' ? decodeURIComponent(location.pathname).match(/^(.*)\/build\/Radio\.html$/)?.[1] : null
+$('spotify-command').textContent = (home ? (/^[\w./-]+$/.test(home) ? home : "'" + home.replaceAll("'","'\\''") + "'") + '/' : '') + 'desktop/radio --install'
+$('spotify-copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('spotify-command').textContent)
+    $('spotify-copy').textContent = 'Gekopieerd'
+    setTimeout(() => { $('spotify-copy').textContent = 'Kopiëren' },2000)
+  } catch { getSelection().selectAllChildren($('spotify-command')) }
+}
+showSources()
 volume()
 prepareGuides()
 tune(selected,false)

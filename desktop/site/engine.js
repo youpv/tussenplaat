@@ -122,6 +122,11 @@ class RadioEngine {
     return count
   }
 
+  outside() {
+    const view = this.api.outside()
+    return { state:['off','idle','requested','playing','returning'][view & 7], more:!!(view & 8), request:view >> 4 }
+  }
+
   snapshot() {
     this.api.snapshot()
     return this.state

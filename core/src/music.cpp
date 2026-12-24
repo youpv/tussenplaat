@@ -1,5 +1,5 @@
 #include "music.hpp"
-#include "song_file.hpp"
+#include "song_decoder.hpp"
 
 #include <algorithm>
 #include <array>
@@ -253,20 +253,16 @@ float MusicMeter::gain() const {
 }
 
 std::optional<Song> scanSong(const std::string& path, Track track) {
-    SongFile input(path);
-    if (!input) return {};
-    Mp3 decoder;
+    SongDecoder decoder(path);
     MusicMeter meter;
     Frame duration = 0;
-    std::array<uint8_t, 16384> bytes;
-    while (input) {
-        const auto packet = input.read(bytes);
-        auto pcm = decoder.decode(packet, input.eof());
+    while (!decoder.done()) {
+        const auto pcm = decoder.next();
         duration += static_cast<Frame>(pcm.size());
         if (duration > rate * 15 * 60) return {};
         meter.feed(pcm);
     }
-    if (!input.eof() || duration < rate * 15) return {};
+    if (decoder.failed() || duration < rate * 15) return {};
     const auto artist = trackProfile(track.artist, track.title);
     Vibe& tags = track.vibe;
     if (tags.style == Style::unknown) tags.style = artist.style;

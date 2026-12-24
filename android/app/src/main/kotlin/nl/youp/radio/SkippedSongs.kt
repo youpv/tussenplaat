@@ -10,14 +10,23 @@ import androidx.core.content.edit
 internal const val SKIPPED_SONGS = "skipped_songs"
 
 internal const val SKIP_BANDS_IL = "skip_bands_il"
-internal val artistFilters = mapOf(
+private const val SKIPPED_ARTISTS = "skipped_artists"
+// The starting list. Versions up to 0.8.3 kept one switch for each of these.
+private val firstArtists = mapOf(
     "skip_ella_langley" to "Ella Langley",
     "skip_ed_sheeran" to "Ed Sheeran",
     "skip_taylor_swift" to "Taylor Swift",
     "skip_alex_warren" to "Alex Warren",
+    "skip_stella_lefty" to "Stella Lefty",
 )
 
-internal fun SharedPreferences.skippedArtists() = artistFilters.filterKeys { getBoolean(it, true) }.values
+internal fun SharedPreferences.skippedArtists(): List<String> =
+    getString(SKIPPED_ARTISTS, null)?.lines()?.filter(String::isNotBlank)
+        ?: firstArtists.filterKeys { getBoolean(it, true) }.values.toList()
+
+internal fun SharedPreferences.saveArtists(names: List<String>) = edit {
+    putString(SKIPPED_ARTISTS, names.map { it.replace('\n', ' ').trim() }.distinctBy { it.lowercase() }.take(100).joinToString("\n"))
+}
 
 // A skip is always one-off until the listener explicitly saves the artist and title.
 internal data class SkippedSong(val artist: String, val title: String) {

@@ -168,6 +168,40 @@ class RoomRelayTest {
         }
     }
 
+    @Test fun aStallOfOneSecondLeavesNoHoleInTheMusic() {
+        val music = java.util.concurrent.atomic.AtomicInteger()
+        val holes = java.util.concurrent.atomic.AtomicInteger()
+        val link = RoomLink(loop, loop, connect = { url, _ ->
+            val receiver = FutureTask { get(url) { input -> while (input.read() >= 0) Unit } }
+            thread(isDaemon = true) { receiver.run() }
+            AutoCloseable { receiver.get(2, TimeUnit.SECONDS) }
+        }, ready = {}, lost = {}, encoder = { send ->
+            object : RoomCodec {
+                override fun write(pcm: ShortArray, gain: Float) {
+                    if (pcm[0] != 0.toShort()) music.addAndGet(pcm.size / 2)
+                    else if (music.get() > 0) holes.incrementAndGet()
+                    send(aacHeader(2) + byteArrayOf(8, 9))
+                }
+                override fun close() = Unit
+            }
+        })
+        link.use {
+            link.start()
+            val chunk = ShortArray(1920) { 7 }
+            fun play(ms: Int) {
+                val end = System.nanoTime() + ms * 1_000_000L
+                while (System.nanoTime() < end) if (link.canWrite) link.write(chunk, 0, chunk.size, 1f) else Thread.sleep(5)
+            }
+            play(1_500)
+            assertTrue("voorsprong ${music.get()}", music.get() > RoomLink.LEAD_SECONDS * 48_000 - 4_800)
+            Thread.sleep(1_200)
+            val before = music.get()
+            play(400)
+            assertEquals(0, holes.get())
+            assertTrue("inhalen ${music.get() - before}", music.get() - before > 48_000)
+        }
+    }
+
     @Test fun certificateMustBeConfirmedAndCannotBeReplacedByAnotherTrustedIssuer() {
         // Local JDK test certificates. No TLS connection or device discovery.
         val manager = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {

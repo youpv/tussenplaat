@@ -21,7 +21,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowContentResolver
 
 @RunWith(RobolectricTestRunner::class)
@@ -76,7 +75,7 @@ class MusicFolderTest {
         try {
             val activity = screen.get()
             activity.findViewById<View>(R.id.settings).performClick()
-            val dialog = ShadowAlertDialog.getLatestAlertDialog()
+            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
             val buttons = dialog.window!!.decorView.allViews.filterIsInstance<Button>()
             buttons.single { it.text == "Muziekmap kiezen" }.performClick()
             assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, shadowOf(activity).nextStartedActivityForResult.intent.action)
@@ -89,7 +88,7 @@ class MusicFolderTest {
         app.settings.edit().putBoolean(SPOTIFY_SOURCE, true).apply()
         assertTrue(library.importTrack(song("one")))
         folders["Muziek"] = listOf(Entry("one"), Entry("album", Document.MIME_TYPE_DIR), Entry("notes", "text/plain", "notes"))
-        folders["album"] = listOf(Entry("two", "application/octet-stream", "two.MP3"), Entry("again"),
+        folders["album"] = listOf(Entry("two", "application/octet-stream", "two.MP3"), Entry("again", name = "two.flac"),
             Entry("broken"), Entry("Muziek", Document.MIME_TYPE_DIR))
         song("two")
         song("again", "two")

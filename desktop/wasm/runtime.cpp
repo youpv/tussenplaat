@@ -50,6 +50,20 @@ void operator delete(void* p) noexcept {
 }
 void operator delete(void* p, size_t) noexcept { ::operator delete(p); }
 
+// The FLAC and WAV readers are written in C.
+extern "C" void* malloc(size_t n) { return allocate(n); }
+extern "C" void free(void* p) { ::operator delete(p); }
+extern "C" void* realloc(void* p, size_t n) {
+    if (!p) return allocate(n);
+    const size_t held = (size_t(1) << (static_cast<Block*>(p) - 1)->order) - sizeof(Block);
+    if (n <= held) return p;
+    void* next = allocate(n);
+    if (!next) return nullptr;
+    __builtin_memcpy(next, p, held);
+    ::operator delete(p);
+    return next;
+}
+
 // There is no process shutdown phase. Closing the worker drops the entire module.
 extern "C" int __cxa_atexit(void (*)(void*), void*, void*) { return 0; }
 extern "C" size_t strlen(const char* p) {

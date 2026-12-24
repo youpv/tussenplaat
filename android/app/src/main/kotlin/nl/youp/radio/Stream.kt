@@ -143,7 +143,9 @@ internal class Stream(
 
     private fun readStream() {
         val buffer = ByteArray(8192)
-        var retry = 1_000L
+        // Icecast repeats the last seconds on a new connection and the engine
+        // removes the overlap. A quick reconnect is therefore inaudible.
+        var retry = FIRST_RETRY
         var fallback = false
         while (!closed) {
             while (paused && !closed) Thread.sleep(100)
@@ -157,6 +159,7 @@ internal class Stream(
             } else null
             fallback = false
             val socket = connection(if (triton == null) station.stream else "${station.stream}?sbmid=${triton.session}")
+            socket.readTimeout = STALL
             var received = false
             try {
                 if (triton == null) socket.setRequestProperty("Icy-MetaData", "1")
@@ -188,7 +191,7 @@ internal class Stream(
                         if (triton == null) radio.feed(buffer, n)
                         else triton.audio(n) { radio.feed(buffer, n) }
                         reconnecting = false
-                        retry = 1_000L
+                        retry = FIRST_RETRY
                     }
                     fallback = triton?.unsupported == true
                 }
@@ -266,13 +269,12 @@ internal class Stream(
                     .setAudioAttributes(audioAttributes)
                     .setAudioFormat(AudioFormat.Builder().setSampleRate(48000).setEncoding(pcm16)
                         .setChannelMask(stereo).build())
-                    .setBufferSizeInBytes(maxOf(48_000, 2 * AudioTrack.getMinBufferSize(48000, stereo, pcm16)))
+                    .setBufferSizeInBytes(maxOf(96_000, 2 * AudioTrack.getMinBufferSize(48000, stereo, pcm16)))
                     .setTransferMode(AudioTrack.MODE_STREAM)
                     .build()
                 output = track
                 audioError = false
                 var appliedGain = 1f
-                var nextWrite = 0L
                 while (!closed) {
                     if (paused) {
                         if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
@@ -309,14 +311,10 @@ internal class Stream(
                     }
                     val gain = outputGain * sleepGain
                     if (remote && link != null) {
-                        // AudioTrack normally provides the clock. Pace the same
-                        // 48 kHz stereo output while the receiver owns the sound.
-                        val now = System.nanoTime()
-                        if (nextWrite < now - 80_000_000L) nextWrite = now
-                        if (nextWrite > now) TimeUnit.NANOSECONDS.sleep(nextWrite - now)
+                        // AudioTrack normally provides the clock. The room link
+                        // does so while the receiver owns the sound.
                         if (paused || closed || link !== room.link) continue
                         link.write(pcm, position, count, gain * room.volume.gain)
-                        nextWrite += (count - position) * 1_000_000_000L / 96_000
                         position = count
                         continue
                     }
@@ -342,7 +340,10 @@ internal class Stream(
 
     fun configure() {
         val o = Options(context.settings)
-        radio.configure(o.lookahead, o.ads && station.autoAds, o.news && station.newsAndTalk, o.talk && station.newsAndTalk)
+        // The receiver holds the first seconds of the buffer. Look that much
+        // further ahead, or an ad could leave the phone before it is recognised.
+        val lookahead = o.lookahead + if (room.active) RoomLink.LEAD_SECONDS else 0
+        radio.configure(lookahead, o.ads && station.autoAds, o.news && station.newsAndTalk, o.talk && station.newsAndTalk)
         radio.skippedSongs(context.settings)
         val requested = !room.active && context.settings.getBoolean(SPOTIFY_SOURCE, false)
         source.configure(requested)
@@ -401,6 +402,10 @@ internal class Stream(
     }
 
     companion object {
+        private const val FIRST_RETRY = 250L
+        // A stream sends several packets a second. Waiting 12 s for a dead
+        // connection used up the entire 12 s buffer and then fell silent.
+        private const val STALL = 4_000
         val audioAttributes: AudioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     }

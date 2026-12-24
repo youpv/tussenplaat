@@ -17,6 +17,45 @@ function fileTags(name, bytes, fallbackStyle) {
     const hasBom = data[0]===1 && data[1]===254 && data[2]===255
     return new TextDecoder(hasBom ? 'utf-16be' : encoding).decode(data.subarray(1,2049)).split('\0')[0].trim()
   }
+  const view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+  const utf8 = (at,n) => new TextDecoder().decode(bytes.subarray(at,at+Math.min(n,2048))).trim()
+  if (bytes.length>=42 && ascii(0,4)==='fLaC') {
+    // Vorbis comments: little-endian lengths, NAME=value.
+    const names = { ARTIST:'TPE1',TITLE:'TIT2',DATE:'TDRC',YEAR:'TYER',GENRE:'TCON',BPM:'TBPM' }
+    for (let at=4,last=false;!last && at+4<=bytes.length;) {
+      last = bytes[at]>=128
+      const kind = bytes[at] & 127, end = at+4+(view.getUint32(at) & 0xffffff)
+      if (end>bytes.length) break
+      if (kind===4 && at+12<=end) {
+        let p = at+8+view.getUint32(at+4,true)
+        const count = p+4<=end ? view.getUint32(p,true) : 0
+        p += 4
+        for (let n=0;n<Math.min(count,256) && p+4<=end;n++) {
+          const length = view.getUint32(p,true)
+          p += 4
+          if (p+length>end) break
+          const line = utf8(p,length), split = line.indexOf('=')
+          const id = names[line.slice(0,split).toUpperCase()]
+          if (split>0 && id) values[id] ||= line.slice(split+1).trim()
+          p += length
+        }
+      }
+      at = end
+    }
+  }
+  if (bytes.length>=12 && ascii(0,4)==='RIFF' && ascii(8,4)==='WAVE') {
+    const names = { IART:'TPE1',INAM:'TIT2',ICRD:'TDRC',IGNR:'TCON' }
+    for (let at=12;at+8<=bytes.length;) {
+      const length = view.getUint32(at+4,true), end = Math.min(at+8+length,bytes.length)
+      if (ascii(at,4)==='LIST' && ascii(at+8,4)==='INFO')
+        for (let p=at+12;p+8<=end;) {
+          const n = view.getUint32(p+4,true), id = names[ascii(p,4)]
+          if (id && p+8+n<=end) values[id] ||= utf8(p+8,n).split('\0')[0].trim()
+          p += 8+n+(n & 1)
+        }
+      at += 8+length+(length & 1)
+    }
+  }
   const version = bytes[3]
   if (bytes.length>=10 && ascii(0,3)==='ID3' && (version===3 || version===4) && !(bytes[5] & 128)) {
     const end = Math.min(10+size(6,true),bytes.length,4*1024*1024)
@@ -43,7 +82,7 @@ function fileTags(name, bytes, fallbackStyle) {
     values.TYER ||= read(93,4)
     values.TCON ||= String(bytes.at(-1))
   }
-  const label = name.slice(0,-4).replace(/^\s*\d{1,3}[. _-]+/, '')
+  const label = name.replace(/\.[^.]*$/,'').replace(/^\s*\d{1,3}[. _-]+/, '')
   const split = label.indexOf(' - ')
   const artist = values.TPE1 || (split < 0 ? 'Eigen muziek' : label.slice(0,split).trim())
   const title = values.TIT2 || (split < 0 ? label : label.slice(split+3).trim())

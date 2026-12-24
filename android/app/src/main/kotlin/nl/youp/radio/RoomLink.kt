@@ -12,6 +12,18 @@ internal interface RoomCodec : Closeable {
     fun write(pcm: ShortArray, gain: Float)
 }
 
+/** How much sound the receiver has been given beyond what it can have played. */
+internal class RoomLead(private val now: () -> Long = System::nanoTime) {
+    private var began = now()
+    private var frames = 0L
+    val nanos: Long get() = frames * 1_000_000_000L / 48_000 - (now() - began)
+    fun sent(count: Int) { frames += count }
+    fun restart() {
+        began = now()
+        frames = 0
+    }
+}
+
 /**
  * The receiver requests the local URL *before* Cast confirms PLAYING.
  * Run the control connection and encoder independently so neither waits
@@ -25,6 +37,18 @@ internal class RoomLink(
     private val lost: (String) -> Unit,
     private val encoder: ((ByteArray) -> Unit) -> RoomCodec = ::RoomEncoder,
 ) : Closeable {
+    companion object {
+        /** Measured on a Sonos with a strong signal: stalls of 0.4, 1.3 and
+         * 2.9 s within half a minute. A receiver keeps no more sound than it
+         * was sent, so stay this far ahead and catch up after a stall. The
+         * sound in the room trails the phone by the same amount. */
+        const val LEAD_SECONDS = 4
+        /** A receiver with a full buffer may stop reading for a while. */
+        const val PATIENCE_SECONDS = 8L
+        private const val LEAD = LEAD_SECONDS * 1_000_000_000L
+        private const val LOW = 1_000_000_000L
+    }
+
     private data class Audio(val samples: ShortArray, val gain: Float)
     private val queue = ArrayBlockingQueue<Audio>(8)
     private val closed = AtomicBoolean()
@@ -35,7 +59,7 @@ internal class RoomLink(
     val canWrite: Boolean get() = !closed.get() && relay?.connected == true
 
     fun start() {
-        thread(name = "Radio · encoder", isDaemon = true) {
+        thread(name = "Radio · encoder", isDaemon = true, priority = Thread.MAX_PRIORITY) {
             try {
                 RoomRelay(source, destination).use { server ->
                     relay = server
@@ -48,15 +72,32 @@ internal class RoomLink(
                         // station fills its first buffer. Never advance the
                         // radio or a replacement track to fill a network gap.
                         val silence = ShortArray(96 * 60)
+                        val lead = RoomLead()
+                        var request = 0
                         while (!closed.get()) {
                             if (server.connected) {
                                 lastActive = System.nanoTime()
+                                // A receiver that opens the stream again starts empty.
+                                if (request != server.requests) {
+                                    request = server.requests
+                                    lead.restart()
+                                }
+                                val early = lead.nanos - LEAD
+                                if (early > 0) {
+                                    TimeUnit.NANOSECONDS.sleep(minOf(early, 60_000_000L))
+                                    continue
+                                }
                                 val audio = queue.poll(60, TimeUnit.MILLISECONDS)
                                 if (audio == null) {
-                                    if (!closed.get() && server.connected) output.write(silence, 1f)
+                                    // The receiver still has sound to play. Silence now
+                                    // would be a hole in the middle of a song.
+                                    if (lead.nanos > LOW || closed.get() || !server.connected) continue
+                                    output.write(silence, 1f)
+                                    lead.sent(silence.size / 2)
                                     continue
                                 }
                                 output.write(audio.samples, audio.gain)
+                                lead.sent(audio.samples.size / 2)
                                 if (accepted && !started) {
                                     started = true
                                     ready()
@@ -97,11 +138,11 @@ internal class RoomLink(
         }
     }
 
-    /** Called at the 48 kHz render rate. A slow sink must slow down the
-     * producer rather than silently dropping a piece of a song. */
+    /** Blocks once the receiver is far enough ahead. A slow sink must slow
+     * down the producer rather than silently dropping a piece of a song. */
     fun write(pcm: ShortArray, from: Int, until: Int, gain: Float) {
         if (closed.get()) return
-        if (!queue.offer(Audio(pcm.copyOfRange(from, until), gain), 2, TimeUnit.SECONDS))
+        if (!queue.offer(Audio(pcm.copyOfRange(from, until), gain), PATIENCE_SECONDS, TimeUnit.SECONDS))
             fail("Het afspeelapparaat reageert niet meer.")
     }
 

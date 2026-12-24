@@ -19,6 +19,22 @@ De aparte nieuwsstand herkende 99,920% van het gelabelde nieuws. Bij lange aanko
 
 Bij 468 keuzes op basis van 39 platen uit de uitzending pasten 458 keuzes bij de genrecombinaties uit de test. De gemiddelde absolute verschillen waren 8,4 jaar, 14,9 bpm en 0,047 op de energieschaal van 0 tot 1. In de Top 2000-proef vielen alle 78 keuzes binnen rock of pop. De verschillen waren 5,6 jaar, 17,1 bpm en 0,113 energie. Bij een proef van twee uur na de laatste plaat van de ochtend koos de speler 64 nummers uit acht passende titels. De zes laatst gespeelde nummers kwamen bij de volgende keuze niet terug.
 
+## Haperingen op de speaker en versie 0.9.0
+
+Op 24 december viel de muziek op een Sonos weg terwijl het logboek van de Samsung meeliep. De encoder verwerkt normaal 50 blokken van 20 ms per seconde. Tussen 13:33:40 en 13:34:06 zakte dat in stukken van vijf seconden naar 41, 36 en 21. De vaste controle van de speaker, elke 3,02 s, kwam om 13:33:43 een halve seconde te laat en om 13:33:50 1,3 s. De wifi-sterkte was -40 dBm en de radiostream werd niet verbroken. Radio stuurde het geluid precies op tijd, zonder reserve op de speaker, en vulde elk gat van meer dan 60 ms met stilte.
+
+Versie 0.9.0 blijft 4 seconden voor en haalt na een storing in. De [regressietest](../android/app/src/test/kotlin/nl/youp/radio/RoomRelayTest.kt) houdt het geluid 1,2 s tegen. Met de oude regel voor stilte vielen er 16 gaten in de muziek, met de nieuwe geen. Een dode radioverbinding wordt nu na 4 in plaats van 12 seconden vervangen. De luisterproef op de Sonos met deze versie moet nog.
+
+De webspeler liep op dezelfde dag 12 minuten in Firefox 162 zonder lege buffer, ook tijdens het bouwen van de app.
+
+FLAC en WAV zijn vergeleken met FFmpeg. Bij 48 kHz waren alle samples gelijk, bij 44,1 en 96 kHz was het verschil hoogstens één afrondingsstap. De [muziektest](../core/test/music_test.cpp) controleert een toon van 15 kHz en een 24-bits WAV van 96 kHz.
+
+```sh
+make spotify-test
+```
+
+Deze proef start het echte programma met een nagebootste Spotify-app op een eigen D-Bus. Hij koppelt met één klik, slaat een nummer over, pauzeert, gaat verder en controleert dat de app 3 seconden voor het einde stopt. Een aanvraag van een andere website wordt geweigerd. Spotifast zelf is nog niet op deze manier beproefd.
+
 ## Sky Radio en Radio 10 in versie 0.8.3
 
 Op 20 december slaagden 98 Android-tests en zes afspeelproeven met de Android-koppeling op Linux. Lint vond geen problemen. Na installatie van de gecontroleerde APK meldde de Samsung versie 0.8.3, build 12. De [afspeelproeven](#afstemmen-op-sky-radio-en-radio-10) gebruiken de opgenomen uitzendingen.

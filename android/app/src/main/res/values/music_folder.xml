@@ -1,17 +1,17 @@
 <resources>
     <string name="music_folder_choose">Muziekmap kiezen</string>
-    <string name="music_folder_files">Losse mp3’s toevoegen</string>
+    <string name="music_folder_files">Losse bestanden toevoegen</string>
     <string name="music_folder_replace">Andere map kiezen</string>
     <string name="music_folder_refresh">Map bijwerken</string>
     <string name="music_folder_disconnect">Map loskoppelen</string>
     <string name="music_folder_disconnected">Muziekmap losgekoppeld</string>
-    <string name="music_folder_intro">Bij onderbrekingen speelt Radio mp3’s uit de gekozen map en de submappen. Je bestanden blijven waar ze staan.</string>
-    <string name="music_folder_source">Kies je een map met muziek, dan schakelt Radio Spotify uit.</string>
-    <string name="music_folder_spotify">Spotify staat aan. Zet Spotify uit om eerst muziek uit deze map te horen.</string>
+    <string name="music_folder_intro">Tijdens reclame speelt Radio mp3-, FLAC- en WAV-bestanden uit de map die je kiest.</string>
+    <string name="music_folder_source">Kies je een map, dan koppelt Radio Spotify los.</string>
+    <string name="music_folder_spotify">Spotify gaat voor. Koppel Spotify los om deze map te horen.</string>
     <string name="music_folder_reading">Radio leest de muziekmap in…</string>
-    <string name="music_folder_empty">Geen mp3’s gevonden in ‘%1$s’ of de submappen.</string>
-    <string name="music_folder_unplayable">Radio kan geen van de mp3’s in ‘%1$s’ afspelen.</string>
-    <string name="music_folder_limit">Radio heeft een deel van de map ingelezen. De grens is 64 nummers, 256 MB of 4.096 bestanden en mappen. Kies een kleinere map om andere nummers te horen.</string>
+    <string name="music_folder_empty">Geen mp3-, FLAC- of WAV-bestanden gevonden in ‘%1$s’ of de submappen.</string>
+    <string name="music_folder_unplayable">Radio kan geen van de bestanden in ‘%1$s’ afspelen.</string>
+    <string name="music_folder_limit">Je map is groter dan Radio in één keer inleest. Tik op ‘Map bijwerken’ voor een andere selectie.</string>
     <string name="music_folder_access">Radio kan de map niet openen. Kies de map opnieuw en geef toestemming om de bestanden te lezen.</string>
     <string name="music_folder_error">Inlezen mislukt. Controleer of er genoeg ruimte op je telefoon is en probeer het opnieuw.</string>
     <string name="music_folder_picker_missing">Android kan de mapkiezer niet openen.</string>

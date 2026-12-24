@@ -66,9 +66,9 @@ class ProgrammeGuideTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create()
         try {
             controller.get().findViewById<View>(R.id.settings).performClick()
-            val panel = ShadowAlertDialog.getLatestAlertDialog()
+            val panel = org.robolectric.shadows.ShadowDialog.getLatestDialog()
             val root = panel.window!!.decorView
-            val button = requireNotNull(find(root, "Programma’s overslaan"))
+            val button = requireNotNull(find(root, "Programma’s"))
             fun choose(save: Boolean) {
                 button.performClick()
                 val picker = ShadowAlertDialog.getLatestAlertDialog()
@@ -86,7 +86,7 @@ class ProgrammeGuideTest {
             assertTrue(guide.ignored.isEmpty())
             choose(true)
             assertEquals(setOf(programme), ProgrammeGuide(app, station).ignored)
-            assertNotNull(find(root, "Je hoort muziek in plaats van $programme"))
+            assertTrue(button.let { it as TextView }.text.contains(programme))
             assertEquals(before, Options(app.settings))
             assertEquals(listOf(Programme(programme)), guide.selected())
             choose(true)

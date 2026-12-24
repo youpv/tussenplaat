@@ -28,6 +28,9 @@ internal class RoomRelay(
     private var pending: ByteArray? = null
     @Volatile private var sink: Socket? = null
     val connected: Boolean get() = sink != null
+    /** Counts the streams handed out, so the sender knows about a new one. */
+    @Volatile var requests = 0
+        private set
 
     private val listener: Thread
 
@@ -45,7 +48,7 @@ internal class RoomRelay(
                     peers.remove(client)
                     break
                 }
-                thread(name = "Radio · ontvanger", isDaemon = true) {
+                thread(name = "Radio · ontvanger", isDaemon = true, priority = Thread.MAX_PRIORITY) {
                     try {
                         client.use(::serve)
                     } catch (_: IOException) {
@@ -61,7 +64,7 @@ internal class RoomRelay(
 
     /** Backpressure goes to the encoder. Never evict an older part of a song. */
     fun packet(data: ByteArray) {
-        if (!server.isClosed && !frames.offer(data, 2, TimeUnit.SECONDS)) throw IOException("Ontvanger loopt vast")
+        if (!server.isClosed && !frames.offer(data, RoomLink.PATIENCE_SECONDS, TimeUnit.SECONDS)) throw IOException("Ontvanger loopt vast")
     }
 
     private fun header(input: InputStream): String {
@@ -78,7 +81,7 @@ internal class RoomRelay(
     private fun serve(client: Socket) {
         client.soTimeout = 3_000
         client.tcpNoDelay = true
-        client.sendBufferSize = 32_768
+        client.sendBufferSize = 131_072
         val request = header(client.getInputStream().buffered()).lineSequence().first().split(' ')
         val output = client.getOutputStream()
         fun reply(status: String, more: String = "") {
@@ -98,6 +101,7 @@ internal class RoomRelay(
         synchronized(this) {
             if (server.isClosed) return
             sink?.close()
+            requests++
             sink = client
         }
         reply("200 OK", headers)

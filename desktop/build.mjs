@@ -19,14 +19,14 @@ const titles = await read('android/app/src/main/res/values/programmes.xml')
 const npo2Shows = [...titles.matchAll(/<item>([^<]+)<\/item>/g)].map(m => m[1].replaceAll('&amp;','&'))
 const codes = {
   npo2Shows,
-  worker: await join(['engine.js','triton.js','worker.js']),
+  worker: await join(['engine.js','triton.js','spotify.js','worker.js']),
   scan: await join(['engine.js','mp3-tags.js','scan.js']),
   processor: await source('processor.js'),
   library: bundle, catalogue,
 }
 codes.css = await source('radio.css')
 const credits = await read('assets/music/CREDITS.txt')
-const decoderLicense = await read('core/vendor/minimp3/LICENSE')
+const decoderLicense = (await Promise.all(['minimp3','dr_libs'].map(name => read('core/vendor/' + name + '/LICENSE')))).join('\n\n')
 const front = await join(['engine.js','illustrations.js','stations.js','player.js','programmes.js','app.js'])
 const html = (await source('index.html'))
   .replace('/*STYLE*/', () => codes.css)

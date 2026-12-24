@@ -95,6 +95,16 @@ WEB(song) void song(int era, float bpm, float energy, double frames, float gain,
     }
 }
 WEB(render) int render() { return engine->render(output); }
+// Spotify plays outside the engine. See External in engine.hpp.
+WEB(external) void external(int available) { engine->external(available != 0); }
+WEB(outside) int outside() {
+    const auto view = engine->external();
+    return view.request * 16 + int(view.more) * 8 + int(view.state);
+}
+WEB(externalStarted) int externalStarted(int id, int remainingMs) { return engine->externalStarted(id, remainingMs); }
+WEB(externalRemaining) void externalRemaining(int id, int remainingMs) { engine->externalRemaining(id, remainingMs); }
+WEB(externalEnded) void externalEnded(int id) { engine->externalEnded(id); }
+WEB(externalFailed) void externalFailed(int id) { engine->externalFailed(id); }
 WEB(skip) void skip() { engine->skip(); }
 WEB(live) void live() { engine->live(); }
 WEB(snapshot) void snapshot() {

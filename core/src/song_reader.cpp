@@ -1,20 +1,17 @@
 #include "song_reader.hpp"
 
 #include <algorithm>
-#include <array>
 
 namespace radio {
 
-SongReader::SongReader(const Song& file) : song(file), input(song.path) {}
+SongReader::SongReader(const Song& file) : song(file), decoder(song.path) {}
 
 size_t SongReader::read(std::span<Stereo> out) {
     size_t written = 0;
     while (!out.empty() && remaining() > 0) {
         if (offset == pcm.size()) {
-            if (!input) break;
-            std::array<uint8_t, 16384> data;
-            const auto packet = input.read(data);
-            pcm = decoder.decode(packet, input.eof());
+            if (decoder.done()) break;
+            pcm = decoder.next();
             offset = 0;
             if (pcm.empty()) continue;
         }

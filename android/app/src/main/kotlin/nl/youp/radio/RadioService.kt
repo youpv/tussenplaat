@@ -9,6 +9,8 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import android.os.PowerManager
@@ -219,6 +221,12 @@ private class RadioPlayer(
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private val wake = context.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Radio:playback").apply { setReferenceCounted(false) }
+    // Without this, Wi-Fi sleeps between packets as soon as the screen is off.
+    // That holds up the sound for a speaker in the room.
+    private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
+        .createWifiLock(if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Radio:room")
+        .apply { setReferenceCounted(false) }
     private var resumeAfterFocus = false
     // Only the controlled session owns audio focus while it plays. Keep the
     // radio service, decoder and listener's buffered position alive throughout.
@@ -233,6 +241,7 @@ private class RadioPlayer(
     val room = RoomOutput(context,
         changed = {
             stream?.configure()
+            holdWifi()
             publish(current)
             invalidateState()
         },
@@ -461,6 +470,12 @@ private class RadioPlayer(
             stream?.duck(false)
             if (wake.isHeld) wake.release()
         }
+        holdWifi()
+    }
+
+    private fun holdWifi() {
+        val needed = playing && room.active
+        if (needed != wifi.isHeld) if (needed) wifi.acquire() else wifi.release()
     }
 
     // Radio song → music, or Spotify song → next Spotify song. Own music is never cut short.

@@ -41,7 +41,8 @@ Playout::Playout(TimeShift& stream, Broadcast& info, AirClock& clock, Breaks& br
     : stream(stream), info(info), clock(clock), breaks(breaks), profile(profile), monitor(std::move(monitor)) {}
 
 void Playout::configure(Options value) {
-    value.lookahead = std::clamp(value.lookahead, 10, 15);
+    // Up to 15 s is the listener's choice. A speaker in the room takes 4 s more.
+    value.lookahead = std::clamp(value.lookahead, 10, 19);
     if (value.lookahead > options.lookahead && stage == Stage::radio) waiting = true;
     // Reducing the lookahead must never discard already buffered programme.
     // Only the explicit live command can request a seek.

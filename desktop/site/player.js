@@ -72,7 +72,7 @@ class Player {
         reject(error)
         if (this.ready) this.fail()
       }
-      thread.postMessage({ type:'init', binary, files, library:bundle.library, port:bridge.port2 },
+      thread.postMessage({ type:'init', origin:location.origin, binary, files, library:bundle.library, port:bridge.port2 },
         [bridge.port2, binary.buffer, ...files.map(entry => entry[1].buffer)])
     })
     for (const added of this.additions) this.send('personal', added)
@@ -149,7 +149,7 @@ class Player {
       let size = this.additions.reduce((sum, item) => sum + item.bytes.byteLength, 0)
       let added = 0
       for (const file of inputs) {
-        if (file.size > 32000000 || size + file.size > 256000000 || !/\.mp3$/i.test(file.name)) continue
+        if (file.size > 200000000 || size + file.size > 512000000 || !/\.(mp3|flac|wav)$/i.test(file.name)) continue
         if (this.additions.some(a => a.item.file === file.name + ':' + file.size)) continue
         const packet = new Uint8Array(await file.arrayBuffer())
         const result = await new Promise((resolve,reject) => {

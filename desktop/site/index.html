@@ -16,6 +16,7 @@
       <h1><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="currentColor"/><circle cx="20" cy="20" r="7" fill="var(--ground)"/><circle cx="20" cy="20" r="2"/><path d="M5 19a15 15 0 0 1 14-14M35 21a15 15 0 0 1-14 14" stroke="var(--ground)" stroke-width="2.1" fill="none"/></svg>Radio</h1>
       <nav aria-label="Speler">
         <button data-open="collection" aria-label="Mijn muziek" title="Mijn muziek" class="nav"><i data-icon="collection"></i><span>Mijn muziek</span></button>
+        <button id="spotify-nav" aria-label="Spotify koppelen" title="Spotify koppelen" class="nav"><i data-icon="music"></i><span>Spotify koppelen</span></button>
         <button data-open="sleep" aria-label="Slaaptimer" title="Slaaptimer" id="timer" class="nav"><i data-icon="moon"></i><span id="time-left">Slaaptimer</span></button>
         <button id="mini" aria-label="Minispeler" title="Minispeler" class="icon" hidden><i data-icon="mini"></i></button>
         <button data-open="settings" aria-label="Instellingen" title="Instellingen" class="icon"><i data-icon="sliders"></i></button>
@@ -77,33 +78,91 @@
   </dialog>
   <dialog id="settings" aria-labelledby="settings-heading">
     <h2 id="settings-heading">Instellingen</h2>
-    <h3>Overslaan</h3>
-    <label class="row">Reclame<input type="checkbox" role="switch" id="ads"></label>
-    <label class="row">NOS-nieuws <small>Radio 2</small><input type="checkbox" role="switch" id="news"></label>
-    <label class="row">Presentatie <small>Radio 2</small><input type="checkbox" role="switch" id="talk"></label>
-    <label class="row">Ella Langley<input type="checkbox" role="switch" id="skipEllaLangley" aria-label="Ella Langley overslaan"></label>
-    <label class="row">Ed Sheeran<input type="checkbox" role="switch" id="skipEdSheeran" aria-label="Ed Sheeran overslaan"></label>
-    <label class="row">Taylor Swift<input type="checkbox" role="switch" id="skipTaylorSwift" aria-label="Taylor Swift overslaan"></label>
-    <label class="row">Alex Warren<input type="checkbox" role="switch" id="skipAlexWarren" aria-label="Alex Warren overslaan"></label>
-    <label class="row">Israëlische bands <small>o.a. Temper City</small><input type="checkbox" role="switch" id="skipBandsIL" aria-label="Israëlische bands overslaan"></label>
-    <details id="programmes">
-      <summary>Programma’s overslaan<span id="show-count"></span></summary>
-      <label class="row">Zender<select id="guide-station"></select></label>
-      <p class="note" id="guide-status" role="status"></p>
-      <input type="search" id="show-search" aria-label="Zoek een programma" placeholder="Zoek een programma">
-      <div id="show-list"></div>
-    </details>
-    <label class="row">Vooruitluisteren <select id="ahead"><option value="10">10 seconden</option><option value="12">12 seconden</option><option value="15">15 seconden</option></select></label>
-    <p class="note">De speler luistert vooruit om reclame te herkennen. Tijdens de onderbreking hoor je een heel nummer. Daarna gaat de uitzending verder waar je was.</p>
-    <details id="omitted" hidden>
-      <summary>Nummers overslaan</summary>
-      <div id="omitted-list"></div>
-    </details>
-    <h3>Weergave</h3>
-    <label class="row">Thema<select id="theme"><option value="auto">Systeem</option><option value="light">Licht</option><option value="dark">Donker</option></select></label>
-    <label class="row">Albumhoezen<input type="checkbox" role="switch" id="artwork"></label>
-    <label class="row">Geschiedenis bijhouden<input type="checkbox" role="switch" id="remember"></label>
-    <button class="link" id="credits-link">Over de muziek en de speler</button>
+    <div class="settings">
+      <div class="rail" role="tablist" aria-label="Instellingen">
+        <button role="tab" id="tab-music" aria-controls="pane-music"><i data-icon="music"></i>Muziek</button>
+        <button role="tab" id="tab-skip" aria-controls="pane-skip"><i data-icon="skip"></i>Overslaan</button>
+        <button role="tab" id="tab-listen" aria-controls="pane-listen"><i data-icon="output"></i>Luisteren</button>
+        <button role="tab" id="tab-look" aria-controls="pane-look"><i data-icon="look"></i>Weergave</button>
+      </div>
+      <section role="tabpanel" id="pane-music" aria-labelledby="tab-music">
+        <h3>Muziek tijdens reclame</h3>
+        <div class="source-card" id="spotify-card">
+          <div>
+            <strong>Spotify</strong>
+            <p id="spotify-state" role="status"></p>
+            <p id="spotify-crossfade" hidden>Zet in de app crossfade uit. Anders hoor je het volgende nummer al.</p>
+            <ol id="spotify-setup" hidden>
+              <li>Voer dit één keer uit in een terminal:
+                <span class="command"><code id="spotify-command"></code><button class="secondary" id="spotify-copy">Kopiëren</button></span></li>
+              <li>Open Radio daarna vanuit je programmamenu en kies daar ‘Spotify koppelen’.</li>
+            </ol>
+          </div>
+          <div class="source-actions" id="spotify-actions">
+            <button class="primary" id="spotify-link">Spotify koppelen</button>
+            <button class="secondary" id="spotify-unlink" hidden>Loskoppelen</button>
+          </div>
+        </div>
+        <div class="source-card">
+          <div>
+            <strong>Eigen muziek</strong>
+            <p id="own-state"></p>
+          </div>
+          <div class="source-actions"><button class="secondary" id="own-open">Bestanden kiezen</button></div>
+        </div>
+        <p class="note">Is er niets anders beschikbaar? Dan hoor je een van de 13 instrumentale nummers uit Radio zelf.</p>
+      </section>
+      <section role="tabpanel" id="pane-skip" aria-labelledby="tab-skip" hidden>
+        <h3>Overslaan in de uitzending</h3>
+        <label class="row"><span>Reclame<small>Op alle zenders</small></span><input type="checkbox" role="switch" id="ads" aria-label="Reclame"></label>
+        <label class="row"><span>Nieuws<small>Alleen het NOS Journaal op NPO Radio 2</small></span><input type="checkbox" role="switch" id="news" aria-label="Nieuws"></label>
+        <label class="row"><span>Presentatie<small>Alleen op NPO Radio 2</small></span><input type="checkbox" role="switch" id="talk" aria-label="Presentatie"></label>
+        <h3>Artiesten overslaan</h3>
+        <form id="artist-form" class="add">
+          <label for="artist-name" class="hidden-label">Naam van een artiest</label>
+          <input id="artist-name" maxlength="180" autocomplete="off" placeholder="Artiest" required>
+          <button class="secondary">Toevoegen</button>
+        </form>
+        <button class="link" id="artist-current" hidden></button>
+        <ul id="artist-list" aria-label="Artiesten die je overslaat"></ul>
+        <p class="note" id="artist-state" role="status"></p>
+        <label class="row"><span>Israëlische bands<small>Volgens de lijst van MusicBrainz, ook Temper City</small></span><input type="checkbox" role="switch" id="skipBandsIL" aria-label="Israëlische bands"></label>
+        <details id="omitted" hidden>
+          <summary>Nummers<span id="omitted-count"></span></summary>
+          <div id="omitted-list"></div>
+        </details>
+        <details id="programmes">
+          <summary>Programma’s<span id="show-count"></span></summary>
+          <label class="row">Zender<select id="guide-station"></select></label>
+          <p class="note" id="guide-status" role="status"></p>
+          <input type="search" id="show-search" aria-label="Zoek een programma" placeholder="Zoek een programma">
+          <div id="show-list"></div>
+        </details>
+      </section>
+      <section role="tabpanel" id="pane-listen" aria-labelledby="tab-listen" hidden>
+        <h3>Buffer</h3>
+        <fieldset class="choices" id="ahead">
+          <legend>Zo ver loopt Radio achter op de zender</legend>
+          <label><input type="radio" name="ahead" value="10"><span>10 s</span></label>
+          <label><input type="radio" name="ahead" value="12"><span>12 s</span></label>
+          <label><input type="radio" name="ahead" value="15"><span>15 s</span></label>
+        </fieldset>
+        <p class="note">Met een grotere buffer herkent Radio reclame zekerder en overbrugt hij een langere storing.</p>
+        <h3>Geschiedenis</h3>
+        <label class="row"><span>Bijhouden wat je hoort<small>De laatste 100 nummers, alleen op deze computer</small></span><input type="checkbox" role="switch" id="remember" aria-label="Bijhouden wat je hoort"></label>
+      </section>
+      <section role="tabpanel" id="pane-look" aria-labelledby="tab-look" hidden>
+        <h3>Thema</h3>
+        <fieldset class="choices" id="theme">
+          <legend class="hidden-label">Thema</legend>
+          <label><input type="radio" name="theme" value="auto"><span>Systeem</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Licht</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Donker</span></label>
+        </fieldset>
+        <label class="row"><span>Albumhoezen<small>Uit betekent minder internetverkeer</small></span><input type="checkbox" role="switch" id="artwork" aria-label="Albumhoezen"></label>
+        <button class="link" id="credits-link">Over de muziek en de speler</button>
+      </section>
+    </div>
   </dialog>
   <dialog id="devices" aria-labelledby="device-heading">
     <h2 id="device-heading">Geluidsuitvoer</h2>
@@ -119,7 +178,7 @@
       <button data-tab="saved">Bewaard</button>
       <button data-tab="history">Gehoord</button>
       <button data-tab="suggestions">Ontdekken</button>
-      <button data-tab="local">Eigen mp3’s</button>
+      <button data-tab="local">Eigen muziek</button>
     </div>
     <p id="explain"></p>
     <input type="search" id="search" placeholder="Zoek op nummer of artiest" aria-label="Zoek op nummer of artiest">
@@ -128,7 +187,7 @@
         <select id="genre"><option value="">Herken artiest</option><option value="pop">Pop</option><option value="rock">Rock</option>
           <option value="acoustic">Akoestisch</option><option value="funk">Funk</option><option value="soul">Soul</option></select>
       </label>
-      <label for="import" class="primary">Kies mp3’s<input type="file" id="import" accept=".mp3,audio/mpeg" multiple></label>
+      <label for="import" class="primary">Bestanden kiezen<input type="file" id="import" accept=".mp3,.flac,.wav,audio/mpeg,audio/flac,audio/wav" multiple></label>
       <p class="note" role="status" id="import-state">Je bestanden blijven op deze computer. Na het sluiten van dit tabblad kies je ze opnieuw.</p>
     </div>
     <div id="songs"></div>
@@ -143,7 +202,7 @@
     <h2 id="credits-heading">Muziek en techniek</h2>
     <p>De zender levert de live-uitzending. De radio verwerkt het geluid hier op je computer. De nummers in ‘Ontdekken’ openen los in Spotify.</p>
     <details open><summary>Ingebouwde muziek</summary><pre>/*CREDITS*/</pre></details>
-    <details><summary>MP3-decoder</summary><pre>/*LICENSE*/</pre></details>
+    <details><summary>MP3, FLAC en WAV</summary><pre>/*LICENSE*/</pre></details>
   </dialog>
   <div id="toast" role="status" aria-atomic="true"></div>
   <script>/*SCRIPTS*/</script>

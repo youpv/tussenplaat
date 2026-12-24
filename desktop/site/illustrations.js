@@ -17,6 +17,8 @@ const shapes = {
   output: '<rect x="7" y="2.5" width="14" height="19" rx="2"/><circle cx="14" cy="14" r="4"/><circle cx="14" cy="6.4" r=".65"/><path d="M3 6v12"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   external: '<path d="M5 19 19 5M6 5h13v13"/>',
+  look: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
+  music: '<path d="M9 18.5V5l11-2v13"/><circle cx="6" cy="18.5" r="3"/><circle cx="17" cy="16" r="3"/>',
   remove: '<path d="M4 12h16"/>',
 }
 

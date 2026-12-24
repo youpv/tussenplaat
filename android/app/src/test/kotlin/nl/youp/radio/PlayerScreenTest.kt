@@ -52,39 +52,72 @@ class PlayerScreenTest {
         } finally { controller.destroy() }
     }
 
-    @Test fun artistSwitchesAreIndependentAndKeepSavedSongs() {
+    @Test fun artistsCanBeAddedAndAllowedAgainAndKeepSavedSongs() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create()
         try {
             val activity = controller.get()
             val prefs = activity.settings
             val songs = listOf(SkippedSong("Ed Sheeran", "Perfect"))
             prefs.saveSkipped(songs)
+            // A choice from a version with one switch per artist.
+            prefs.edit().putBoolean("skip_ed_sheeran", false).apply()
             fun open() = activity.findViewById<View>(R.id.settings).run {
                 performClick()
-                ShadowAlertDialog.getLatestAlertDialog()
+                org.robolectric.shadows.ShadowDialog.getLatestDialog()
             }
             val panel = open()
-            val toggles = panel.window!!.decorView.allViews.filterIsInstance<Switch>()
-            val ella = toggles.single { it.text == "Ella Langley overslaan" }
-            val ed = toggles.single { it.text == "Ed Sheeran overslaan" }
-            assertTrue(ella.isChecked && ed.isChecked)
-            ed.performClick()
-            assertEquals(listOf("Ella Langley", "Taylor Swift", "Alex Warren"), prefs.skippedArtists().toList())
-            panel.dismiss()
-            val reopened = open()
-            val switches = reopened.window!!.decorView.allViews.filterIsInstance<Switch>()
-            assertFalse(switches.single { it.text == ed.text }.isChecked)
-            switches.single { it.text == ella.text }.performClick()
-            assertEquals(listOf("Taylor Swift", "Alex Warren"), prefs.skippedArtists().toList())
-            switches.single { it.text.contains("Temper City") }.apply {
+            fun views() = panel.window!!.decorView.allViews
+            assertEquals(listOf("Ella Langley", "Taylor Swift", "Alex Warren", "Stella Lefty"), prefs.skippedArtists())
+            val field = views().filterIsInstance<android.widget.EditText>().single()
+            field.setText("  Racoon ")
+            views().filterIsInstance<android.widget.Button>().single { it.text == "Toevoegen" }.performClick()
+            field.setText("racoon")
+            field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE)
+            assertEquals(listOf("Ella Langley", "Taylor Swift", "Alex Warren", "Stella Lefty", "Racoon"), prefs.skippedArtists())
+            views().single { it.contentDescription == "Ella Langley weer toestaan" }.performClick()
+            assertEquals(listOf("Taylor Swift", "Alex Warren", "Stella Lefty", "Racoon"), prefs.skippedArtists())
+            views().filterIsInstance<Switch>().single { it.text.contains("Temper City") }.apply {
                 assertTrue(isChecked)
                 performClick()
             }
             assertFalse(prefs.getBoolean(SKIP_BANDS_IL, true))
             assertEquals(songs, prefs.skippedSongs())
-            reopened.dismiss()
+            panel.dismiss()
         } finally { controller.destroy() }
     }
+
+    private fun renderSettings(name: String) {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        try {
+            val activity = controller.get()
+            activity.settings.saveArtists(listOf("Ed Sheeran", "Een artiest met een heel lange naam en nog een toevoeging feat. Iemand Anders"))
+            activity.findViewById<View>(R.id.settings).performClick()
+            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            val scroll = dialog.window!!.decorView.allViews.filterIsInstance<android.widget.ScrollView>().first()
+            val page = scroll.getChildAt(0)
+            val density = activity.resources.displayMetrics.density
+            for (w in listOf(393, 320)) {
+                val width = (w * density).toInt()
+                page.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                page.layout(0, 0, width, page.measuredHeight)
+                for (view in page.allViews.filter { it.hasOnClickListeners() && it.visibility == View.VISIBLE && it.width > 0 })
+                    assertTrue("$w ${(view as? TextView)?.text ?: view.contentDescription}", view.height >= 47 * density && view.width >= 47 * density)
+                System.getenv("RADIO_RENDER_DIR")?.let {
+                    val image = Bitmap.createBitmap(width, page.height, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(image)
+                    canvas.drawColor(activity.getColor(R.color.ground))
+                    page.draw(canvas)
+                    File(it, "$name-$w.png").outputStream().use { out -> image.compress(Bitmap.CompressFormat.PNG, 100, out) }
+                }
+            }
+            dialog.dismiss()
+        } finally { controller.destroy() }
+    }
+
+    @Test fun settingsFitAndKeepLargeTargets() = renderSettings("android-settings")
+    @Test @Config(qualifiers = "nl-rNL-w393dp-h850dp-night-xxhdpi")
+    fun settingsFitInTheDark() = renderSettings("android-settings-night")
 
     @Test fun skipOfferIsExplicitReversibleAndUnavailableForProgrammes() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create()

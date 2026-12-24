@@ -284,6 +284,7 @@ input[role=switch] {
   background:var(--soft); appearance:none; cursor:pointer; padding:3px;
   transition:background .14s;
 }
+[data-tone=dark] input[role=switch]:not(:checked) { background:#6b6b70 }
 input[role=switch]:before {
   content:""; display:block; height:18px; width:18px; background:white;
   border-radius:50%; transition:transform .14s;
@@ -308,6 +309,54 @@ input::placeholder { color:var(--soft) }
 .primary { cursor:pointer; background:var(--button); padding:12px 16px; color:white; font-size:15px }
 .link { font-size:15px; color:var(--accent); min-height:44px; margin-top:12px }
 .link:hover { text-decoration:underline }
+#settings { width:min(780px,100% - 32px); height:min(680px,100dvh - 40px); padding:0; overflow:hidden }
+#settings[open] { display:flex; flex-direction:column }
+#settings h2 { padding:30px 74px 0 32px; margin-bottom:20px }
+.settings { display:grid; grid-template-columns:184px minmax(0,1fr); min-height:0; flex:1; border-top:1px solid var(--line) }
+.rail { display:flex; flex-direction:column; gap:4px; padding:20px 12px 20px 20px; border-right:1px solid var(--line) }
+.rail button { justify-content:flex-start; min-height:44px; padding:0 12px; font-size:15px; color:var(--soft) }
+.rail button i { width:19px; height:19px }
+.rail button:hover { background:var(--muted-paper) }
+.rail button[aria-selected=true] { background:color-mix(in srgb, var(--ink) 9%, var(--paper)); color:var(--ink) }
+.rail button[aria-selected=true] i { color:var(--accent) }
+[role=tabpanel] { overflow-y:auto; overscroll-behavior:contain; padding:24px 32px 32px }
+[role=tabpanel] h3 { margin:32px 0 4px }
+[role=tabpanel] h3:first-child { margin-top:0 }
+[role=tabpanel] .row { gap:20px; min-height:64px; font-weight:600 }
+.row > span { min-width:0 }
+.row > span small { display:block; margin:2px 0 0; font-size:14px; font-weight:400; line-height:1.4 }
+.source-card { display:flex; justify-content:space-between; gap:12px 24px; flex-wrap:wrap; padding:20px 0; border-bottom:1px solid var(--line) }
+.source-card > div:first-child { flex:1 1 230px; min-width:0 }
+.source-card p { margin:4px 0 0; max-width:46ch }
+.source-card.linked strong:after { content:"Gekoppeld"; margin-left:10px; font-size:13px; font-weight:600; color:var(--accent) }
+.source-card ol { margin:12px 0 0; padding-left:22px; font-size:15px; color:var(--soft) }
+.source-card li + li { margin-top:12px }
+.command { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+.source-card code { flex:1 1 200px; padding:11px 12px; font-size:14px; line-height:20px; color:var(--ink); background:var(--ground); border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere; user-select:all }
+.source-actions { display:flex; gap:4px 16px; flex-wrap:wrap; align-items:flex-start }
+.source-actions .link { margin:0 }
+.primary[hidden] { display:none }
+.secondary { min-height:44px; padding:0 16px; font-size:15px; border:1px solid color-mix(in srgb, var(--line) 75%, var(--soft)) }
+.secondary:hover { background:var(--muted-paper) }
+.add { display:flex; gap:8px; margin-top:12px }
+.add input { flex:1; min-width:0 }
+#artist-name { border-radius:8px; border:1px solid color-mix(in srgb, var(--line) 75%, var(--soft)); padding:8px 12px; background:var(--paper); min-height:44px }
+#artist-current { justify-content:flex-start; text-align:left; margin:8px 0 0; overflow-wrap:anywhere }
+#artist-list { list-style:none; margin:12px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:8px }
+#artist-list li { display:flex; align-items:center; max-width:100%; padding-left:14px; border-radius:8px; background:color-mix(in srgb, var(--ink) 9%, var(--paper)); font-size:15px }
+#artist-list span { overflow-wrap:anywhere; min-width:0; padding:8px 0 }
+#artist-list .icon i { width:16px; height:16px }
+#artist-state { min-height:21px; margin:8px 0 0 }
+.hidden-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.choices { border:0; padding:0; margin:12px 0 4px; display:flex; flex-wrap:wrap; gap:8px }
+.choices legend { padding:0; margin-bottom:8px; font-size:15px; color:var(--soft) }
+.choices label { position:relative; cursor:pointer }
+.choices input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
+.choices span { display:grid; place-items:center; min-height:44px; min-width:76px; padding:0 16px; border-radius:8px; border:1px solid color-mix(in srgb, var(--line) 75%, var(--soft)); font-size:15px; font-variant-numeric:tabular-nums }
+.choices label:hover span { background:var(--muted-paper) }
+.choices input:checked + span { background:var(--ink); border-color:var(--ink); color:var(--ground); font-weight:600 }
+.choices input:focus-visible + span { outline:2px solid var(--ink); outline-offset:3px }
+#spotify-nav.running { color:var(--accent) }
 #collection { width:min(600px,100% - 32px); height:min(675px,100dvh - 40px) }
 .tabs { gap:8px; margin-bottom:20px; flex-wrap:wrap }
 .tabs button { font-size:14px; min-height:42px; padding:6px 12px; background:var(--ground) }
@@ -404,6 +453,10 @@ pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font:14px/1.5 Aria
   nav { gap:3px }
   .nav { width:44px; padding:0; border-radius:22px }
   .nav span { display:none }
+  .settings { display:flex; flex-direction:column }
+  .rail { flex-direction:row; padding:10px 16px; border-right:0; border-bottom:1px solid var(--line); flex:none }
+  .rail button { flex:1; flex-direction:column; justify-content:center; gap:3px; min-height:54px; padding:4px; font-size:13px }
+  [role=tabpanel] { flex:1; min-height:0 }
   #timer.running { width:auto; padding:0 7px; font-size:12px; gap:6px }
   #timer.running span { display:block }
   #deck { display:flex; flex-direction:column; gap:30px; padding:32px 0 28px }
@@ -440,6 +493,12 @@ pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font:14px/1.5 Aria
   footer { justify-content:space-between }
   footer button:last-child { display:none }
   dialog { padding:24px 20px }
+  #settings h2 { padding:18px 60px 0 20px; margin-bottom:14px }
+  [role=tabpanel] { padding:20px 20px 28px }
+  .rail { padding-inline:10px; gap:2px }
+  .choices label { flex:1 }
+  .choices span { min-width:0; padding:0 8px }
+  .rail button { font-size:12px; padding-inline:2px }
   .close { top:15px; right:11px }
   dialog h2 { font-size:23px }
   .row { font-size:15px; gap:6px }

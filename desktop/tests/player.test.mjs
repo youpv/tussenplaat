@@ -98,7 +98,7 @@ test('Artist filters apply to the broadcast and suggestions independently of sav
   const cover = { artist:'Another Artist',title:duet.title }
   const choices = [duet,guest,cover]
   engine.start('npo2')
-  engine.configure({ artists:['Ella Langley','Ed Sheeran','Taylor Swift','Alex Warren'], skipBandsIL:true })
+  engine.configure({ artists:['Ella Langley','Ed Sheeran','Taylor Swift','Alex Warren','Stella Lefty'], skipBandsIL:true })
   const more = [{artist:'Temper City',title:'Self Aware'},{artist:'Taylor Swift',title:'Santa Baby'},
     {artist:'Alex Warren',title:'Ordinary'},{artist:'Lola Marsh',title:'Wishing Girl'}]
   assert.deepEqual(engine.rank([...choices,...more]).order,[2])
@@ -191,4 +191,23 @@ test('The NPO guide keeps the Dutch programme time and falls back to in-stream n
   for (const data of [[noon,noon],[null],[night,noon],[{ ...night, title:'x\0y' }],[{ ...night,stopdatetime:night.startdatetime }]]) {
     assert.deepEqual(schedule({ data }),[])
   }
+})
+
+test('FLAC and WAV files are read by contents and keep their tags',async () => {
+  const flac = new Uint8Array(await readFile('core/test/tone.flac'))
+  const item = fileTags('01 - iets.flac',flac)
+  assert.deepEqual([item.artist,item.title,item.style,item.era],['Proefband','Vijftien kilohertz','Rock',1984])
+  const chunk = (id,data) => { const size = Buffer.alloc(4); size.writeUInt32LE(data.length); return Buffer.concat([Buffer.from(id),size,data,Buffer.alloc(data.length & 1)]) }
+  const format = Buffer.from([1,0,1,0,0x44,0xac,0,0,0x88,0x58,1,0,2,0,16,0])
+  const pcm = Buffer.alloc(44100*2*16)
+  for (let i=0;i<pcm.length/2;i++) pcm.writeInt16LE(Math.round(9000*Math.sin(i*2*Math.PI*440/44100)),2*i)
+  const body = Buffer.concat([Buffer.from('WAVE'),chunk('fmt ',format),chunk('LIST',Buffer.concat([Buffer.from('INFO'),
+    chunk('IART',Buffer.from('Queen')),chunk('INAM',Buffer.from('Proef'))])),chunk('data',pcm)])
+  const wav = new Uint8Array(chunk('RIFF',body))
+  const tagged = fileTags('Band - Naam.wav',wav,'rock')
+  assert.deepEqual([tagged.artist,tagged.title,tagged.style],['Queen','Proef','rock'])
+  assert.equal(fileTags('Band - Naam.flac',new Uint8Array(500)).title,'Naam')
+  const engine = await RadioEngine.create(binary,new Map([[item.file,flac],[tagged.file,wav]]))
+  engine.start('npo2')
+  for (const song of [item,tagged]) assert.equal(engine.add(song)?.frames,16*48000,song.title)
 })

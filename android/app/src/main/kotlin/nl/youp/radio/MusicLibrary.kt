@@ -12,8 +12,8 @@ import java.io.IOException
 import java.security.DigestInputStream
 import java.security.MessageDigest
 
-// Fifteen minutes at 320 kbit/s plus space for album art.
-internal const val MAX_TRACK_BYTES = 40 * 1024 * 1024
+// Fifteen minutes of 16-bit WAV plus space for album art.
+internal const val MAX_TRACK_BYTES = 200 * 1024 * 1024
 
 internal class MusicLibrary(
     private val context: Context,
@@ -100,7 +100,7 @@ internal class MusicLibrary(
             val track = try {
                 inspect(tmp, label, budget != null) ?: return false
             } catch (error: RuntimeException) {
-                // A file named .mp3 may have unreadable media tags.
+                // The name says nothing about the contents or the tags.
                 if (error is SecurityException) throw error
                 return false
             }
@@ -127,11 +127,20 @@ internal data class FolderTrack(val path: String, val artist: String, val title:
     }
 }
 
+/** FLAC and WAV by their first bytes, like the player itself. The copies in
+ * the app's own storage are all named .mp3, whatever they contain. */
+internal fun File.isLossless(): Boolean {
+    val head = ByteArray(12)
+    if (inputStream().use { it.read(head) } < head.size) return false
+    fun at(from: Int) = String(head, from, 4, Charsets.ISO_8859_1)
+    return at(0) == "fLaC" || (at(0) == "RIFF" || at(0) == "RF64") && at(8) == "WAVE"
+}
+
 private fun inspectTrack(file: File, label: String?, folder: Boolean): FolderTrack? {
     val tags = MediaMetadataRetriever()
     try {
         tags.setDataSource(file.path)
-        if (tags.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE) != "audio/mpeg") return null
+        if (!file.isLossless() && tags.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE) != "audio/mpeg") return null
         fun tag(id: Int) = tags.extractMetadata(id)?.trim()?.take(240).orEmpty()
         val stem = label.orEmpty().take(240).trim()
         val artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST).ifBlank {

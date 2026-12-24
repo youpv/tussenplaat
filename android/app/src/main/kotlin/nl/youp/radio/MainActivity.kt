@@ -8,16 +8,12 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
-import android.text.util.Linkify
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -51,12 +47,16 @@ class MainActivity : ComponentActivity() {
     private val chooseSongs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
         if (files.isNotEmpty()) import(files)
     }
-    private var refreshSource: (() -> Unit)? = null
-    private val musicFolder = MusicFolderPicker(this, io, { library.folder }) { refreshSource?.invoke() }
+    private val musicFolder: MusicFolderPicker = MusicFolderPicker(this, io, { library.folder }) { settingsScreen.refresh() }
+    private val settingsScreen: SettingsScreen by lazy {
+        SettingsScreen(this, musicFolder, ::currentStation, { playing }, ::linkSpotify, ::openSpotify,
+            addSongs = { chooseSongs.launch(arrayOf("audio/mpeg", "audio/flac", "audio/x-flac", "audio/wav", "audio/x-wav")) },
+            ownSongs = library::count, manageSongs = offer::manage)
+    }
     private val requestMusicAccess = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (hasMusicAccess()) settings.edit { putBoolean(SPOTIFY_SOURCE, true) }
-        else Toast.makeText(this, "Zonder toegang gebruikt Radio lokale muziek.", Toast.LENGTH_SHORT).show()
-        refreshSource?.invoke()
+        if (hasMusicAccess()) spotifyLinked()
+        else Toast.makeText(this, R.string.spotify_refused, Toast.LENGTH_LONG).show()
+        settingsScreen.refresh()
     }
     private val sleeve by lazy { findViewById<Sleeve>(R.id.cover) }
     private val play by lazy { findViewById<ImageButton>(R.id.play) }
@@ -87,9 +87,10 @@ class MainActivity : ComponentActivity() {
             insets
         }
         addStationTiles()
-        findViewById<View>(R.id.settings).setOnClickListener { showSettings() }
+        findViewById<View>(R.id.settings).setOnClickListener { settingsScreen.show() }
         findViewById<View>(R.id.picks).setOnClickListener {
-            controller?.let { player -> picks.show(player, currentStation()) }
+            if (!spotifyReady()) linkSpotify()
+            else controller?.let { player -> picks.show(player, currentStation()) }
         }
         roomButton.setOnClickListener { rooms.show() }
         roomStatus.setOnClickListener { rooms.show() }
@@ -185,7 +186,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        refreshSource?.invoke()
+        settingsScreen.refresh()
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
         val future = MediaController.Builder(this, token).setListener(object : MediaController.Listener {
             override fun onExtrasChanged(controller: MediaController, extras: Bundle) {
@@ -223,6 +224,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        settingsScreen.dismiss()
         io.shutdown()
         super.onDestroy()
     }
@@ -278,6 +280,7 @@ class MainActivity : ComponentActivity() {
         sleeve.filler = state.filler
         scale.update(state, options.lookahead)
         val spotify = !inRoom && settings.getBoolean(SPOTIFY_SOURCE, false)
+        findViewById<TextView>(R.id.picks).setText(if (spotifyReady()) R.string.picks else R.string.spotify_link)
         skip.setCompoundDrawablesWithIntrinsicBounds(0, if (state.spotify) R.drawable.ic_next else R.drawable.ic_music, 0, 0)
         skip.setText(when {
             state.spotify -> R.string.next_track
@@ -304,215 +307,41 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun spotifyReady() = settings.getBoolean(SPOTIFY_SOURCE, false) && hasMusicAccess()
+
     private fun currentStation(): Station {
         val id = controller?.currentMediaItem?.mediaId ?: settings.getString(STATION_KEY, null)
         return stations.find { it.id == id } ?: stations.first()
     }
 
-    private fun showSettings() {
-        val options = Options(settings)
-        val selected = currentStation()
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(12), dp(24), dp(12))
+    /** One tap links Spotify. Android asks for access only the first time. */
+    private fun linkSpotify() {
+        when {
+            packageManager.getLaunchIntentForPackage(SPOTIFY_PACKAGE) == null ->
+                Toast.makeText(this, R.string.spotify_missing, Toast.LENGTH_LONG).show()
+            hasMusicAccess() -> spotifyLinked()
+            else -> AlertDialog.Builder(this).setTitle(R.string.spotify_link)
+                .setMessage(R.string.spotify_consent)
+                .setNegativeButton(R.string.settings_cancel, null)
+                .setPositiveButton(R.string.spotify_continue) { _, _ ->
+                    val intent = musicAccessIntent()
+                    if (intent.resolveActivity(packageManager) != null) requestMusicAccess.launch(intent)
+                    else Toast.makeText(this, R.string.spotify_settings_missing, Toast.LENGTH_LONG).show()
+                }.show()
         }
-        fun toggle(label: String, checked: Boolean, key: String) {
-            column.addView(Switch(this).apply {
-                text = label
-                textSize = 17f
-                minimumHeight = dp(52)
-                switchPadding = dp(12)
-                isChecked = checked
-                setOnCheckedChangeListener { _, on -> settings.edit { putBoolean(key, on) } }
-            })
-        }
-        toggle(getString(R.string.news), options.news, "news")
-        toggle(getString(R.string.talk), options.talk, "talk")
-        if (!selected.newsAndTalk) {
-            for (i in 0 until column.childCount) column.getChildAt(i).isEnabled = false
-            column.addView(TextView(this).apply {
-                text = getString(R.string.news_talk_unavailable, selected.name)
-                textSize = 15f
-                setTextColor(getColor(R.color.muted))
-                setPadding(0, 0, 0, dp(8))
-            })
-        }
-        val skippedArtists = settings.skippedArtists()
-        for ((key, artist) in artistFilters) {
-            toggle(getString(R.string.skip_artist, artist), artist in skippedArtists, key)
-        }
-        toggle(getString(R.string.skip_bands_il), settings.getBoolean(SKIP_BANDS_IL, true), SKIP_BANDS_IL)
-        val source = Switch(this).apply {
-            setText(R.string.spotify)
-            textSize = 17f
-            minimumHeight = dp(52)
-            switchPadding = dp(12)
-        }
-        val sourceDetails = TextView(this).apply {
-            textSize = 15f
-            setTextColor(getColor(R.color.muted))
-            setPadding(0, 0, 0, dp(8))
-        }
-        val openSpotify = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-            setText(R.string.open_spotify)
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            isAllCaps = false
-            setTextColor(getColor(R.color.ink))
-            setPadding(0, 0, 0, 0)
-            setOnClickListener {
-                val launch = packageManager.getLaunchIntentForPackage(SPOTIFY_PACKAGE)
-                if (launch != null) startActivity(launch)
-                else Toast.makeText(this@MainActivity, R.string.spotify_missing, Toast.LENGTH_SHORT).show()
-            }
-        }
-        fun updateSource() {
-            val requested = settings.getBoolean(SPOTIFY_SOURCE, false)
-            source.isChecked = requested && hasMusicAccess()
-            sourceDetails.text = when {
-                source.isChecked -> sourceHint() + "\n\n" + getString(R.string.spotify_crossfade)
-                requested -> getString(R.string.spotify_revoked)
-                else -> getString(R.string.spotify_off)
-            }
-            openSpotify.visibility = if (source.isChecked) View.VISIBLE else View.GONE
-            musicFolder.refresh()
-        }
-        refreshSource = ::updateSource
-        updateSource()
-        source.setOnClickListener {
-            if (!source.isChecked || hasMusicAccess()) {
-                settings.edit { putBoolean(SPOTIFY_SOURCE, source.isChecked) }
-                updateSource()
-            } else {
-                source.isChecked = false
-                AlertDialog.Builder(this).setTitle(R.string.spotify_access)
-                    .setMessage(R.string.spotify_consent)
-                    .setNegativeButton("Annuleren", null)
-                    .setPositiveButton("Naar instellingen") { _, _ ->
-                        val intent = musicAccessIntent()
-                        if (intent.resolveActivity(packageManager) != null) requestMusicAccess.launch(intent)
-                        else Toast.makeText(this, R.string.spotify_settings_missing, Toast.LENGTH_LONG).show()
-                    }.show()
-            }
-        }
-        column.addView(source)
-        column.addView(sourceDetails)
-        column.addView(openSpotify, ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
-        column.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-            isAllCaps = false
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            setTextColor(getColor(R.color.ink))
-            setPadding(0, 0, 0, 0)
-            textSize = 17f
-            offer.manage(this)
-        })
-        if (selected.guide != null) {
-            val guide = ProgrammeGuide(this, selected)
-            val summary = TextView(this).apply {
-                textSize = 15f
-                setTextColor(getColor(R.color.muted))
-            }
-            fun describe() {
-                val names = guide.ignored
-                summary.text = if (names.isEmpty()) getString(R.string.programmes_explanation)
-                    else getString(R.string.skipped_programmes, names.sorted().joinToString(", "))
-            }
-            describe()
-            column.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-                setText(R.string.programmes)
-                setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_expand, 0)
-                compoundDrawablePadding = dp(8)
-                isAllCaps = false
-                textSize = 17f
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                setTextColor(getColor(R.color.ink))
-                setPadding(0, 0, 0, 0)
-                setOnClickListener {
-                    val names = guide.choices(System.currentTimeMillis()).toTypedArray()
-                    val checked = BooleanArray(names.size) { i -> guide.ignored.any { it.equals(names[i], true) } }
-                    AlertDialog.Builder(this@MainActivity).setTitle(R.string.programmes)
-                        .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
-                        .setNegativeButton("Annuleren", null)
-                        .setPositiveButton("Opslaan") { _, _ ->
-                            guide.ignored = names.filterIndexed { i, _ -> checked[i] }.toSet()
-                            describe()
-                        }.show()
-                }
-            }, ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
-            column.addView(summary)
-        }
-        val label = TextView(this).apply {
-            setPadding(0, dp(16), 0, 0)
-            textSize = 17f
-            text = getString(R.string.lookahead, options.lookahead)
-        }
-        column.addView(label)
-        column.addView(SeekBar(this).apply {
-            min = 10
-            max = 15
-            progress = options.lookahead
-            minimumHeight = dp(48)
-            contentDescription = "Buffertijd in seconden"
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(view: SeekBar, value: Int, fromUser: Boolean) {
-                    label.text = getString(R.string.lookahead, value)
-                    settings.edit { putInt("lookahead", value) }
-                    render()
-                }
-                override fun onStartTrackingTouch(view: SeekBar) = Unit
-                override fun onStopTrackingTouch(view: SeekBar) = Unit
-            })
-        })
-        column.addView(TextView(this).apply {
-            setText(R.string.lookahead_explanation)
-            textSize = 15f
-            setTextColor(getColor(R.color.muted))
-            setPadding(0, 0, 0, dp(12))
-        })
-        val count = library.count()
-        column.addView(TextView(this).apply {
-            setPadding(0, dp(12), 0, dp(8))
-            textSize = 15f
-            setTextColor(getColor(R.color.muted))
-            text = if (count == 0) "Radio heeft 13 nummers aan boord. Je kunt ook je eigen mp3’s toevoegen."
-                else if (count == 1) "1 eigen nummer toegevoegd" else "$count eigen nummers toegevoegd"
-        })
-        val dialog = AlertDialog.Builder(this).setTitle(R.string.settings)
-            .setView(ScrollView(this).apply { addView(column) }).setPositiveButton("Klaar", null).create()
-        dialog.setOnDismissListener {
-            refreshSource = null
-            musicFolder.dismiss()
-        }
-        fun action(label: String, onClick: () -> Unit): Button {
-            val button = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-                isAllCaps = false
-                text = label
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                setTextColor(getColor(R.color.ink))
-                setPadding(0, 0, 0, 0)
-                setOnClickListener { onClick() }
-            }
-            column.addView(button, ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
-            return button
-        }
-        musicFolder.controls(column, ::action)
-        action(getString(R.string.music_folder_files)) {
-            dialog.dismiss()
-            chooseSongs.launch(arrayOf("audio/mpeg"))
-        }
-        action("Muziek en licenties") {
-            val credits = assets.open("CREDITS.txt").bufferedReader().use { it.readText() }
-            val text = TextView(this).apply {
-                setPadding(dp(24), dp(16), dp(24), dp(16))
-                textSize = 15f
-                setTextIsSelectable(true)
-                autoLinkMask = Linkify.WEB_URLS
-                text = credits
-            }
-            AlertDialog.Builder(this).setTitle("Muziek en licenties")
-                .setView(ScrollView(this).apply { addView(text) }).setPositiveButton("Sluiten", null).show()
-        }
-        dialog.show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(getColor(R.color.ink))
+    }
+
+    private fun spotifyLinked() {
+        settings.edit { putBoolean(SPOTIFY_SOURCE, true) }
+        Toast.makeText(this, R.string.spotify_linked, Toast.LENGTH_SHORT).show()
+        settingsScreen.refresh()
+        render()
+    }
+
+    private fun openSpotify() {
+        val launch = packageManager.getLaunchIntentForPackage(SPOTIFY_PACKAGE)
+        if (launch != null) startActivity(launch)
+        else Toast.makeText(this, R.string.spotify_missing, Toast.LENGTH_SHORT).show()
     }
 
     private fun import(files: List<Uri>) {
@@ -525,7 +354,7 @@ class MainActivity : ComponentActivity() {
                 val message = when {
                     added == 1 && files.size == 1 -> "Nummer toegevoegd"
                     added == files.size -> "$added nummers toegevoegd"
-                    else -> "$added van ${files.size} toegevoegd. Kies nieuwe mp3’s met een passend muziekgenre."
+                    else -> "$added van ${files.size} toegevoegd. Kies nieuwe mp3-, FLAC- of WAV-bestanden met een passend muziekgenre."
                 }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }

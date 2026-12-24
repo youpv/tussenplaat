@@ -17,9 +17,12 @@ internal const val MUSIC_FOLDER = "music_folder"
 private const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
 private const val MAX_TRACKS = 64
 private const val MAX_ENTRIES = 4096
+private const val MAX_FOLDER_BYTES = 1024L * 1024 * 1024
+private val extensions = setOf("mp3", "flac", "wav")
+private val types = setOf("audio/mpeg", "audio/flac", "audio/x-flac", "audio/wav", "audio/x-wav", "audio/vnd.wave")
 
 // Count actual bytes, including files with a missing or inaccurate SIZE.
-internal class FolderBudget(private var remaining: Int = 256 * 1024 * 1024) {
+internal class FolderBudget(private var remaining: Int) {
     val full get() = remaining == 0
     fun consume(bytes: Int): Boolean {
         val fits = bytes <= remaining
@@ -165,12 +168,14 @@ internal class MusicFolder(
         val pending = ArrayDeque<String>()
         pending.add(rootId)
         val seen = mutableSetOf(rootId)
-        val budget = FolderBudget()
+        // Lossless files are large. Leave most of the free space alone.
+        val budget = FolderBudget(minOf(MAX_FOLDER_BYTES, directory.usableSpace / 4).toInt())
+        val songs = mutableListOf<Pair<String, String>>()
         var entries = 0
+        var limited = false
         var count = 0
         var found = false
-        fun result(limited: Boolean) = FolderSelection(tree, name, directory.name, count, found, limited)
-        while (pending.isNotEmpty()) {
+        while (pending.isNotEmpty() && !limited) {
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, pending.removeFirst())
             val rows = resolver.query(children, columns, null, null, null) ?: throw FileNotFoundException()
             rows.use {
@@ -179,7 +184,10 @@ internal class MusicFolder(
                 val display = it.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)
                 val size = it.getColumnIndex(Document.COLUMN_SIZE)
                 while (it.moveToNext()) {
-                    if (++entries > MAX_ENTRIES) return result(true)
+                    if (++entries > MAX_ENTRIES) {
+                        limited = true
+                        break
+                    }
                     val id = it.getString(document) ?: continue
                     if (!seen.add(id)) continue
                     val type = it.getString(mime)
@@ -188,16 +196,22 @@ internal class MusicFolder(
                         continue
                     }
                     val label = it.getString(display).orEmpty()
-                    if (type != "audio/mpeg" && !label.endsWith(".mp3", true)) continue
+                    if (type !in types && label.substringAfterLast('.', "").lowercase() !in extensions) continue
                     found = true
-                    if (count >= MAX_TRACKS || budget.full) return result(true)
                     if (size >= 0 && !it.isNull(size) && it.getLong(size) > MAX_TRACK_BYTES) continue
-                    val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                    if (cacheTrack(uri, label.substringBeforeLast('.'), directory, budget)) count++
-                    else if (budget.full) return result(true)
+                    songs.add(id to label.substringBeforeLast('.'))
                 }
             }
         }
-        return result(false)
+        // A large collection gives another selection every time it is read,
+        // instead of the first 64 songs in the alphabet for ever.
+        for ((id, label) in songs.shuffled()) {
+            if (count >= MAX_TRACKS || budget.full) {
+                limited = true
+                break
+            }
+            if (cacheTrack(DocumentsContract.buildDocumentUriUsingTree(tree, id), label, directory, budget)) count++
+        }
+        return FolderSelection(tree, name, directory.name, count, found, limited || budget.full)
     }
 }

@@ -35,8 +35,8 @@ build/profile: core/test/profile.cpp $(CORE)
 
 build/recording_test: core/test/recording.hpp core/test/fixtures.hpp
 
-build/fingerprints: core/test/fingerprints.cpp core/test/fixtures.hpp build/audio.o build/spectrum.o build/song_reader.o
-	$(CXX) $(CXXFLAGS) $< build/audio.o build/spectrum.o build/song_reader.o -o $@
+build/fingerprints: core/test/fingerprints.cpp core/test/fixtures.hpp build/audio.o build/spectrum.o build/song_reader.o build/song_decoder.o
+	$(CXX) $(CXXFLAGS) $< build/audio.o build/spectrum.o build/song_reader.o build/song_decoder.o -o $@
 
 .PHONY: fingerprints
 fingerprints: build/fingerprints
@@ -141,12 +141,17 @@ replay-web: build/web/library.json
 .PHONY: web web-test
 web: build/Radio.html build/web/index.html
 
-build/Radio.html build/web/index.html &: build/web/library.json desktop/build.mjs $(wildcard desktop/site/*) android/app/src/main/res/values/programmes.xml assets/music/spotify.tsv assets/music/CREDITS.txt core/vendor/minimp3/LICENSE
+build/Radio.html build/web/index.html &: build/web/library.json desktop/build.mjs $(wildcard desktop/site/*) android/app/src/main/res/values/programmes.xml assets/music/spotify.tsv assets/music/CREDITS.txt core/vendor/minimp3/LICENSE core/vendor/dr_libs/LICENSE
 	node desktop/build.mjs
 
 web-test: web
 	node --test desktop/tests/*.test.mjs
 	NODE_PATH="$${NODE_PATH:-$$HOME/.cache/ui-qa/node_modules}" node desktop/tests/browser.cjs
+
+# A silent stand-in for the Spotify app on a private session bus.
+.PHONY: spotify-test
+spotify-test: web
+	NODE_PATH="$${NODE_PATH:-$$HOME/.cache/ui-qa/node_modules}" dbus-run-session --config-file=desktop/tests/bus.conf -- node desktop/tests/spotify.cjs
 
 .PHONY: receiver-test
 receiver-test:

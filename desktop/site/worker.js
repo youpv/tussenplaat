@@ -1,13 +1,14 @@
 const files = new Map()
 const personal = new Map()
 let radio, library, output, playing, options, station, current
+let spotify
 let id = 0, wanted = 0, lastState = 0, startedAt = 0, timer = null, lastTrack = null
 
 function notify(type, data = {}) { postMessage({ id, type, ...data }) }
 function report(force) {
   if (!force && performance.now() - lastState < 200) return
   lastState = performance.now()
-  const state = radio.snapshot()
+  const state = spotify.describe(radio.snapshot())
   notify('state', { state })
   const current = trackKey(state)
   if (current) lastTrack = current
@@ -22,6 +23,7 @@ function sleep() {
   setTimer(null)
   playing?.abort()
   playing = null
+  spotify.hold(true)
   notify('sleep')
 }
 
@@ -46,7 +48,7 @@ function deliver() {
     if (timer?.after) {
       // Only a title change confirmed at the listener's cursor counts.
       // Check every 20 ms while armed, independently of screen updates.
-      const current = trackKey(radio.snapshot())
+      const current = trackKey(spotify.describe(radio.snapshot()))
       if (current && timer.track && timer.track !== current) {
         finish = true
         break
@@ -62,7 +64,9 @@ function deliver() {
       setTimer(null)
       playing.abort()
       playing = null
+      spotify.hold(true)
     }
+    spotify.follow(radio)
   }
   report()
 }
@@ -115,7 +119,9 @@ async function triton(stream, mount, session, signal, cue) {
 }
 
 async function listen(owner) {
-  let retry = 1000
+  // Icecast repeats the last seconds on a new connection and the engine
+  // removes the overlap, so a quick reconnect is inaudible.
+  let retry = 250
   let opening = true
   while (!owner.signal.aborted) {
     const connection = new AbortController()
@@ -152,7 +158,8 @@ async function listen(owner) {
       for await (const data of res.body) {
         if (signal.aborted) break
         clearTimeout(timeout)
-        timeout = setTimeout(cancel, 13000)
+        // Longer than this and the 12 s buffer runs out before the reconnect.
+        timeout = setTimeout(cancel, 4000)
         if (!startedAt) {
           startedAt = performance.now()
           setTimeout(deliver, 715)
@@ -162,12 +169,12 @@ async function listen(owner) {
         while (bytes >= 4096 && events.length && events[0].at <= bytes / 16) {
           applyTritonCue(radio, events.shift(), bytes / 16)
         }
-        retry = 1000
+        retry = 250
         deliver()
       }
     } catch (error) {
       if (!owner.signal.aborted) console.warn('Verbinding', error.message, error.stack)
-      if (!owner.signal.aborted) notify('retry', { seconds: retry / 1000 })
+      if (!owner.signal.aborted) notify('retry')
     } finally {
       clearTimeout(timeout)
       owner.signal.removeEventListener('abort', cancel)
@@ -181,6 +188,7 @@ async function listen(owner) {
 
 function tune(data) {
   playing?.abort()
+  spotify.reset()
   id = data.id
   wanted = startedAt = lastState = 0
   lastTrack = null
@@ -204,12 +212,13 @@ onmessage = async ({ data }) => {
       output = data.port
       output.onmessage = ({ data }) => {
         if (data.id !== id) return
-        wanted = Math.min(wanted + data.frames, 19200)
+        wanted = Math.min(wanted + data.frames, 57600)
         deliver()
       }
       for (const [file, bytes] of data.files) files.set(file, bytes)
       library = data.library
       radio = await RadioEngine.create(data.binary, files)
+      spotify = new SpotifyLink(data.origin)
       notify('ready')
       break
     case 'tune': tune(data); break
@@ -217,6 +226,14 @@ onmessage = async ({ data }) => {
     case 'pause':
       playing?.abort()
       playing = null
+      spotify.hold(true)
+      break
+    // Sent when the listener links the app and whenever its state changes.
+    case 'spotify':
+      if ('linked' in data) spotify.linked = data.linked
+      if (data.choices) spotify.choices = data.choices
+      if (data.status) spotify.update(data.status, radio)
+      if (id) report(true)
       break
     case 'resume':
       if (!id || playing) break
@@ -224,10 +241,11 @@ onmessage = async ({ data }) => {
       radio.configure(options)
       for (const track of data.tracks) radio.metadata(track)
       playing = new AbortController()
+      spotify.hold(false)
       listen(playing)
       report(true)
       break
-    case 'skip': if (id) radio.api.skip(); break
+    case 'skip': if (id && !spotify.skip(radio)) radio.api.skip(); break
     case 'live': if (id) radio.api.live(); break
     case 'config':
       options = data.options

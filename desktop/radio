@@ -1,0 +1,368 @@
+#!/usr/bin/python3
+"""Radio on a Linux desktop: serves the web player to this computer only and
+lets it drive the Spotify app through MPRIS, the desktop's media controls.
+
+Spotify plays the song itself. Radio asks it to start one recording, follows
+the position and pauses it just before the end. No account, token or audio
+passes through here.
+
+  desktop/radio              start Radio and open the browser
+  desktop/radio --install    add Radio to the application menu
+  desktop/radio --uninstall  remove it again
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "build" / "web"
+PORT = 48660  # Fixed: the browser stores the settings per address.
+MENU = Path.home() / ".local/share/applications/nl.youp.radio.desktop"
+TYPES = {".html": "text/html; charset=utf-8", ".wasm": "application/wasm", ".mp3": "audio/mpeg", ".json": "application/json"}
+PREFIX = "org.mpris.MediaPlayer2."
+# Every client that plays an exact recording through OpenUri.
+CLIENTS = {"spotifast": "Spotifast", "spotify": "Spotify", "spotifyd": "spotifyd", "ncspot": "ncspot"}
+TAIL = 3.0      # Pause this long before the end, before the next song can start.
+PATIENCE = 2.8  # The player waits 3 s and then picks a song of its own.
+
+
+def plain(text):
+    return re.sub(r"[^\w]", "", str(text).split(" - ")[0].lower())
+
+
+class Bus:
+    """The desktop's session bus. Imported late, so --help works without it."""
+
+    def __init__(self):
+        from gi.repository import Gio, GLib
+        self.Gio, self.GLib = Gio, GLib
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+
+    def call(self, name, path, interface, method, args=None):
+        reply = self.bus.call_sync(name, path, interface, method, args, None,
+                                   self.Gio.DBusCallFlags.NO_AUTO_START, 1500, None)
+        return reply.unpack()
+
+    def client(self):
+        names, = self.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames")
+        for client in CLIENTS:
+            for name in names:
+                if name == PREFIX + client or name.startswith(PREFIX + client + "."):
+                    return client, name
+        return None, None
+
+    def player(self, name, method, args=None):
+        return self.call(name, "/org/mpris/MediaPlayer2", PREFIX[:-1] + ".Player", method, args)
+
+    def open(self, name, uri):
+        self.player(name, "OpenUri", self.GLib.Variant("(s)", (uri,)))
+
+    def state(self, name):
+        values, = self.call(name, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "GetAll",
+                            self.GLib.Variant("(s)", (PREFIX[:-1] + ".Player",)))
+        song = values.get("Metadata") or {}
+        track = str(song.get("mpris:trackid", ""))
+        # Spotifast writes the recording as hex in its object path.
+        coded = re.search(r"/t((?:[0-9a-f]{2})+)$", track)
+        if coded:
+            track += " " + bytes.fromhex(coded[1]).decode("utf-8", "replace")
+        return {
+            "playing": values.get("PlaybackStatus") == "Playing",
+            "ids": track + " " + str(song.get("xesam:url", "")),
+            "title": str(song.get("xesam:title", "")),
+            "length": int(song.get("mpris:length", 0)) / 1e6,
+            "position": int(values.get("Position", 0)) / 1e6,
+        }
+
+    def launch(self):
+        app = self.Gio.AppInfo.get_default_for_uri_scheme("spotify")
+        return bool(app and app.launch([], None))
+
+    def installed(self):
+        app = self.Gio.AppInfo.get_default_for_uri_scheme("spotify")
+        return app.get_display_name() if app else None
+
+
+class Spotify:
+    """One song at a time, identified by the token of the page that asked."""
+
+    def __init__(self, bus):
+        self.bus = bus
+        self.lock = threading.RLock()
+        self.changed = threading.Condition()
+        self.song = None  # token, id, title, held
+        self.status = {"app": None, "ready": False, "reason": "closed"}
+        self.serial = 0
+        threading.Thread(target=self.follow, daemon=True).start()
+
+    def publish(self, **status):
+        with self.changed:
+            if status != self.status:
+                self.status = status
+                self.serial += 1
+                self.changed.notify_all()
+
+    def matches(self, state, song):
+        return song["id"] in state["ids"] or bool(song["title"]) and plain(song["title"]) == plain(state["title"])
+
+    def play(self, token, recording, title):
+        with self.lock:
+            client, name = self.bus.client()
+            if not name:
+                return {"started": False}
+            before = self.bus.state(name)
+            # Never take over a song the listener put on.
+            if before["playing"] and not self.song:
+                return {"started": False}
+            song = {"token": token, "id": recording, "title": title, "held": False}
+            self.song = None
+            self.bus.open(name, "spotify:track:" + recording)
+            limit = time.monotonic() + PATIENCE
+            while time.monotonic() < limit:
+                time.sleep(.06)
+                state = self.bus.state(name)
+                if state["playing"] and state["length"] > 0 and self.matches(state, song):
+                    self.song = song
+                    return {"started": True, "length": state["length"], "position": state["position"]}
+            threading.Thread(target=self.quiet, args=(name, song), daemon=True).start()
+            return {"started": False}
+
+    def quiet(self, name, song):
+        """Too late: the listener already hears another song."""
+        limit = time.monotonic() + 10
+        while time.monotonic() < limit and not self.song:
+            try:
+                state = self.bus.state(name)
+                if state["playing"]:
+                    if self.matches(state, song):
+                        self.bus.player(name, "Pause")
+                    return
+            except self.bus.GLib.Error:
+                return
+            time.sleep(.2)
+
+    def hold(self, token, value):
+        with self.lock:
+            if self.song and self.song["token"] == token:
+                _, name = self.bus.client()
+                if name:
+                    self.song["held"] = value
+                    self.bus.player(name, "Pause" if value else "Play")
+
+    def stop(self, token):
+        with self.lock:
+            if self.song and self.song["token"] == token:
+                self.song = None
+                _, name = self.bus.client()
+                if name:
+                    self.bus.player(name, "Pause")
+
+    def look(self):
+        client, name = self.bus.client()
+        song = self.song
+        if not name:
+            self.song = None
+            app = self.bus.installed()
+            return {"app": app, "ready": False, "reason": "closed" if app else "missing",
+                    **({"token": song["token"], "event": "lost"} if song else {})}
+        state = self.bus.state(name)
+        app = CLIENTS[client]
+        if not song:
+            busy = state["playing"]
+            return {"app": app, "ready": not busy, "reason": "busy" if busy else None}
+        event = {"token": song["token"], "event": "playing", "length": state["length"],
+                 "position": round(state["position"], 1)}
+        left = state["length"] - state["position"]
+        if not self.matches(state, song):
+            # The listener picked something else. That song is theirs.
+            self.song = None
+            event["event"] = "lost"
+        elif song["held"]:
+            event["event"] = "held"
+        elif state["length"] > 0 and left <= TAIL:
+            self.bus.player(name, "Pause")
+            self.song = None
+            event["event"] = "ended"
+        elif not state["playing"]:
+            self.song = None
+            event["event"] = "lost"
+        return {"app": app, "ready": True, "reason": None, **event}
+
+    def follow(self):
+        while True:
+            try:
+                with self.lock:
+                    status = self.look()
+                self.publish(**status)
+            except self.bus.GLib.Error:
+                pass  # The app closed between two calls. The next look says so.
+            time.sleep(.25 if self.song else 1)
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    spotify = None
+    listeners = 0
+    last = time.monotonic()
+
+    def log_message(self, *args):
+        pass
+
+    def allowed(self):
+        # Other websites can reach a local port. They can't forge these.
+        origin = self.headers.get("Origin")
+        return (self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}" and
+                self.headers.get("Sec-Fetch-Site", "same-origin") in ("same-origin", "none") and
+                origin in (None, f"http://127.0.0.1:{self.server.server_port}"))
+
+    def answer(self, code, body=b"", kind="application/json"):
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        name = self.path.partition("?")[0]
+        if name.startswith("/spotify/"):
+            if not self.allowed():
+                return self.answer(403)
+            return self.events() if name == "/spotify/events" else self.answer(404)
+        if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+            return self.answer(403)
+        file = SITE / ("index.html" if name == "/" else name[1:])
+        if file.parent != SITE or file.suffix not in TYPES or not file.is_file():
+            return self.answer(404)
+        self.answer(200, file.read_bytes(), TYPES[file.suffix])
+
+    def events(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        Handler.listeners += 1
+        seen = -1
+        try:
+            while True:
+                source = self.spotify
+                with source.changed:
+                    if source.serial == seen:
+                        source.changed.wait(10)
+                    fresh, seen, status = source.serial != seen, source.serial, source.status
+                self.wfile.write(b"data: " + json.dumps(status).encode() + b"\n\n" if fresh else b":\n\n")
+                self.wfile.flush()
+        except OSError:
+            pass  # The tab closed.
+        finally:
+            Handler.listeners -= 1
+            Handler.last = time.monotonic()
+
+    def do_POST(self):
+        size = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(max(0, min(size, 4096)))
+        if not self.allowed() or self.headers.get("X-Radio") != "1" or size > 4096:
+            return self.answer(403)
+        try:
+            data = json.loads(body or b"{}")
+            result = self.act(self.path, data)
+        except (ValueError, TypeError, AttributeError):
+            return self.answer(400)
+        except self.spotify.bus.GLib.Error:
+            result = {"started": False}
+        self.answer(200 if result is not None else 404, json.dumps(result).encode())
+
+    def act(self, path, data):
+        token = str(data.get("token", ""))[:64]
+        if path == "/spotify/open":
+            return {"opened": self.spotify.bus.launch()}
+        if path == "/spotify/play":
+            recording = str(data.get("id", ""))
+            if not re.fullmatch(r"[A-Za-z0-9]{22}", recording):
+                raise ValueError
+            return self.spotify.play(token, recording, str(data.get("title", ""))[:240])
+        if path in ("/spotify/hold", "/spotify/resume"):
+            self.spotify.hold(token, path.endswith("hold"))
+            return {}
+        if path == "/spotify/stop":
+            self.spotify.stop(token)
+            return {}
+        return None
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # A closed tab resets its connections.
+        if not isinstance(sys.exception(), ConnectionError):
+            super().handle_error(request, client_address)
+
+
+def install():
+    MENU.parent.mkdir(parents=True, exist_ok=True)
+    MENU.write_text(f"""[Desktop Entry]
+Type=Application
+Name=Radio
+Comment=Radio zonder reclame, met muziek uit Spotify
+Exec="{ROOT / 'desktop' / 'radio'}"
+Icon={ROOT / 'assets' / 'icon.svg'}
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+""")
+    subprocess.run(["update-desktop-database", str(MENU.parent)], check=False, stderr=subprocess.DEVNULL)
+    print("Radio staat in je programmamenu.")
+
+
+def main():
+    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument("--install", action="store_true")
+    options.add_argument("--uninstall", action="store_true")
+    options.add_argument("--no-browser", action="store_true", help="only start the server")
+    options.add_argument("--port", type=int, default=PORT)
+    args = options.parse_args()
+    if args.install:
+        return install()
+    if args.uninstall:
+        MENU.unlink(missing_ok=True)
+        return print("Radio staat niet meer in je programmamenu.")
+    if not (SITE / "index.html").is_file():
+        sys.exit("Bouw Radio eerst met: make web")
+    url = f"http://127.0.0.1:{args.port}/"
+    try:
+        server = Server(("127.0.0.1", args.port), Handler)
+    except OSError:
+        # Already running: a second start only opens the page.
+        try:
+            page = urllib.request.urlopen(url, timeout=2).read(4096)
+        except OSError:
+            page = b""
+        if b"<title>Radio</title>" not in page:
+            sys.exit(f"Poort {args.port} is bezet door een ander programma.")
+        return None if args.no_browser else webbrowser.open(url)
+    Handler.spotify = Spotify(Bus())
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    if not args.no_browser:
+        webbrowser.open(url)
+    print("Radio draait op", url, flush=True)
+    try:
+        # Stop a few minutes after the last tab closed.
+        while Handler.listeners > 0 or time.monotonic() - Handler.last < 180:
+            time.sleep(5)
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
