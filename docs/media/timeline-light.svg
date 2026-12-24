@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 330" role="img" aria-labelledby="t d">
+<title id="t">Wat er tijdens reclame gebeurt</title><desc id="d">Boven staat de zender: plaat, reclame, nieuws, plaat. Onder staat wat jij hoort: plaat, een heel nummer uit Spotify, en daarna hetzelfde nieuws en dezelfde plaat, iets later.</desc>
+<style>
+.head{animation:play 14s linear infinite}
+@keyframes play{0%{transform:translateX(0);opacity:0}4%,92%{opacity:1}96%,100%{transform:translateX(1048px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.head{animation:none;opacity:0}}
+</style>
+<defs><pattern id="h" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#ecebe4"/><path d="M0 0V10" stroke="#d8d6cd" stroke-width="5"/></pattern></defs>
+<g font-family="Helvetica Neue,Helvetica,Arial,Liberation Sans,sans-serif">
+<text x="24" y="88" font-size="22" font-weight="700" fill="#1c1c1c">Zender</text>
+<text x="24" y="222" font-size="22" font-weight="700" fill="#1c1c1c">Jij hoort</text>
+<g><rect x="196" y="48" width="247.52" height="64" rx="8" fill="#ecebe4" /><text x="214" y="88" font-size="21" font-weight="600" fill="#1c1c1c">Plaat</text></g>
+<g><rect x="447.52" y="48" width="320.88" height="64" rx="8" fill="url(#h)" /><text x="465.52" y="88" font-size="21" font-weight="600" fill="#62615c">Reclame</text></g>
+<g><rect x="772.4" y="48" width="153.2" height="64" rx="8" fill="#ecebe4" /><text x="790.4" y="88" font-size="21" font-weight="600" fill="#1c1c1c">Nieuws</text></g>
+<g><rect x="929.6" y="48" width="310.4" height="64" rx="8" fill="#ecebe4" /><text x="947.6" y="88" font-size="21" font-weight="600" fill="#1c1c1c">Volgende plaat</text></g>
+<path d="M772.4 118L866.72 176M929.6 118L1023.92 176" stroke="#b51635" stroke-width="2" stroke-dasharray="3 6" stroke-linecap="round"/>
+<g><rect x="196" y="182" width="247.52" height="64" rx="8" fill="#ecebe4" /><text x="214" y="222" font-size="21" font-weight="600" fill="#1c1c1c">Plaat</text></g>
+<g><rect x="447.52" y="182" width="415.2" height="64" rx="8" fill="#b51635" /><text x="465.52" y="222" font-size="21" font-weight="600" fill="#fff">Heel nummer uit Spotify</text></g>
+<g><rect x="866.72" y="182" width="153.2" height="64" rx="8" fill="#ecebe4" /><text x="884.72" y="222" font-size="21" font-weight="600" fill="#1c1c1c">Nieuws</text></g>
+<g><rect x="1023.92" y="182" width="216.08" height="64" rx="8" fill="#ecebe4" /><text x="1041.92" y="222" font-size="21" font-weight="600" fill="#1c1c1c">Volgende plaat</text></g>
+<text x="447.52" y="284" font-size="20" fill="#62615c">Duurt het nummer langer? Dan bewaart Radio de uitzending. Je mist niets.</text>
+</g>
+<g class="head"><path d="M196 34V256" stroke="#1c1c1c" stroke-width="3"/><circle cx="196" cy="32" r="6" fill="#1c1c1c"/></g>
+</svg>

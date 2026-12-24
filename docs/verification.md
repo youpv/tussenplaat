@@ -43,11 +43,11 @@ In een lokale test op Linux kon de nagebootste ontvanger in 33 van 500 pogingen 
 
 ## Wat is getest in versie 0.8.1?
 
-De tests van 20 december draaiden op Linux. De [APK](../android/app/build/outputs/apk/debug/app-debug.apk) is gebouwd voor arm64 en x86-64. De handtekening en het zipbestand zijn gecontroleerd. De installatie op de Samsung meldt versie 0.8.1, versiecode 10. De luidsprekerproef was met 0.8.0. De laatste fysieke proef met Android Auto was met 0.4.0.
+De tests van 20 december draaiden op Linux. De APK is gebouwd voor arm64 en x86-64. De handtekening en het zipbestand zijn gecontroleerd. De installatie op de Samsung meldt versie 0.8.1, versiecode 10. De luidsprekerproef was met 0.8.0. De laatste fysieke proef met Android Auto was met 0.4.0.
 
 ### Android en Android Auto
 
-Voer dit uit met een gevulde Gradle-cache en de [bouwgereedschappen](../README.md#bouwen) uit de README.
+Voer dit uit met een gevulde Gradle-cache en de [bouwgereedschappen](handleiding.md#bouwen) uit de handleiding.
 
 ```sh
 (cd android && ./gradlew --no-daemon --offline -Pandroid.builder.sdkDownload=false :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest)
@@ -85,7 +85,7 @@ node desktop/tests/continuous.cjs 25
 make replay-web
 ```
 
-De acht tests van de webspeler en de bediening in Chromium 159 op Linux slaagden voor het [losse bestand](../build/Radio.html) en de [website](../build/web/index.html). De websitetest laadt de gebouwde bestanden via Playwright. Er is geen site gepubliceerd. De proef bediende onder meer de minispeler, de zenderknoppen, de programmagids, het bewaren en overslaan van platen, de mp3-import en beide soorten slaaptimers. De pagina paste op de geteste breedtes van 320 tot 1.440 pixels. De automatische controles met axe-core vonden in de onderzochte schermen geen overtredingen van de geteste WCAG 2.0- en 2.1-regels op niveau A en AA.
+De acht tests van de webspeler en de bediening in Chromium 159 op Linux slaagden voor het losse bestand en de website. De websitetest laadt de gebouwde bestanden via Playwright. Er is geen site gepubliceerd. De proef bediende onder meer de minispeler, de zenderknoppen, de programmagids, het bewaren en overslaan van platen, de mp3-import en beide soorten slaaptimers. De pagina paste op de geteste breedtes van 320 tot 1.440 pixels. De automatische controles met axe-core vonden in de onderzochte schermen geen overtredingen van de geteste WCAG 2.0- en 2.1-regels op niveau A en AA.
 
 Bij de live proef leverden alle vijf de zenders stereogeluid aan de browser. De uitvoer stond gedempt. Een meter ná de volumeregeling controleerde de samples. De laatste minuutproef stopte na 60,041 s. Windows en Edge zijn niet apart getest.
 
