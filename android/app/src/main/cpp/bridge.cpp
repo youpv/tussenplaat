@@ -1,4 +1,5 @@
 #include "engine.hpp"
+#include "song_file.hpp"
 
 #include <jni.h>
 #include <array>
@@ -47,14 +48,38 @@ auto locked(JNIEnv* env, jobject self, Call call) {
     return call(p->engine);
 }
 
+JavaVM* vm = nullptr;
+jclass owner = nullptr;
+jmethodID openDocument = nullptr;
+
+// Called by whichever thread reads the song. All of them are Java threads.
+int descriptor(const std::string& path) {
+    JNIEnv* env = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) return -1;
+    const auto name = display(env, path);
+    const auto result = env->CallStaticIntMethod(owner, openDocument, name);
+    env->DeleteLocalRef(name);
+    return result;
+}
+
 bool usable(const std::optional<radio::Song>& song) {
-    return song && song->track.vibe.style != radio::Style::unknown &&
-           song->track.vibe.style != radio::Style::excluded && song->track.vibe.bpm <= 165;
+    return song && song->track.vibe.style != radio::Style::excluded && song->track.vibe.bpm <= 165;
 }
 
 } // namespace
 
 #define RADIO_JNI(type, name) extern "C" JNIEXPORT type JNICALL Java_nl_youp_radio_NativeRadio_##name
+
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* machine, void*) {
+    JNIEnv* env = nullptr;
+    if (machine->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
+    vm = machine;
+    owner = static_cast<jclass>(env->NewGlobalRef(env->FindClass("nl/youp/radio/NativeRadio")));
+    openDocument = env->GetStaticMethodID(owner, "open", "(Ljava/lang/String;)I");
+    if (!openDocument) return JNI_ERR;
+    radio::SongFile::opener = descriptor;
+    return JNI_VERSION_1_6;
+}
 
 RADIO_JNI(jlong, create)(JNIEnv* env, jobject, jstring station) {
     return reinterpret_cast<jlong>(new Player(value(env, station)));
@@ -150,12 +175,10 @@ RADIO_JNI(void, metadata)(JNIEnv* env, jobject self, jstring artist, jstring tit
 // Frames, tempo, energy and gain, or null for a song that will not be played.
 // The caller keeps them: decoding a long 96 kHz FLAC takes a phone seconds.
 RADIO_JNI(jdoubleArray, measure)(JNIEnv* env, jclass, jstring path, jstring artist, jstring title,
-                                 jstring genre, jint year, jboolean folder) {
+                                 jstring genre, jint year) {
     const auto song = radio::scanSong(value(env, path), {value(env, artist), value(env, title),
         {radio::styleOf(value(env, genre)), year}});
-    const bool wanted = folder ? song && song->track.vibe.style != radio::Style::excluded && song->track.vibe.bpm <= 165
-                               : usable(song);
-    if (!wanted) return nullptr;
+    if (!usable(song)) return nullptr;
     const std::array<jdouble, 4> values{double(song->frames), song->track.vibe.bpm, song->track.vibe.energy, song->gain};
     const auto result = env->NewDoubleArray(values.size());
     if (result) env->SetDoubleArrayRegion(result, 0, values.size(), values.data());
@@ -198,10 +221,31 @@ RADIO_JNI(jboolean, register)(JNIEnv* env, jobject self, jstring path, jstring a
     radio::Track track{value(env, artist), value(env, title), {radio::styleOf(value(env, genre)), year, bpm, energy}};
     auto song = frames > 0 ? radio::knownSong(value(env, path), std::move(track), frames, gain)
                            : radio::scanSong(value(env, path), std::move(track));
-    if (!usable(song)) return false;
+    if (!usable(song) || (!personal && song->track.vibe.style == radio::Style::unknown)) return false;
     song->personal = personal;
     locked(env, self, [&](auto& radio) { radio.add(std::move(*song)); });
     return true;
+}
+
+RADIO_JNI(jobjectArray, heard)(JNIEnv* env, jobject self) {
+    const auto paths = locked(env, self, [](auto& radio) { return radio.heard(); });
+    const auto result = env->NewObjectArray(paths.size(), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; i < paths.size(); ++i) {
+        if (env->PushLocalFrame(8) != JNI_OK) return nullptr;
+        env->SetObjectArrayElement(result, i, display(env, paths[i]));
+        env->PopLocalFrame(nullptr);
+    }
+    return result;
+}
+
+RADIO_JNI(void, remember)(JNIEnv* env, jobject self, jobjectArray list) {
+    std::vector<std::string> paths;
+    for (jsize i = 0; i < env->GetArrayLength(list); ++i) {
+        if (env->PushLocalFrame(8) != JNI_OK) return;
+        paths.push_back(value(env, static_cast<jstring>(env->GetObjectArrayElement(list, i))));
+        env->PopLocalFrame(nullptr);
+    }
+    locked(env, self, [&](auto& radio) { radio.remember(paths); });
 }
 
 RADIO_JNI(void, skip)(JNIEnv* env, jobject self) {

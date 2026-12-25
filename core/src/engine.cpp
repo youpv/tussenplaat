@@ -144,6 +144,8 @@ void Engine::streamTitle(std::string title, int behindMs, int spotMs, int64_t sp
 void Engine::metadata(Metadata track) { impl->info.playlist(std::move(track)); }
 void Engine::folder(std::vector<Song> songs) { impl->player.folder(std::move(songs)); }
 void Engine::add(Song song) { impl->player.add(std::move(song)); }
+std::vector<std::string> Engine::heard() const { return impl->player.heard(); }
+void Engine::remember(const std::vector<std::string>& paths) { impl->player.remember(paths); }
 int Engine::render(std::span<Stereo> out) { return impl->player.render(out); }
 void Engine::skip() { impl->player.skip(); }
 void Engine::live() { impl->player.live(); }

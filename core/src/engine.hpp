@@ -147,6 +147,9 @@ public:
     void metadata(Metadata track);
     void folder(std::vector<Song> songs);
     void add(Song song);
+    // Paths of the local songs that were played, the last one first.
+    std::vector<std::string> heard() const;
+    void remember(const std::vector<std::string>& paths);
     int render(std::span<Stereo> out);
     // During a song on the radio, skip() replaces all that is left of that
     // song: the radio stays parked and resumes at the first sample after it,

@@ -12,13 +12,15 @@ public:
     explicit SongReader(const Song& file);
     size_t read(std::span<Stereo> out);
     Frame position() const { return cursor; }
-    Frame remaining() const { return song.frames - cursor; }
+    Frame remaining() const { return end - cursor; }
+    // The file is gone or unreadable. Nothing was played yet.
+    bool failed() const { return decoder.failed(); }
     const Song song;
 private:
     SongDecoder decoder;
     Samples pcm;
     size_t offset = 0;
-    Frame cursor = 0;
+    Frame cursor = 0, end;
 };
 
 } // namespace radio

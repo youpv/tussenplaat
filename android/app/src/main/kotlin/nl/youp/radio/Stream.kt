@@ -9,11 +9,13 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.edit
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.IOException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -28,7 +30,7 @@ internal class Stream(
     private val publish: (NowPlaying) -> Unit,
 ) {
     private val radio = NativeRadio(station.id)
-    private val selection = SpotifySelection(station.id == "klassiek", radio::rank)
+    private val selection = SpotifySelection(station.id == "klassiek", SpotifyHistory.shared, radio::rank)
     private val suggestions = SpotifySearch(context) { selection.addResults(it) }
     private val source = MusicHandoff(radio, transferFocus, pauseFromSource) {
         ExternalPlayer.spotify(context, it, selection::discover) { current, available ->
@@ -40,10 +42,7 @@ internal class Stream(
     // socket must open alongside the initial MP3 scan, within the same burst.
     private val workers = object : ThreadPoolExecutor(5, 5, 5, TimeUnit.SECONDS, LinkedBlockingQueue()) {
         init { allowCoreThreadTimeOut(true) }
-        override fun terminated() {
-            radio.close()
-            library.close()
-        }
+        override fun terminated() { radio.close() }
     }
     @Volatile private var closed = false
     @Volatile private var paused = true
@@ -56,6 +55,15 @@ internal class Stream(
     @Volatile private var libraryError = false
     @Volatile private var firstPacketAt = 0L
     private val library = MusicLibrary(context)
+    private val folder = MusicFolder.of(context)
+    private var fromFolder = emptyList<FolderTrack>()
+    private val folderChanged: () -> Unit = {
+        try {
+            if (!closed) workers.execute(::loadFolder)
+        } catch (_: RejectedExecutionException) {
+            // The station was changed at this moment.
+        }
+    }
     private var spotifyEnabled = false
     val externalBusy: Boolean get() = source.busy
     fun castNow() = source.castNow()
@@ -64,7 +72,17 @@ internal class Stream(
     @Volatile private var awaitingGuide = guide.ignored.isNotEmpty() &&
         guide.schedule().none { System.currentTimeMillis() in it.startMs until it.endMs }
 
+    // The next station and the next start continue where this one stopped.
+    private var filler = ""
+    private fun remember(state: NowPlaying) {
+        val song = if (state.filler && !state.spotify) state.artist + "\n" + state.title else ""
+        if (song == filler) return
+        filler = song
+        if (song.isNotEmpty()) context.settings.edit { putString(HEARD, radio.heard().joinToString("\n")) }
+    }
+
     init {
+        context.settings.getString(HEARD, null)?.let { radio.remember(it.lines().toTypedArray()) }
         configure()
         workers.execute {
             try {
@@ -74,6 +92,9 @@ internal class Stream(
             }
         }
         reload()
+        folder.listen(folderChanged)
+        folderChanged()
+        folder.refresh()
         workers.execute { background { readStream() } }
         workers.execute { background { readPlaylist() } }
         workers.execute { background { playAudio() } }
@@ -81,6 +102,7 @@ internal class Stream(
             override fun run() {
                 if (closed) return
                 val state = source.describe(radio.snapshot())
+                remember(state)
                 val message = when {
                     audioError -> "Geen geluidsuitvoer. Opnieuw verbinden…"
                     reconnecting -> "Verbinding verbroken. Opnieuw verbinden…"
@@ -370,7 +392,8 @@ internal class Stream(
             selected = next
         }
     }
-    fun reload() = workers.execute {
+    fun reload() = workers.execute(::loadLibrary)
+    private fun loadLibrary() {
         try {
             library.load(radio)
             libraryError = false
@@ -379,6 +402,15 @@ internal class Stream(
             Log.w("Radio", "Muziekbibliotheek niet beschikbaar", error)
         }
     }
+
+    // Every batch of new songs arrives here, also while music plays.
+    @Synchronized private fun loadFolder() {
+        val songs = folder.songs
+        if (closed || songs === fromFolder) return
+        fromFolder = songs
+        radio.folder(songs.toTypedArray())
+    }
+
     fun play() {
         source.play()
         if (paused && firstPacketAt != 0L) resumed = true
@@ -400,12 +432,14 @@ internal class Stream(
     fun live() = radio.live()
     fun close() {
         closed = true
+        folder.ignore(folderChanged)
         suggestions.stop()
         source.close()
         workers.shutdownNow()
     }
 
     companion object {
+        private const val HEARD = "heard_songs"
         private const val FIRST_RETRY = 250L
         // A stream sends several packets a second. Waiting 12 s for a dead
         // connection used up the entire 12 s buffer and then fell silent.

@@ -23,6 +23,8 @@ public:
         titlesChanged();
     }
     void titlesChanged();
+    std::vector<std::string> heard() const { return library.heard(); }
+    void remember(const std::vector<std::string>& paths) { library.remember(paths); }
     void folder(std::vector<Song> songs) { library.folder(std::move(songs)); }
     void add(Song song) { library.add(std::move(song)); }
     void skip();

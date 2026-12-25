@@ -219,11 +219,15 @@ Frame Playout::target(bool queue) const {
 
 bool Playout::choose(std::unique_ptr<SongReader>& reader) {
     const auto duration = target();
-    const auto* file = library.select(recent, duration, reason == Content::show && !duration);
-    if (!file) return false;
-    reader = std::make_unique<SongReader>(*file);
-    library.played(*file);
-    return true;
+    while (const auto* file = library.select(recent, duration, reason == Content::show && !duration)) {
+        reader = std::make_unique<SongReader>(*file);
+        library.played(*file);
+        if (!reader->failed()) return true;
+        // Deleted or moved since it was measured.
+        library.remove(reader->song.path);
+        reader.reset();
+    }
+    return false;
 }
 
 bool Playout::startMusic(const Break* block) {

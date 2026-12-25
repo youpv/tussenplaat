@@ -61,7 +61,10 @@ bool credited(std::string_view text, const std::vector<std::string>& artists, bo
 } // namespace
 
 void Library::add(Song song) {
-    if (!std::isfinite(vibeDistance(song.track.vibe, {})) || song.frames <= 0) return;
+    // The listener's own choice needs no known genre, like the songs in a folder.
+    auto vibe = song.track.vibe;
+    if (song.personal && vibe.style == Style::unknown) vibe.style = Style::pop;
+    if (!std::isfinite(vibeDistance(vibe, {})) || song.frames <= 0) return;
     if (std::none_of(songs.begin(), songs.end(), [&](const Song& e) { return e.path == song.path; }))
         songs.push_back(std::move(song));
 }
@@ -75,6 +78,12 @@ void Library::folder(std::vector<Song> tracks) {
                styleOf(song.track.title) == Style::excluded;
     });
     fromFolder = std::move(tracks);
+}
+
+void Library::remove(const std::string& path) {
+    const auto gone = [&](const Song& song) { return song.path == path; };
+    std::erase_if(songs, gone);
+    std::erase_if(fromFolder, gone);
 }
 
 size_t Library::size() const {
@@ -116,6 +125,29 @@ const Song* Library::select(Vibe recent, Frame target, bool extended) const {
 }
 
 const Song* Library::selectFrom(const std::vector<Song>& pool, Vibe recent, Frame target, bool extended) const {
+    // How many songs ago each path was played. A folder can hold thousands.
+    std::vector<std::pair<std::string_view, int>> ages;
+    for (const auto& path : history) ages.emplace_back(path, int(ages.size()));
+    std::sort(ages.begin(), ages.end());
+    const int never = int(ages.size());
+    const auto played = [&](const Song& song) {
+        const auto found = std::lower_bound(ages.begin(), ages.end(), std::pair<std::string_view, int>(song.path, 0));
+        return found != ages.end() && found->first == song.path ? found->second : never;
+    };
+    std::vector<int> earlier;
+    std::string last[2];
+    for (const auto& song : pool) {
+        if (avoids(song.track.artist, song.track.title)) continue;
+        const int age = played(song);
+        earlier.push_back(age);
+        if (age < 2) last[age] = key(song.track.artist);
+    }
+    // Half of the songs have to be played before one returns. The other half
+    // leaves something to choose from, for the station and the length.
+    const auto middle = earlier.begin() + std::ptrdiff_t(earlier.size() / 2);
+    std::nth_element(earlier.begin(), middle, earlier.end());
+    const int recently = earlier.empty() ? 0 : *middle;
+
     const Song* best = nullptr;
     float minimum = std::numeric_limits<float>::infinity();
     int bestRotation = -1;
@@ -125,15 +157,17 @@ const Song* Library::selectFrom(const std::vector<Song>& pool, Vibe recent, Fram
         auto measured = v;
         if (measured.style == Style::unknown) measured.style = recent.style == Style::unknown ? Style::pop : recent.style;
         float cost = fit(measured, recent) + (v.style == Style::unknown ? .15f : 0);
-        const auto played = std::find(history.begin(), history.end(), song.path);
-        const auto age = int(played - history.begin());
+        const int age = played(song);
+        if (age < recently) continue;
         // A two-hour programme repeated the same four songs with a three-song
         // memory. Rotate through the compatible pool before reusing a track.
         // For ordinary ad breaks the duration still matters.
         const int rotation = extended && cost <= .40f ? age + 1 : 0;
         if (song.personal) cost -= .12f;
         if (target > 0) cost += length(float(song.frames - target) / rate);
-        if (played != history.end() && age < 3) cost += .48f / (1 + age);
+        if (age < never) cost += .6f / (1 + float(age) / float(pool.size()));
+        const auto artist = key(song.track.artist);
+        if (!artist.empty()) cost += artist == last[0] ? .3f : artist == last[1] ? .15f : 0;
         if (rotation > bestRotation || (rotation == bestRotation && cost < minimum)) {
             best = &song;
             minimum = cost;
@@ -146,7 +180,7 @@ const Song* Library::selectFrom(const std::vector<Song>& pool, Vibe recent, Fram
 void Library::played(const Song& song) {
     std::erase(history, song.path);
     history.push_front(song.path);
-    if (history.size() > 120) history.pop_back();
+    if (history.size() > 250) history.pop_back();
 }
 
 std::vector<int> rank(const std::vector<Candidate>& tracks, Vibe recent,

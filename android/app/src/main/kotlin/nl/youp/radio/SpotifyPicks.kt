@@ -113,7 +113,7 @@ internal class SpotifyPicks(private val activity: Activity, private val io: Exec
                     val radio = NativeRadio(station.id)
                     try {
                         radio.skippedSongs(activity.settings)
-                        val selection = SpotifySelection(station.id == "klassiek", radio::rank)
+                        val selection = SpotifySelection(station.id == "klassiek", rank = radio::rank)
                         selection.load(activity.assets.open("spotify.tsv").reader())
                         selection.suggestions("", "")
                     } finally { radio.close() }

@@ -102,6 +102,19 @@ void isolated(const Carrier& carrier, const Song& song, Frame duration, int ahea
     if (duration > song.frames + 5*rate) CHECK(s.audit.completed > 1);
 }
 
+// Songs in the listener's folder come first, but their files can be gone.
+void missingFiles(const Carrier& carrier, const Song& song) {
+    Session s(carrier, song, {});
+    std::vector<Song> gone(3, song);
+    for (size_t i = 0; i < gone.size(); ++i) gone[i].path = "build/gone-" + std::to_string(i) + ".mp3";
+    s.player.folder(gone);
+    s.timeline.begin(Content::ad, start);
+    s.timeline.finish(Content::ad, start + 40*rate);
+    while (s.audit.radioPosition() < start + 44*rate) s.step([](Frame){});
+    record(s);
+    CHECK(s.audit.completed == 1 && s.player.snapshot().librarySize == 1);
+}
+
 void controls(const Carrier& carrier, const Song& song) {
     Session s(carrier, song, {12, false});
     s.timeline.begin(Content::ad, start);
@@ -342,6 +355,7 @@ int main() {
         for (auto span : ads) isolated(carrier, *song, span.end - span.begin, ahead);
     }
     controls(carrier, *song);
+    missingFiles(carrier, *song);
     manualBeforeAds(carrier, *song, 10*rate);
     manualBeforeAds(carrier, *song, 70*rate);
     broadcast(carrier, *song, ads, false);

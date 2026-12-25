@@ -108,11 +108,15 @@ De app bevat dertien instrumentale nummers van [Jason Shaw](https://audionautix.
 
 Tijdens een heel programma hoor je na een tijdje dezelfde nummers terug. Bij de muziek van vlak voor twaalf uur pasten acht van de dertien nummers goed genoeg voor de afspeellijst. Voeg voor lange uitzendingen ook eigen muziek toe.
 
-Kies **Instellingen → Muziekmap kiezen**. Tussenplaat leest mp3-, FLAC- en WAV-bestanden uit die map en de submappen en geeft ze voorrang. Zodra de map bruikbare muziek bevat, schakelt Tussenplaat Spotify uit. Je kunt Spotify later weer aanzetten. Met **Map bijwerken** lees je wijzigingen in. Tussenplaat meet elk nummer één keer door en bewaart het resultaat, dus nummers die er al waren gaan een volgende keer sneller. **Map loskoppelen** laat de originele bestanden staan en laat de huidige plaat uitspelen.
+Kies **Instellingen → Muziekmap kiezen**. Tussenplaat speelt de mp3-, FLAC- en WAV-bestanden uit die map en de submappen, en geeft ze voorrang. Zodra het eerste nummer klaar is, schakelt Tussenplaat Spotify uit. Je kunt Spotify later weer aanzetten. **Map loskoppelen** laat je bestanden staan en laat de huidige plaat uitspelen.
 
-Tussenplaat kopieert maximaal 64 nummers of 1 GB naar de eigen opslag en gebruikt nooit meer dan een kwart van je vrije ruimte. Het bekijkt maximaal 4.096 bestanden en mappen. Is je map groter, dan kiest **Map bijwerken** elke keer een andere selectie. Ook bestanden zonder volledige tags kunnen meedoen. Als er geen geschikt nummer tussen zit, kan Tussenplaat de meegeleverde muziek gebruiken.
+De app meet elk nummer één keer door en bewaart alleen het resultaat. Wat klaar is, speelt meteen mee, ook als de radio al aanstaat. Bij elke start en als je de instellingen opent, zoekt Tussenplaat zelf naar nieuwe, gewijzigde en verwijderde bestanden. Een map kan 5.000 nummers bevatten. Ook bestanden zonder volledige tags doen mee.
 
-Via **Losse bestanden toevoegen** kies je eigen nummers van 15 seconden tot 15 minuten. De app bewaart een kopie in de eigen opslag. Genre, artiest, titel en jaar helpen bij de selectie. De speler meet ook tempo en energie. Bij een onbekende artiest is een ingevuld genre belangrijk. De speler laat onherkenbare stijlen en genres zoals happy hardcore buiten de selectie.
+Muziek op je telefoon, een SD-kaart of een USB-stick speelt vanaf de plek waar die staat. Haal je de kaart eruit, dan gebruikt de app de meegeleverde nummers tot de kaart terug is. Van een map in een andere app, zoals een netwerkschijf, maakt Tussenplaat eerst een kopie van maximaal 1 GB, zodat een nummer niet hapert.
+
+**Afwisseling.** Een nummer komt pas terug als minstens de helft van je muziek is geweest. Tussenplaat onthoudt dat ook na een herstart of zenderwissel, en kiest liever niet twee keer achter elkaar dezelfde artiest.
+
+Via **Losse bestanden toevoegen** kies je eigen nummers van 15 seconden tot 15 minuten. De app bewaart een kopie in de eigen opslag. Genre, artiest, titel en jaar helpen bij de selectie. De speler meet ook tempo en energie. Zonder genre doet een nummer ook mee, het past dan alleen minder precies. Genres zoals happy hardcore slaat de speler over.
 
 De speler kijkt naar de laatste platen op de zender. Voor nummers uit de [Top 2000 van 2025](https://www.nporadio2.nl/nieuws/top2000/467529e3-adee-43d0-a02d-c7e310a743f9/dit-is-de-npo-radio-2-top-2000-lijst-van-2025) kan hij het jaar opzoeken aan de hand van de titel en artiest. Bij andere nummers gebruikt hij zo mogelijk een schatting per artiest. Het jaartal in de [meegeleverde catalogus](../assets/music/catalog.tsv) beschrijft de stijlperiode van een instrumentaal nummer.
 

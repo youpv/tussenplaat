@@ -2,6 +2,9 @@
 #include "song_reader.hpp"
 #include "test.hpp"
 
+#include <fcntl.h>
+#include <fstream>
+#include <filesystem>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -95,8 +98,33 @@ static void losslessFiles() {
     std::cout << "lossless: 44.1 kHz FLAC and 96 kHz 24-bit WAV, tone " << loud << ", alias " << right << "\n";
 }
 
+// A song is opened again long after it was measured. By then it can be cut
+// short or gone, for instance on a card that was removed.
+static void changedFile() {
+    const std::string path = "build/changed.mp3", document = "content://music/1";
+    std::filesystem::copy_file("assets/music/beachbum.mp3", path, std::filesystem::copy_options::overwrite_existing);
+    // Android hands out a descriptor instead of a path.
+    SongFile::opener = [](const std::string& name) {
+        return name == "content://music/1" ? ::open("build/changed.mp3", O_RDONLY) : -1;
+    };
+    const auto song = scanSong(document, {"Kevin MacLeod", "Beach Bum", {}});
+    const auto file = scanSong(path, {"Kevin MacLeod", "Beach Bum", {}});
+    CHECK(song && file && song->frames == file->frames && song->gain == file->gain);
+    CHECK(!scanSong("content://music/2", {}));
+    std::filesystem::resize_file(path, 400'000); // 20 s
+    SongReader reader(*song);
+    std::array<Stereo, 960> audio;
+    while (reader.remaining()) CHECK(reader.read(audio) == audio.size() || !reader.remaining());
+    CHECK(!reader.failed() && reader.position() > 19 * rate && reader.position() < 23 * rate);
+    std::filesystem::remove(path);
+    CHECK(SongReader(*song).failed());
+    SongFile::opener = nullptr;
+    std::cout << "changed file: ends within a fade, a missing one is recognised\n";
+}
+
 int main(int argc, char** argv) {
     CHECK(argc >= 2);
+    changedFile();
     for (int i = 1; i < argc; ++i) fullSong(argv[i]);
     genreFilter(argv[1]);
     losslessFiles();
