@@ -186,10 +186,11 @@ class NativeReplayTest {
         try {
             val file = File("../../assets/music/impactmoderato.mp3")
             val local = file.absolutePath
-            assertTrue(NativeRadio.folderPlayable(local, "", "Zonder tags", ""))
-            assertFalse(NativeRadio.folderPlayable(local, "Test", "Hardcore", "Happy Hardcore"))
+            val (frames, bpm, energy, gain) = requireNotNull(NativeRadio.measure(local, "", "Zonder tags", "", 0))
+            assertNull(NativeRadio.measure(local, "Test", "Hardcore", "Happy Hardcore", 0))
             assertTrue(radio.register(local, "Test", "Standaard", "pop", 1999, 100f, .5f, false))
-            radio.folder(arrayOf(FolderTrack(local, "", "Zonder tags", "", 0)))
+            radio.folder(arrayOf(FolderTrack(local, "", "Zonder tags", "", 0,
+                frames.toLong(), bpm.toFloat(), energy.toFloat(), gain.toFloat())))
             radio.configure(12, true, false, false)
             radio.connect(0)
             val pcm = ShortArray(1920)
@@ -220,7 +221,7 @@ class NativeReplayTest {
             prefs.saveArtists(artists + "Ed Sheeran")
             prefs.edit().putBoolean(SKIP_BANDS_IL, true).apply()
             radio.skippedSongs(prefs)
-            val selection = SpotifySelection(false, radio::rank)
+            val selection = SpotifySelection(false, rank = radio::rank)
             val duet = SpotifyChoice("spotify:track:" + "a".repeat(22), "Ed Sheeran & Elton John", "Merry Christmas", 200000)
             val guest = SpotifyChoice("spotify:track:" + "b".repeat(22), "Riley Green", "Duet (feat. Ella Langley)", 180000)
             val cover = SpotifyChoice("spotify:track:" + "c".repeat(22), "Another Artist", duet.title, 210000)
@@ -248,7 +249,7 @@ class NativeReplayTest {
     @Test fun campaignWithAnEmptyQueueAndTheRealRecordingCatalogue() {
         val radio = NativeRadio("npo2")
         try {
-            val selection = SpotifySelection(false, radio::rank)
+            val selection = SpotifySelection(false, rank = radio::rank)
             val history = javaClass.getResourceAsStream("/npo2-airplay.json")!!.bufferedReader().use { npoTracks(it.readText()) }
             selection.onAir(history)
             assertEquals(16, selection.ranked(null, selection.discover()).size)

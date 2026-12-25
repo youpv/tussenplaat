@@ -2,21 +2,25 @@
     <string name="music_folder_choose">Muziekmap kiezen</string>
     <string name="music_folder_files">Losse bestanden toevoegen</string>
     <string name="music_folder_replace">Andere map kiezen</string>
-    <string name="music_folder_refresh">Map bijwerken</string>
     <string name="music_folder_disconnect">Map loskoppelen</string>
-    <string name="music_folder_disconnected">Muziekmap losgekoppeld</string>
     <string name="music_folder_intro">Tijdens reclame speelt Tussenplaat mp3-, FLAC- en WAV-bestanden uit de map die je kiest.</string>
     <string name="music_folder_source">Kies je een map, dan koppelt Tussenplaat Spotify los.</string>
     <string name="music_folder_spotify">Spotify gaat voor. Koppel Spotify los om deze map te horen.</string>
-    <string name="music_folder_reading">Tussenplaat leest de muziekmap in…</string>
     <string name="music_folder_empty">Geen mp3-, FLAC- of WAV-bestanden gevonden in ‘%1$s’ of de submappen.</string>
-    <string name="music_folder_unplayable">Tussenplaat kan geen van de bestanden in ‘%1$s’ afspelen.</string>
-    <string name="music_folder_limit">Je map is groter dan Tussenplaat in één keer inleest. Tik op ‘Map bijwerken’ voor een andere selectie.</string>
     <string name="music_folder_access">Tussenplaat kan de map niet openen. Kies de map opnieuw en geef toestemming om de bestanden te lezen.</string>
-    <string name="music_folder_error">Inlezen mislukt. Controleer of er genoeg ruimte op je telefoon is en probeer het opnieuw.</string>
     <string name="music_folder_picker_missing">Android kan de mapkiezer niet openen.</string>
+    <string name="music_folder_searching">Tussenplaat zoekt muziek in de map…</string>
+    <string name="music_folder_progress">%1$d van %2$d nummers klaar. Wat klaar is, kan al meespelen.</string>
+    <string name="music_folder_new">Nieuwe nummers komen er vanzelf bij.</string>
+    <string name="music_folder_unsuitable">Tussenplaat kan de bestanden in ‘%1$s’ niet gebruiken. Een nummer moet 15 seconden tot 15 minuten duren.</string>
+    <string name="music_folder_limit">Niet alles past. Tussenplaat gebruikt een deel van de map.</string>
+    <string name="music_folder_error">Inlezen mislukt. Kies de map opnieuw.</string>
     <plurals name="music_folder_ready">
-        <item quantity="one">%2$d nummer uit ‘%1$s’ staat klaar.</item>
-        <item quantity="other">%2$d nummers uit ‘%1$s’ staan klaar.</item>
+        <item quantity="one">%2$d nummer uit ‘%1$s’ doet mee.</item>
+        <item quantity="other">%2$d nummers uit ‘%1$s’ doen mee.</item>
+    </plurals>
+    <plurals name="music_folder_skipped">
+        <item quantity="one">%d bestand is niet geschikt, bijvoorbeeld omdat het langer dan 15 minuten duurt.</item>
+        <item quantity="other">%d bestanden zijn niet geschikt, bijvoorbeeld omdat ze langer dan 15 minuten duren.</item>
     </plurals>
 </resources>

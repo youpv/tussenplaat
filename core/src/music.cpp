@@ -252,6 +252,21 @@ float MusicMeter::gain() const {
     return std::min({1.8f, .98f / peak, .15f / float(std::sqrt(total / (ticks * step)))});
 }
 
+// What the artist and title say about a song, without listening to it.
+static void profile(Track& track) {
+    const auto artist = trackProfile(track.artist, track.title);
+    Vibe& tags = track.vibe;
+    if (tags.style == Style::unknown) tags.style = artist.style;
+    if (artist.style == Style::excluded || styleOf(track.title) == Style::excluded)
+        tags.style = Style::excluded;
+    if (tags.era == 0) tags.era = artist.era;
+}
+
+Song knownSong(const std::string& path, Track track, Frame frames, float gain) {
+    profile(track);
+    return {std::move(track), path, frames, gain};
+}
+
 std::optional<Song> scanSong(const std::string& path, Track track) {
     SongDecoder decoder(path);
     MusicMeter meter;
@@ -263,12 +278,8 @@ std::optional<Song> scanSong(const std::string& path, Track track) {
         meter.feed(pcm);
     }
     if (decoder.failed() || duration < rate * 15) return {};
-    const auto artist = trackProfile(track.artist, track.title);
+    profile(track);
     Vibe& tags = track.vibe;
-    if (tags.style == Style::unknown) tags.style = artist.style;
-    if (artist.style == Style::excluded || styleOf(track.title) == Style::excluded)
-        tags.style = Style::excluded;
-    if (tags.era == 0) tags.era = artist.era;
     auto measured = meter.measure(tags);
     if (tags.bpm == 0) tags.bpm = measured.bpm;
     if (tags.energy < 0) tags.energy = measured.energy;

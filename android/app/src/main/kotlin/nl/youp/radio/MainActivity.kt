@@ -30,6 +30,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 @UnstableApi
@@ -47,7 +48,7 @@ class MainActivity : ComponentActivity() {
     private val chooseSongs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
         if (files.isNotEmpty()) import(files)
     }
-    private val musicFolder: MusicFolderPicker = MusicFolderPicker(this, io, { library.folder }) { settingsScreen.refresh() }
+    private val musicFolder: MusicFolderPicker = MusicFolderPicker(this) { settingsScreen.refresh() }
     private val settingsScreen: SettingsScreen by lazy {
         SettingsScreen(this, musicFolder, ::currentStation, { playing }, ::linkSpotify, ::openSpotify,
             addSongs = { chooseSongs.launch(arrayOf("audio/mpeg", "audio/flac", "audio/x-flac", "audio/wav", "audio/x-wav")) },
@@ -347,14 +348,14 @@ class MainActivity : ComponentActivity() {
     private fun import(files: List<Uri>) {
         val context = applicationContext
         Toast.makeText(this, "Muziek wordt ingelezen…", Toast.LENGTH_SHORT).show()
-        io.execute {
-            val added = files.count { runCatching { library.importTrack(it) }.getOrDefault(false) }
-            if (added > 0) settings.edit { putInt("library", library.count()) }
+        thread {
+            val added = files.mapParallel { runCatching { library.importTrack(it) }.getOrDefault(false) }.count { it }
+            if (added > 0) settings.edit { putInt(OWN_SONGS, library.count()) }
             runOnUiThread {
                 val message = when {
                     added == 1 && files.size == 1 -> "Nummer toegevoegd"
                     added == files.size -> "$added nummers toegevoegd"
-                    else -> "$added van ${files.size} toegevoegd. Kies nieuwe mp3-, FLAC- of WAV-bestanden met een passend muziekgenre."
+                    else -> "$added van ${files.size} toegevoegd. De rest stond er al in, of is geen mp3, FLAC of WAV van 15 seconden tot 15 minuten."
                 }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }

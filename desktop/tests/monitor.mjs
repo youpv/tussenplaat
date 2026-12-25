@@ -18,10 +18,11 @@ export async function playing(station, firstRadioSeconds = 0) {
         skips.push([0, radioAt])
       } else if (cursor === null) assert.ok(Math.abs(radioAt - firstRadioSeconds * 48000) < 4800, 'start at the expected buffer position')
       else if (cursor !== radioAt) {
-        assert.equal(stage, 4, 'only a return fade can advance the station')
+        assert.ok(stage === 4 || stage === 5, 'only a return fade or a jump past a received block can advance the station')
         assert.equal(progress, 0)
         assert.ok(radioAt > cursor)
-        skips.push([cursor, radioAt])
+        // During a jump the old position still sounds for the 750 ms fade.
+        skips.push([stage === 5 ? cursor + 36000 : cursor, radioAt])
       }
       cursor = radioAt + frames
     }

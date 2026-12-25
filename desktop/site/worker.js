@@ -118,7 +118,7 @@ async function triton(stream, mount, session, signal, cue) {
   }
 }
 
-async function listen(owner) {
+async function listen(owner, resumed = false) {
   // Icecast repeats the last seconds on a new connection and the engine
   // removes the overlap, so a quick reconnect is inaudible.
   let retry = 250
@@ -152,7 +152,7 @@ async function listen(owner) {
       if (signal.aborted) break
       if (before) radio.history(before)
       const interval = +res.headers.get('icy-metaint') || 0
-      radio.api.connect(interval)
+      radio.api.connect(interval, +resumed)
       opening = false
       let bytes = 0
       for await (const data of res.body) {
@@ -165,6 +165,7 @@ async function listen(owner) {
           setTimeout(deliver, 715)
         }
         radio.feed(data, Date.now())
+        resumed = false
         bytes += data.length
         while (bytes >= 4096 && events.length && events[0].at <= bytes / 16) {
           applyTritonCue(radio, events.shift(), bytes / 16)
@@ -242,7 +243,7 @@ onmessage = async ({ data }) => {
       for (const track of data.tracks) radio.metadata(track)
       playing = new AbortController()
       spotify.hold(false)
-      listen(playing)
+      listen(playing, true)
       report(true)
       break
     case 'skip': if (id && !spotify.skip(radio)) radio.api.skip(); break

@@ -230,6 +230,17 @@ class StationSwitchTest {
         assertEquals(inQueue, ranked.single { it.uri == match.uri })
     }
 
+    @Test fun anotherStationContinuesWithAnotherSongAndArtist() {
+        val songs = listOf("Queen" to "One Vision", "Queen" to "Innuendo", "U2" to "One").mapIndexed { i, (artist, title) ->
+            SpotifyChoice("spotify:track:" + "$i".repeat(22), artist, title, 200_000)
+        }
+        val history = SpotifyHistory()
+        val picks = List(3) {
+            SpotifySelection(false, history) { set -> set.indices.toList().toIntArray() }.choose(null, songs)!!.title
+        }
+        assertEquals(listOf("One Vision", "One", "Innuendo"), picks)
+    }
+
     @Test fun browsableSpotifyResultsAreMatchedWithoutTheQueueAndDiscardedWhenDisabled() {
         val id = "spotify:track:1KywyxekfDEp3Ym7YP7S25"
         fun fromService(mediaId: String, playable: Boolean, duration: Long = 192_833) =

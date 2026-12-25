@@ -149,8 +149,9 @@ void Playout::skip() {
     if (stage == Stage::radio && started && (library.size() || source)) manual = true;
 }
 
-void Playout::live() {
+void Playout::live(Frame from) {
     toLive = true;
+    liveFrom = from;
     manual = false;
 }
 
@@ -164,6 +165,7 @@ void Playout::transition(Stage next, Frame length) {
 // last block that is skipped on the way there.
 Frame Playout::landing(const Break*& block) const {
     block = current;
+    if (toLive && edge() < liveFrom) return openEnd;
     // A listener can recognise an ad and press skip before the first marker.
     // Keep the programme following that break, even if it is already buffered.
     if (!block && !toLive) {
@@ -217,11 +219,15 @@ Frame Playout::target(bool queue) const {
 
 bool Playout::choose(std::unique_ptr<SongReader>& reader) {
     const auto duration = target();
-    const auto* file = library.select(recent, duration, reason == Content::show && !duration);
-    if (!file) return false;
-    reader = std::make_unique<SongReader>(*file);
-    library.played(*file);
-    return true;
+    while (const auto* file = library.select(recent, duration, reason == Content::show && !duration)) {
+        reader = std::make_unique<SongReader>(*file);
+        library.played(*file);
+        if (!reader->failed()) return true;
+        // Deleted or moved since it was measured.
+        library.remove(reader->song.path);
+        reader.reset();
+    }
+    return false;
 }
 
 bool Playout::startMusic(const Break* block) {
@@ -268,24 +274,32 @@ int Playout::radio(std::span<Stereo> out) {
         waiting = false;
     }
     const auto* block = next(cursor);
-    if (toLive) {
+    if (toLive && edge() >= liveFrom) {
         const auto dest = edge();
         const auto* there = next(dest);
         if (dest > cursor + fadeIn && (!there || there->begin >= dest + 2*fadeIn)) {
             const Frame n = block ? std::clamp(block->begin - cursor, Frame(0), fadeIn) : fadeIn;
-            departing.resize(n);
-            if (n > 0 && stream.read(cursor, departing) != size_t(n)) return 0;
-            cursor = dest;
+            if (!depart(dest, n)) return 0;
             block = there;
             toLive = false;
-            if (n > 0) {
-                transition(Stage::jump, n);
-                return jump(out);
-            }
+            if (n > 0) return jump(out);
         } else if (dest <= cursor + fadeIn) toLive = false;
     }
     if (manual || (block && block->begin - cursor <= fadeIn)) {
         const auto* cause = block && block->begin - cursor <= fadeIn ? block : nullptr;
+        if (!manual) {
+            // Far enough behind, the whole block has already been received. Go
+            // straight past it: music would only add to the delay.
+            current = cause;
+            const Break* last;
+            const Frame dest = landing(last);
+            current = nullptr;
+            if (dest != openEnd) {
+                const Frame n = std::clamp(cause->begin - cursor, Frame(0), fadeIn);
+                if (!depart(dest, n)) return 0;
+                return n > 0 ? jump(out) : radio(out);
+            }
+        }
         if (startMusic(cause)) return song ? music(out) : away(out);
         // Startup can coincide with a break before the first file has been scanned.
         if (!cause || cause->end > edge()) return 0;
@@ -298,6 +312,15 @@ int Playout::radio(std::span<Stereo> out) {
     if (n && monitor) monitor({Stage::radio, out.first(n), cursor});
     cursor += Frame(n);
     return int(n);
+}
+
+// Move the radio, and keep its last moments to fade out over the new position.
+bool Playout::depart(Frame dest, Frame length) {
+    departing.resize(length);
+    if (length > 0 && stream.read(cursor, departing) != size_t(length)) return false;
+    cursor = dest;
+    if (length > 0) transition(Stage::jump, length);
+    return true;
 }
 
 int Playout::jump(std::span<Stereo> out) {

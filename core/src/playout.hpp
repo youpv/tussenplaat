@@ -23,10 +23,13 @@ public:
         titlesChanged();
     }
     void titlesChanged();
+    std::vector<std::string> heard() const { return library.heard(); }
+    void remember(const std::vector<std::string>& paths) { library.remember(paths); }
     void folder(std::vector<Song> songs) { library.folder(std::move(songs)); }
     void add(Song song) { library.add(std::move(song)); }
     void skip();
-    void live();
+    // from: the first position that counts as live, after a gap in reception.
+    void live(Frame from = 0);
     Ranking rank(const std::vector<Candidate>& tracks) const;
     Snapshot snapshot() const;
     // The contract of the external source is documented at External in engine.hpp.
@@ -51,7 +54,7 @@ private:
     Options options;
     Library library;
 
-    Frame cursor = 0, onAir = 0, fadePosition = 0, fadeLength = 0;
+    Frame cursor = 0, onAir = 0, fadePosition = 0, fadeLength = 0, liveFrom = 0;
     Stage stage = Stage::radio;
     bool started = false, waiting = true, toLive = false, manual = false;
     Content reason = Content::manual;
@@ -102,6 +105,7 @@ private:
     void transition(Stage stage, Frame length);
     int radio(std::span<Stereo> out);
     int music(std::span<Stereo> out);
+    bool depart(Frame dest, Frame length);
     int jump(std::span<Stereo> out);
 };
 

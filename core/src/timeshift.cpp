@@ -31,7 +31,7 @@ void TimeShift::ingest(Bytes data, const Listener& listen, bool eof) {
         overlap = tail.end() - match;
         if (!overlap) {
             decoder = Mp3{};
-            fresh = true;
+            fresh = gap = true;
             tail.clear();
         }
     }

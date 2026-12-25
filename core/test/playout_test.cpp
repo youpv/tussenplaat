@@ -1,3 +1,4 @@
+#include "engine.hpp"
 #include "output.hpp"
 #include "playout.hpp"
 
@@ -101,6 +102,19 @@ void isolated(const Carrier& carrier, const Song& song, Frame duration, int ahea
     if (duration > song.frames + 5*rate) CHECK(s.audit.completed > 1);
 }
 
+// Songs in the listener's folder come first, but their files can be gone.
+void missingFiles(const Carrier& carrier, const Song& song) {
+    Session s(carrier, song, {});
+    std::vector<Song> gone(3, song);
+    for (size_t i = 0; i < gone.size(); ++i) gone[i].path = "build/gone-" + std::to_string(i) + ".mp3";
+    s.player.folder(gone);
+    s.timeline.begin(Content::ad, start);
+    s.timeline.finish(Content::ad, start + 40*rate);
+    while (s.audit.radioPosition() < start + 44*rate) s.step([](Frame){});
+    record(s);
+    CHECK(s.audit.completed == 1 && s.player.snapshot().librarySize == 1);
+}
+
 void controls(const Carrier& carrier, const Song& song) {
     Session s(carrier, song, {12, false});
     s.timeline.begin(Content::ad, start);
@@ -158,7 +172,8 @@ void delayedBreak(const Carrier& carrier, const Song& song, bool stall, bool adj
     CHECK(smallest >= 29950 && smallest <= 30050);
     bool seen = false;
     int held = 0;
-    while (!s.player.snapshot().filler) {
+    // The whole block is in the buffer by the time the listener gets there.
+    while (s.audit.skipped.size() == 1) {
         int packets = 1;
         if (stall && held < 1500) { packets = 0; ++held; }
         else if (stall && held == 1500) { packets += held; ++held; }
@@ -170,15 +185,53 @@ void delayedBreak(const Carrier& carrier, const Song& song, bool stall, bool adj
             }
             if (seen && head >= end + 2*rate) s.timeline.finish(Content::ad, end);
         }, packets);
-        smallest = std::min(smallest, s.player.snapshot().delayMs);
+        if (s.audit.skipped.size() == 1) smallest = std::min(smallest, s.player.snapshot().delayMs);
+        CHECK(!s.player.snapshot().filler);
     }
     std::cout << "Delayed ad: network stall=" << stall << " adjust lookahead=" << adjust
-              << ", minimum " << smallest << " ms, jumps before ad=" << s.audit.skipped.size()-1 << std::endl;
-    CHECK(seen && smallest >= 29950 && s.audit.skipped.size() == 1);
+              << ", minimum " << smallest << " ms, " << s.player.snapshot().delayMs << " ms after it" << std::endl;
+    CHECK(seen && smallest >= 29950 && s.player.snapshot().delayMs < smallest - (adjust ? 15900 : 16900));
     while (s.audit.radioPosition() < end + 2*rate) s.step([](Frame){});
     record(s);
-    CHECK(s.audit.skipped.size() == 2 && s.audit.skipped.back().begin == ad &&
-          s.audit.skipped.back().end == end && s.audit.completed == 2);
+    // The last 750 ms before the block still sound, underneath the continuation.
+    CHECK(s.audit.skipped.size() == 2 && s.audit.skipped.back().begin == ad - rate*3/4 &&
+          s.audit.skipped.back().end == end && s.audit.completed == 1);
+}
+
+// Two minutes behind, the connection returns with audio that no longer meets
+// what was received. After a pause the listener continues live at once. During
+// a dropout everything already received is still played first.
+void gap(bool resumed) {
+    const auto load = [](const char* path) {
+        std::ifstream input(path, std::ios::binary);
+        CHECK(input);
+        return std::vector<uint8_t>(std::istreambuf_iterator<char>(input), {});
+    };
+    const auto before = load("assets/music/skinnyleonard.mp3"), after = load("assets/music/soulgroove.mp3");
+    Frame at = 0;
+    Engine player("npo2", [&](const Rendered& part) { if (part.radioAt >= 0) at = part.radioAt; });
+    std::array<Stereo, 960> output;
+    const auto feed = [&](const std::vector<uint8_t>& bytes, size_t from, size_t until) {
+        for (size_t i = from; i < std::min(until, bytes.size()); i += 4096)
+            player.feed(Bytes(bytes).subspan(i, std::min({size_t(4096), until - i, bytes.size() - i})), 0);
+    };
+    player.connect(0);
+    feed(before, 0, before.size() / 4);
+    CHECK(player.render(output) == 960);
+    feed(before, before.size() / 4, before.size());
+    CHECK(player.render(output) == 960);
+    const Frame delay = Frame(player.snapshot().delayMs) * rate / 1000, lost = at + delay + 12*rate;
+    CHECK(delay > 60*rate);
+    player.connect(0, resumed);
+    feed(after, 0, after.size() / 2);
+    for (int i = 0; i < 100; ++i) CHECK(player.render(output) == 960);
+    if (resumed) {
+        CHECK(at > lost && player.snapshot().delayMs < 2100);
+    } else {
+        CHECK(at < lost - 60*rate);
+        for (Frame i = 0; i < delay + 14*rate; i += 960) CHECK(player.render(output) == 960);
+        CHECK(at > lost);
+    }
 }
 
 void skipShow(const Carrier& carrier, const Song& song) {
@@ -285,6 +338,9 @@ int main() {
     const Carrier carrier;
     auto song = scanSong("assets/music/beachbum.mp3", {"Kevin MacLeod", "Beach Bum", {Style::rock, 1966}});
     CHECK(song);
+    gap(true);
+    gap(false);
+    std::cout << "Gap in reception: live after a pause, buffered audio first after a dropout\n";
     skipShow(carrier, *song);
     changeShow(carrier, *song);
     guideUnavailable(carrier, *song);
@@ -299,6 +355,7 @@ int main() {
         for (auto span : ads) isolated(carrier, *song, span.end - span.begin, ahead);
     }
     controls(carrier, *song);
+    missingFiles(carrier, *song);
     manualBeforeAds(carrier, *song, 10*rate);
     manualBeforeAds(carrier, *song, 70*rate);
     broadcast(carrier, *song, ads, false);

@@ -64,6 +64,8 @@ private:
 };
 
 std::optional<Song> scanSong(const std::string& path, Track track);
+// The same song from an earlier scan, with its tempo and energy in the track.
+Song knownSong(const std::string& path, Track track, Frame frames, float gain);
 Vibe recentVibe(const std::deque<Track>& history);
 float vibeDistance(Vibe song, Vibe recent);
 

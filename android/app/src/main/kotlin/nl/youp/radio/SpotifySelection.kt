@@ -46,11 +46,33 @@ internal data class SpotifyChoice(
     }
 }
 
-internal class SpotifySelection(private val classical: Boolean, private val rank: (Array<SpotifyChoice>) -> IntArray) {
+/** The recordings that were picked, the last one at the end. Kept in memory only. */
+internal class SpotifyHistory {
+    private val played = ArrayDeque<String>()
+    @get:Synchronized var artist = ""
+        private set
+    @Synchronized fun list() = played.toList()
+    @Synchronized fun add(song: SpotifyChoice) {
+        played.remove(song.uri)
+        played.addLast(song.uri)
+        while (played.size > 100) played.removeFirst()
+        artist = song.artist
+    }
+
+    companion object {
+        /** Every station continues, or each would start with the same song. */
+        val shared = SpotifyHistory()
+    }
+}
+
+internal class SpotifySelection(
+    private val classical: Boolean,
+    private val picked: SpotifyHistory = SpotifyHistory(),
+    private val rank: (Array<SpotifyChoice>) -> IntArray,
+) {
     @Volatile private var catalogue = emptyMap<String, SpotifyChoice>()
     @Volatile private var history = emptyList<BroadcastTrack>()
     private var found = emptyList<SpotifyChoice>()
-    private val played = ArrayDeque<String>()
     private val loading = AtomicBoolean()
 
     companion object {
@@ -155,19 +177,18 @@ internal class SpotifySelection(private val classical: Boolean, private val rank
             if (choices.size + index !in order) song.uri else null
         }.toSet()
         val eligible = order.filter { it < choices.size && choices[it].uri !in blocked }.map { choices[it] }
-        val fresh = eligible.filterNot { it.uri in played }
-        if (fresh.isNotEmpty()) return fresh
+        val heard = picked.list()
+        val fresh = eligible.filterNot { it.uri in heard }
+        if (fresh.isNotEmpty()) return fresh.sortedBy { it.artist.equals(picked.artist, true) }
         // A direct selection can be refused, leaving only a short queue.
         // Reuse its least recent match only after exhausting the safe choices.
-        return eligible.sortedBy { played.indexOf(it.uri) }
+        return eligible.sortedBy { heard.indexOf(it.uri) }
     }
 
     /** A skip consumes a choice just like a start. Don't pick the same recording again. */
     fun choose(current: ExternalTrack?, available: List<SpotifyChoice>): SpotifyChoice? {
         val selected = ranked(current, available).firstOrNull() ?: return null
-        played.remove(selected.uri)
-        played.addLast(selected.uri)
-        while (played.size > 30) played.removeFirst()
+        picked.add(selected)
         return selected
     }
 }

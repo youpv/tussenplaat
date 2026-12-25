@@ -62,6 +62,7 @@ class RadioService : MediaLibraryService() {
     private val sourceChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == SPOTIFY_SOURCE)
             session.setMediaButtonPreferences(buttons())
+        if (key == OWN_SONGS) player.songsAdded()
     }
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -482,6 +483,7 @@ private class RadioPlayer(
     fun suggestions() = stream?.suggestions(current) ?: Bundle.EMPTY
     fun fill() { if (playing && (!current.filler || current.spotify)) stream?.skip() }
     fun goLive() { stream?.live() }
+    fun songsAdded() { stream?.reload() }
 
     fun route(args: Bundle): ListenableFuture<SessionResult> {
         val id = args.getString("id", "")

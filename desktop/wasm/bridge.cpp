@@ -30,12 +30,14 @@ WEB(start) void start(unsigned station, int audit) {
               block.song ? double(block.song->frames) : 0, double(block.incomingAt),
               block.incoming ? double(block.incoming->frames) : 0, int(block.progress));
     };
+    const auto heard = engine ? engine->heard() : std::vector<std::string>{};
     engine = std::make_unique<Engine>(ids[station], std::move(monitor));
+    engine->remember(heard);
 }
 WEB(configure) void configure(int ahead, int ads, int news, int talk) {
     engine->configure({ahead, bool(ads), bool(news), bool(talk)});
 }
-WEB(connect) void connect(int interval) { engine->connect(interval); }
+WEB(connect) void connect(int interval, int resumed) { engine->connect(interval, resumed != 0); }
 WEB(history) void history(unsigned n) {
     if (n <= sizeof transfer) engine->history({transfer, n});
 }

@@ -1,3 +1,4 @@
+#include <map>
 #include "broadcast.hpp"
 #include "benchmark.hpp"
 #include "library.hpp"
@@ -69,6 +70,43 @@ void musicFolder() {
     CHECK(local.size() == 1);
     local.folder({});
     CHECK(local.size() == 1);
+}
+
+// A day of breaks with a folder of 38 songs by five artists.
+void variety() {
+    const auto day = [](std::vector<std::string> heard, int breaks) {
+        Library local;
+        std::vector<Song> songs;
+        for (int i = 0; i < 38; ++i) songs.push_back({{"Artist " + std::to_string(i % 5), "Song " + std::to_string(i),
+            {i % 3 ? Style::pop : Style::rock, 1975 + i, 90.f + i, .3f + .01f * i}}, std::to_string(i), (170 + 4*i)*rate, 1, true});
+        local.folder(songs);
+        local.remember(heard);
+        std::vector<const Song*> picks;
+        std::vector<Song> result;
+        for (int i = 0; i < breaks; ++i) {
+            const auto* song = local.select({Style::pop, 1986, 110, .55f}, (200 + i % 3 * 20)*rate);
+            CHECK(song);
+            result.push_back(*song);
+            local.played(*song);
+        }
+        return std::pair{result, local.heard()};
+    };
+    const auto [songs, heard] = day({}, 76);
+    std::map<std::string, int> last, count;
+    int closest = 99, sameArtist = 0;
+    for (int i = 0; i < int(songs.size()); ++i) {
+        const auto& path = songs[i].path;
+        if (last.contains(path)) closest = std::min(closest, i - last[path]);
+        last[path] = i;
+        ++count[path];
+        if (i) sameArtist += songs[i].track.artist == songs[i-1].track.artist;
+    }
+    std::cout << "variety: " << count.size() << "/38 songs in 76 breaks, " << closest
+              << " songs before a repeat, same artist twice in a row " << sameArtist << "x\n";
+    CHECK(closest >= 19 && count.size() >= 34 && sameArtist <= 4);
+    // A restart continues. It doesn't begin with the same song again.
+    const auto before = day({}, 3), after = day(before.second, 3);
+    for (const auto& a : before.first) for (const auto& b : after.first) CHECK(a.path != b.path);
 }
 
 void ranking() {
@@ -180,6 +218,7 @@ void stations() {
 
 int main() {
     musicFolder();
+    variety();
     ranking();
     measuredChoices("top2000");
     measuredChoices("npo2");

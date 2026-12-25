@@ -134,7 +134,9 @@ public:
     void configure(Options options);
     void programmes(std::vector<Show> ignored);
     void avoid(std::vector<Track> songs, std::vector<std::string> artists = {}, bool skipBandsIL = false);
-    void connect(int icyInterval);
+    // resumed: the listener paused. When more was missed than the server
+    // repeats, continue live instead of playing up to the hole and jumping.
+    void connect(int icyInterval, bool resumed = false);
     void history(Bytes mp3);
     void feed(Bytes data, int64_t receivedAtMs, bool eof = false);
     // Out-of-band title from the same stream, relative to the write head.
@@ -145,6 +147,9 @@ public:
     void metadata(Metadata track);
     void folder(std::vector<Song> songs);
     void add(Song song);
+    // Paths of the local songs that were played, the last one first.
+    std::vector<std::string> heard() const;
+    void remember(const std::vector<std::string>& paths);
     int render(std::span<Stereo> out);
     // During a song on the radio, skip() replaces all that is left of that
     // song: the radio stays parked and resumes at the first sample after it,

@@ -3,7 +3,8 @@
 #include "audio.hpp"
 
 #ifndef __wasm32__
-#include <fstream>
+#include <cstdio>
+#include <unistd.h>
 #endif
 
 namespace radio {
@@ -47,21 +48,31 @@ private:
     int position = 0;
     bool ended = false;
 #else
-    explicit SongFile(const std::string& path) : input(path, std::ios::binary) {}
-    explicit operator bool() const { return bool(input); }
-    bool eof() const { return input.eof(); }
+    // Paths that are not files, such as an Android document, are opened by the
+    // app. The function returns a descriptor that belongs to the reader, or -1.
+    using Opener = int (*)(const std::string& path);
+    static inline Opener opener = nullptr;
+
+    explicit SongFile(const std::string& path)
+        : input(opener && path.starts_with("content:") ? fromDescriptor(opener(path)) : std::fopen(path.c_str(), "rb")) {}
+    ~SongFile() { if (input) std::fclose(input); }
+    explicit operator bool() const { return input && !std::ferror(input); }
+    bool eof() const { return input && std::feof(input); }
     Bytes read(std::span<uint8_t> buffer) {
-        input.read(reinterpret_cast<char*>(buffer.data()), buffer.size());
-        return buffer.first(size_t(input.gcount()));
+        return buffer.first(input ? std::fread(buffer.data(), 1, buffer.size(), input) : 0);
     }
-    int64_t tell() { return input.tellg(); }
+    int64_t tell() const { return input ? std::ftell(input) : -1; }
     bool seek(int offset, From origin) {
-        input.clear();
-        input.seekg(offset, origin == From::end ? std::ios::end : origin == From::here ? std::ios::cur : std::ios::beg);
-        return bool(input);
+        return input && !std::fseek(input, offset, origin == From::end ? SEEK_END : origin == From::here ? SEEK_CUR : SEEK_SET);
     }
 private:
-    std::ifstream input;
+    static std::FILE* fromDescriptor(int descriptor) {
+        if (descriptor < 0) return nullptr;
+        auto* file = ::fdopen(descriptor, "rb");
+        if (!file) ::close(descriptor);
+        return file;
+    }
+    std::FILE* input;
 #endif
 };
 
