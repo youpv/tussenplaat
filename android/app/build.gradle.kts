@@ -18,8 +18,8 @@ android {
         applicationId = "dev.youp.tussenplaat"
         minSdk = 28
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.10.0"
+        versionCode = 15
+        versionName = "0.10.1"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     buildFeatures.buildConfig = true

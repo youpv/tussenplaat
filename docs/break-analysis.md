@@ -56,6 +56,21 @@ De campagne van Van A naar Beter duurde 30 s. Na 4 s Ster-jingle volgden elf spo
 
 De [speellijst](https://www.nporadio2.nl/api/tracks) liet titels tot 161 s overlappen. Ook in de [streamtekst](data/events.tsv) stond Miss Montreal tijdens INXS, de dj en de reclame. Een titel kan een herkenning ondersteunen. De muziekproef laat vermeldingen weg als meer dan de helft van de opgegeven speeltijd uit gesproken tekst, jingles of reclame bestond.
 
+## De Top 2000 heeft geen scheiders
+
+Op eerste kerstdag 2026 hoorde een luisteraar kort voor het nieuws van 09.00 uur reclame. De Ster-jingle en de slotgitaar waren goed herkend. Tussen de spots ontbrak alleen de scheidingstoon die er op 19 en 24 december nog wel was. De speler dacht daardoor na 223 s dat hij de slotgitaar had gemist en ging terug naar de uitzending, terwijl er nog 69 s reclame kwam.
+
+| Van | Tot | Duur | Vorige versie stopte na |
+|---|---|---:|---:|
+| 06:55:26 | 07:00:19 | 292,5 s | 223,3 s |
+| 07:02:20 | 07:06:07 | 227,6 s | 223,4 s |
+| 07:55:09 | 08:00:01 | 291,6 s | 223,1 s |
+| 08:02:01 | 08:05:48 | 227,5 s | 223,5 s |
+| 08:54:59 | 08:59:51 | 292,4 s | 223,6 s |
+| 09:02:12 | 09:05:15 | 182,5 s | – |
+
+Dit zijn de grenzen van het filter, gemeten op de audio van de [livespeler](https://www.nporadio2.nl/live). Zolang er in een blok nog geen scheider klonk, wacht de speler nu op de slotgitaar of het nieuws. Blijven die allebei uit, dan stopt hij na 360 s. Bij blokken met scheiders verandert er niets. De [metingen van 08:54 tot 09:07](data/top2000-signals.tsv) zitten in de test.
+
 ## Inschakelen tijdens reclame
 
 Na de scheider om 11:07:46 zat 31 s tot de volgende. De standaardbuffer van 12 s kan dan te kort zijn. De [96 kbps-stream](https://icecast.omroep.nl/radio2-sb-mp3) leverde bij twee gelijktijdige starts 22,344 en 21,672 s eerdere audio dan de 192 kbps-stream. De speler gebruikt die seconden uitsluitend voor herkenning. Dezelfde 1,5 s scoorde in beide proeven 0,991. Twee verschillende stukken van een herhalend instrumentaal nummer scoorden 0,893. De app vereist minstens 0,94 en een voorsprong van 0,02 op de tweede overeenkomst.

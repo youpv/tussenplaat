@@ -28,6 +28,34 @@ void campaignCheck(const std::vector<benchmark::Measurement>& input) {
               << " s until Ster. Campaign alone: end within 250 ms.\n";
 }
 
+// Christmas morning 2026, 08:54 to 09:07. No separators between the spots, and
+// 292 s from Ster to guitar. The player used to give up after 223 s.
+void top2000Check() {
+    const auto input = benchmark::signals("docs/data/top2000-signals.tsv");
+    for (const bool programme : {true, false}) {
+        Breaks timeline;
+        auto detector = detectorFor("npo2", timeline);
+        for (const auto& row : input) {
+            CHECK(row.signal.cue != Cue::ping || row.signal.score < 550);
+            detector->observe(row.signal, programme);
+        }
+        std::vector<Break> ads;
+        for (const auto& entry : timeline.entries())
+            if (entry.type == Content::ad) ads.push_back(entry);
+        CHECK(ads.size() == 2);
+        CHECK(std::abs(benchmark::seconds(ads[0].end - ads[0].begin) - 292.4) < .5);
+        CHECK(std::abs(benchmark::seconds(ads[1].end - ads[1].begin) - 182.5) < .5);
+    }
+    // Without the guitar and the news jingle, the block still has to end.
+    Breaks timeline;
+    auto detector = detectorFor("npo2", timeline);
+    for (const auto& row : input)
+        if (row.signal.cue == Cue::ster || row.signal.cue == Cue::speech) detector->observe(row.signal, true);
+    const auto lost = std::ranges::find(timeline.entries(), Content::ad, &Break::type);
+    CHECK(lost != timeline.entries().end() && lost->end - lost->begin < 361 * rate);
+    std::cout << "Top 2000 without separators: both blocks end at the guitar.\n";
+}
+
 } // namespace
 
 int main() {
@@ -58,4 +86,5 @@ int main() {
     CHECK(benchmark::overlap(talk, news) == 0);
     CHECK(benchmark::overlap(talk, nos) < benchmark::length(nos)*.05);
     campaignCheck(input);
+    top2000Check();
 }

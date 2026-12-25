@@ -216,6 +216,9 @@ class NativeReplayTest {
         val radio = NativeRadio("npo2")
         try {
             val prefs = RuntimeEnvironment.getApplication().settings
+            val artists = listOf("Ella Langley", "Taylor Swift", "Alex Warren")
+            prefs.saveArtists(artists + "Ed Sheeran")
+            prefs.edit().putBoolean(SKIP_BANDS_IL, true).apply()
             radio.skippedSongs(prefs)
             val selection = SpotifySelection(false, radio::rank)
             val duet = SpotifyChoice("spotify:track:" + "a".repeat(22), "Ed Sheeran & Elton John", "Merry Christmas", 200000)
@@ -233,7 +236,7 @@ class NativeReplayTest {
             selection.addResults(listOf(duet, guest, cover))
             assertEquals(cover, selection.choose(null, queue + selection.discover()))
             assertEquals(1, selection.suggestions("", "").getInt("count"))
-            prefs.edit().putBoolean("skip_ed_sheeran", false).apply()
+            prefs.saveArtists(artists)
             radio.skippedSongs(prefs)
             assertEquals(duet.copy(queueId = 1), selection.choose(null, queue))
             assertEquals(2, selection.suggestions("", "").getInt("count"))
