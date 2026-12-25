@@ -110,9 +110,9 @@ struct Measurement {
     bool programme;
 };
 
-inline std::vector<Measurement> signals() {
+inline std::vector<Measurement> signals(const std::string& file = "docs/data/signals.tsv") {
     std::vector<Measurement> data;
-    for (const auto& row : fixtures::readTable("docs/data/signals.tsv", 4)) {
+    for (const auto& row : fixtures::readTable(file, 4)) {
         if (row[0] == "end_cs") continue;
         data.push_back({{std::stoll(row[0])*(rate/100), cue(row[1]), std::stoi(row[2])}, row[3]=="1"});
     }

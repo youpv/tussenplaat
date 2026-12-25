@@ -53,6 +53,7 @@ private:
     Frame unmatchedTail = -100 * rate;
     Frame speechSince = 0, quietSince = 0, songSince = 0;
     int voiced = 0;
+    bool separated = false;
 
     void closeTalk(Frame at) {
         breaks.finish(Content::talk, at);
@@ -73,6 +74,7 @@ private:
         lastExit = at;
         lastPing = 0;
         campaignEnd = openEnd;
+        separated = false;
     }
 
     void marker(Signal s, bool programme) {
@@ -129,6 +131,7 @@ private:
             }
             campaignEnd = openEnd;
             lastPing = now;
+            separated = true;
             break;
         case Cue::hour:
         case Cue::half: {
@@ -172,6 +175,13 @@ private:
             // Loss of an exit marker must not suppress the rest of the broadcast.
             // A stale music title plus a musical commercial gave 13 s of
             // apparent music. Wait longer than the measured inter-spot gap.
+            // The Top 2000 has no separators at all, so their absence says nothing
+            // there. Only the guitar ends such a block, or a limit well above the
+            // longest measured one (292 s).
+            if (!separated) {
+                if (now - ad->begin > ms(360000)) closeAds(now);
+                return;
+            }
             if (songSince && now - songSince >= ms(4500) && now - lastPing > ms(40000))
                 closeAds(songSince - ms(1500));
             else if (now - ad->begin > profile().longestAd + ms(12000) && now - lastPing > ms(40000))
