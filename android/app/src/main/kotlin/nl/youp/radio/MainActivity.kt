@@ -348,7 +348,7 @@ class MainActivity : ComponentActivity() {
         val context = applicationContext
         Toast.makeText(this, "Muziek wordt ingelezen…", Toast.LENGTH_SHORT).show()
         io.execute {
-            val added = files.count { runCatching { library.importTrack(it) }.getOrDefault(false) }
+            val added = files.mapParallel { runCatching { library.importTrack(it) }.getOrDefault(false) }.count { it }
             if (added > 0) settings.edit { putInt("library", library.count()) }
             runOnUiThread {
                 val message = when {

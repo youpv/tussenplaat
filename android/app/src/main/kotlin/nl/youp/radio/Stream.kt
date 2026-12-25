@@ -47,6 +47,8 @@ internal class Stream(
     }
     @Volatile private var closed = false
     @Volatile private var paused = true
+    /** After a pause, until sound arrives again. */
+    @Volatile private var resumed = false
     @Volatile private var outputGain = 1f
     @Volatile private var sleepGain = 1f
     @Volatile private var reconnecting = false
@@ -170,7 +172,7 @@ internal class Stream(
                         socket.contentType?.startsWith("audio/") != true)
                         throw IOException("Geen audiostream")
                     val interval = socket.getHeaderFieldInt("icy-metaint", 0).coerceIn(0, 1_048_576)
-                    radio.connect(interval)
+                    radio.connect(interval, resumed)
                     if (interval == 0) triton?.start(socket.url, workers)
                     while (!closed && !paused && triton?.unsupported != true) {
                         val n = input.read(buffer)
@@ -190,6 +192,7 @@ internal class Stream(
                         }
                         if (triton == null) radio.feed(buffer, n)
                         else triton.audio(n) { radio.feed(buffer, n) }
+                        resumed = false
                         reconnecting = false
                         retry = FIRST_RETRY
                     }
@@ -378,6 +381,7 @@ internal class Stream(
     }
     fun play() {
         source.play()
+        if (paused && firstPacketAt != 0L) resumed = true
         paused = false
         prepareSpotify()
         browseSpotify()

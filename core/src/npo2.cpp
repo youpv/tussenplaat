@@ -109,6 +109,8 @@ private:
             const Frame at = now - unmatchedTail < ms(5200) ? 0 : now - ms(2380);
             closeTalk(at);
             closeNews(at - ms(1620));
+            // A gap in reception can end the previous block without its guitar.
+            if (!breaks.active(Content::ad)) separated = false;
             breaks.begin(Content::ad, at);
             campaignEnd = openEnd;
             lastPing = now;

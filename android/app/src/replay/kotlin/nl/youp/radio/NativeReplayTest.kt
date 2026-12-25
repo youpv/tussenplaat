@@ -186,10 +186,11 @@ class NativeReplayTest {
         try {
             val file = File("../../assets/music/impactmoderato.mp3")
             val local = file.absolutePath
-            assertTrue(NativeRadio.folderPlayable(local, "", "Zonder tags", ""))
-            assertFalse(NativeRadio.folderPlayable(local, "Test", "Hardcore", "Happy Hardcore"))
+            val (frames, bpm, energy, gain) = requireNotNull(NativeRadio.measure(local, "", "Zonder tags", "", 0, true))
+            assertNull(NativeRadio.measure(local, "Test", "Hardcore", "Happy Hardcore", 0, true))
             assertTrue(radio.register(local, "Test", "Standaard", "pop", 1999, 100f, .5f, false))
-            radio.folder(arrayOf(FolderTrack(local, "", "Zonder tags", "", 0)))
+            radio.folder(arrayOf(FolderTrack(local, "", "Zonder tags", "", 0,
+                frames.toLong(), bpm.toFloat(), energy.toFloat(), gain.toFloat())))
             radio.configure(12, true, false, false)
             radio.connect(0)
             val pcm = ShortArray(1920)

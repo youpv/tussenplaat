@@ -13,6 +13,7 @@ struct Engine::Impl {
     Samples history, opening;
     Frame prefix = 0, connectionStart = 0;
     Frame inserted = 0;
+    bool resumed = false;
 
     Impl(std::string_view station, Monitor monitor)
         : detector(detectorFor(station, breaks)), features(detector->profile().signatures),
@@ -28,6 +29,16 @@ struct Engine::Impl {
         }
         info.title(at, std::move(text), clock.at(at));
         player.titlesChanged();
+    }
+
+    // Part of the broadcast is gone. A break from before the gap may have ended
+    // in it, and nothing will ever announce that end.
+    void gap(Frame at, int64_t nowMs) {
+        for (auto type : {Content::ad, Content::news, Content::talk}) {
+            const auto* open = breaks.active(type);
+            if (open && nowMs - clock.at(open->begin) > 4 * 60'000) breaks.finish(type, at);
+        }
+        if (resumed) player.live(at);
     }
 
     void analyse(Audio data) {
@@ -64,7 +75,8 @@ void Engine::avoid(std::vector<Track> songs, std::vector<std::string> artists, b
     impl->player.avoid(std::move(songs), std::move(artists), skipBandsIL);
 }
 
-void Engine::connect(int interval) {
+void Engine::connect(int interval, bool resumed) {
+    impl->resumed = resumed;
     impl->connectionStart = impl->stream.head();
     impl->inserted = 0;
     impl->detector->connect(interval > 0);
@@ -89,6 +101,8 @@ void Engine::history(Bytes mp3) {
 void Engine::feed(Bytes bytes, int64_t receivedAtMs, bool eof) {
     auto& p = *impl;
     p.stream.feed(bytes, [&](Frame start, Audio data) {
+        if (p.stream.takeGap()) p.gap(start, receivedAtMs);
+        p.resumed = false;
         p.clock.observe(start, start + Frame(data.size()), receivedAtMs);
         p.info.audio(data);
         p.analyse(data);

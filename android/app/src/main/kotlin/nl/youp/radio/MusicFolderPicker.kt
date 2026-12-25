@@ -19,9 +19,10 @@ internal class MusicFolderPicker(
     private val changed: () -> Unit,
 ) {
     private var busy = false
+    private var ready = 0
     private var show: (() -> Unit)? = null
     private val choose = activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
-        if (tree != null) process { update(tree) }
+        if (tree != null) process { update(tree, ::added) }
     }
 
     fun controls(column: LinearLayout, action: (String, () -> Unit) -> Button) {
@@ -40,11 +41,11 @@ internal class MusicFolderPicker(
                 Toast.makeText(activity, R.string.music_folder_picker_missing, Toast.LENGTH_LONG).show()
             }
         }
-        val refreshButton = action(activity.getString(R.string.music_folder_refresh)) { process { update() } }
+        val refreshButton = action(activity.getString(R.string.music_folder_refresh)) { process { update(progress = ::added) } }
         val remove = action(activity.getString(R.string.music_folder_disconnect)) { process { disconnect() } }
         show = {
             val selected = folder().selected
-            status.text = if (busy) activity.getString(R.string.music_folder_reading) else summary(selected)
+            status.text = if (busy) reading() else summary(selected)
             pick.setText(if (selected == null) R.string.music_folder_choose else R.string.music_folder_replace)
             refreshButton.visibility = if (selected == null) View.GONE else View.VISIBLE
             remove.visibility = refreshButton.visibility
@@ -53,6 +54,16 @@ internal class MusicFolderPicker(
             remove.isEnabled = !busy
         }
         refresh()
+    }
+
+    private fun reading() = if (ready == 0) activity.getString(R.string.music_folder_reading)
+        else activity.resources.getQuantityString(R.plurals.music_folder_progress, ready, ready)
+
+    private fun added(count: Int) = activity.runOnUiThread {
+        if (busy) {
+            ready = count
+            refresh()
+        }
     }
 
     fun refresh() { show?.invoke() }
@@ -84,6 +95,7 @@ internal class MusicFolderPicker(
     private fun process(work: MusicFolder.() -> Unit) {
         if (busy) return
         busy = true
+        ready = 0
         refresh()
         val source = folder()
         io.execute {

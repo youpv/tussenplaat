@@ -2,6 +2,7 @@
 
 #include "audio.hpp"
 #include <deque>
+#include <utility>
 
 namespace radio {
 
@@ -14,6 +15,8 @@ public:
     void connect(size_t interval);
     void feed(Bytes network, const Listener& listen, const Metadata& title, bool eof = false);
     Frame head() const { return received; }
+    // True once after a reconnect that no longer overlapped what was received.
+    bool takeGap() { return std::exchange(gap, false); }
     size_t pendingBytes() const { return decoder.pendingBytes(); }
     size_t read(Frame at, std::span<Stereo> out);
     void discardBefore(Frame at);
@@ -31,7 +34,7 @@ private:
     Mp3 decoder;
     Frame received = 0, cached = -1;
     Samples pcm;
-    bool fresh = true, joining = false;
+    bool fresh = true, joining = false, gap = false;
     size_t overlap = 0;
     std::vector<uint8_t> tail, prefix;
 };

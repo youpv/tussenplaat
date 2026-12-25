@@ -32,6 +32,12 @@ class MusicFolderTest {
     private data class Entry(val id: String, val type: String = "audio/mpeg", val name: String = "$id.mp3")
     private val folders = mutableMapOf<String, List<Entry>>()
     private lateinit var library: MusicLibrary
+    private val inspected = java.util.concurrent.atomic.AtomicInteger()
+    private fun inspect(file: File, label: String?): FolderTrack? {
+        inspected.incrementAndGet()
+        return if (file.readText() == "broken") null
+            else FolderTrack(file.path, "Band", label.orEmpty(), "", 2026, 48_000L * 200, 120.5f, .5f, .9f)
+    }
 
     @Before fun documents() {
         // Simulate only the document provider and the device-only MP3 inspection.
@@ -54,9 +60,7 @@ class MusicFolderTest {
             override fun update(uri: Uri, values: ContentValues?, selection: String?,
                                 selectionArgs: Array<out String>?): Int = error("read only")
         })
-        library = MusicLibrary(app) { file, label, _ ->
-            if (file.readText() == "broken") null else FolderTrack(file.path, "Band", label.orEmpty(), "", 2026)
-        }
+        library = MusicLibrary(app) { file, label, _ -> inspect(file, label) }
     }
 
     @After fun cleanup() {
@@ -152,6 +156,39 @@ class MusicFolderTest {
         assertThrows(SecurityException::class.java) { folder.update() }
     }
 
+    @Test fun songsAreMeasuredOnlyOnce() {
+        folders["Muziek"] = List(9) { i -> song("song$i"); Entry("song$i") } + Entry("broken")
+        song("broken")
+        val progress = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        assertEquals(9, library.folder.update(tree, progress::add).count)
+        assertEquals((1..9).toList(), progress)
+        assertEquals(10, inspected.get())
+        folders["Muziek"] = folders.getValue("Muziek") + Entry("new")
+        song("new")
+        assertEquals(10, library.folder.update().count)
+        assertEquals("only the new and the broken file", 12, inspected.get())
+        var playlist = emptyList<FolderTrack>()
+        val player = MusicLibrary(app) { file, label, _ -> inspect(file, label) }
+        try {
+            player.folder.load { playlist = it.toList() }
+            assertEquals(12, inspected.get())
+            assertTrue(playlist.size == 10 && playlist.all { it.frames == 48_000L * 200 && it.bpm == 120.5f && it.gain == .9f })
+        } finally { player.close() }
+        // An index from before 0.11.0 is measured at the next start, and kept.
+        for (track in playlist) File(track.path.replace(".mp3", ".json")).run {
+            writeText(org.json.JSONObject(readText()).apply { for (key in listOf("label", "frames", "bpm", "energy", "gain")) remove(key) }.toString())
+        }
+        for (measured in listOf(22, 22)) {
+            val again = MusicLibrary(app) { file, label, _ -> inspect(file, label) }
+            try {
+                var songs = emptyList<FolderTrack>()
+                again.folder.load { songs = it.toList() }
+                assertEquals(playlist, songs)
+                assertEquals(measured, inspected.get())
+            } finally { again.close() }
+        }
+    }
+
     @Test fun largeFoldersAndUnknownFileSizesStayBounded() {
         folders["Muziek"] = List(65) { i -> song("song$i"); Entry("song$i") }
         val result = library.folder.update(tree)
@@ -161,5 +198,8 @@ class MusicFolderTest {
         assertTrue(budget.consume(6))
         assertFalse(budget.consume(3))
         assertTrue(budget.full)
+        assertTrue("the others still fit", budget.consume(2))
+        budget.release(8)
+        assertTrue(budget.consume(8))
     }
 }

@@ -15,6 +15,10 @@
     <string name="music_folder_access">Tussenplaat kan de map niet openen. Kies de map opnieuw en geef toestemming om de bestanden te lezen.</string>
     <string name="music_folder_error">Inlezen mislukt. Controleer of er genoeg ruimte op je telefoon is en probeer het opnieuw.</string>
     <string name="music_folder_picker_missing">Android kan de mapkiezer niet openen.</string>
+    <plurals name="music_folder_progress">
+        <item quantity="one">Tussenplaat leest de muziekmap in… %d nummer klaar.</item>
+        <item quantity="other">Tussenplaat leest de muziekmap in… %d nummers klaar.</item>
+    </plurals>
     <plurals name="music_folder_ready">
         <item quantity="one">%2$d nummer uit ‘%1$s’ staat klaar.</item>
         <item quantity="other">%2$d nummers uit ‘%1$s’ staan klaar.</item>

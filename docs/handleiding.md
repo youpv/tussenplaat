@@ -42,7 +42,9 @@ Als de zender een eindtijd doorgeeft, controleert Tussenplaat of de titel en art
 
 ## Luisteren
 
-**Reclame overslaan** staat standaard aan. Op NPO Radio 2 kun je ook nieuws en presentatie afzonderlijk uitzetten. De app kijkt 10 tot 15 seconden vooruit, standaard 12. De tijd achter live op het scherm is de extra vertraging boven op die buffer. Tijdens een herkend reclameblok bewaart de speler de uitzending vanaf het einde van dat blok. Zo hoor je alsnog het begin van het nieuws of de volgende plaat.
+**Reclame overslaan** staat standaard aan. Op NPO Radio 2 kun je ook nieuws en presentatie afzonderlijk uitzetten. De app kijkt 10 tot 15 seconden vooruit, standaard 12. De tijd achter live op het scherm is de extra vertraging boven op die buffer. Tijdens een herkend reclameblok bewaart de speler de uitzending vanaf het einde van dat blok. Zo hoor je alsnog het begin van het nieuws of de volgende plaat. Loop je verder achter dan het blok lang is, dan slaat de speler het zonder vulmuziek over en loop je meteen weer minder achter.
+
+Na een korte pauze gaat de radio verder waar je was. Duurde de pauze langer dan de zender nog kan aanvullen, bij NPO Radio 2 ongeveer 24 seconden, dan ga je verder bij live.
 
 Een gewone melding mag de muziek even zachter zetten. Bij een telefoongesprek kan Android het afspelen pauzeren. De app verandert het volume van je telefoon niet.
 
@@ -106,7 +108,7 @@ De app bevat dertien instrumentale nummers van [Jason Shaw](https://audionautix.
 
 Tijdens een heel programma hoor je na een tijdje dezelfde nummers terug. Bij de muziek van vlak voor twaalf uur pasten acht van de dertien nummers goed genoeg voor de afspeellijst. Voeg voor lange uitzendingen ook eigen muziek toe.
 
-Kies **Instellingen → Muziekmap kiezen**. Tussenplaat leest mp3-, FLAC- en WAV-bestanden uit die map en de submappen en geeft ze voorrang. Zodra de map bruikbare muziek bevat, schakelt Tussenplaat Spotify uit. Je kunt Spotify later weer aanzetten. Met **Map bijwerken** lees je wijzigingen in. **Map loskoppelen** laat de originele bestanden staan en laat de huidige plaat uitspelen.
+Kies **Instellingen → Muziekmap kiezen**. Tussenplaat leest mp3-, FLAC- en WAV-bestanden uit die map en de submappen en geeft ze voorrang. Zodra de map bruikbare muziek bevat, schakelt Tussenplaat Spotify uit. Je kunt Spotify later weer aanzetten. Met **Map bijwerken** lees je wijzigingen in. Tussenplaat meet elk nummer één keer door en bewaart het resultaat, dus nummers die er al waren gaan een volgende keer sneller. **Map loskoppelen** laat de originele bestanden staan en laat de huidige plaat uitspelen.
 
 Tussenplaat kopieert maximaal 64 nummers of 1 GB naar de eigen opslag en gebruikt nooit meer dan een kwart van je vrije ruimte. Het bekijkt maximaal 4.096 bestanden en mappen. Is je map groter, dan kiest **Map bijwerken** elke keer een andere selectie. Ook bestanden zonder volledige tags kunnen meedoen. Als er geen geschikt nummer tussen zit, kan Tussenplaat de meegeleverde muziek gebruiken.
 

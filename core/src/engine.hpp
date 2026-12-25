@@ -134,7 +134,9 @@ public:
     void configure(Options options);
     void programmes(std::vector<Show> ignored);
     void avoid(std::vector<Track> songs, std::vector<std::string> artists = {}, bool skipBandsIL = false);
-    void connect(int icyInterval);
+    // resumed: the listener paused. When more was missed than the server
+    // repeats, continue live instead of playing up to the hole and jumping.
+    void connect(int icyInterval, bool resumed = false);
     void history(Bytes mp3);
     void feed(Bytes data, int64_t receivedAtMs, bool eof = false);
     // Out-of-band title from the same stream, relative to the write head.
