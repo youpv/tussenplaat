@@ -139,4 +139,40 @@ class RoomOutputTest {
             assertFalse(output.select(again, "AA:BB"))
         } finally { output.release() }
     }
+
+    @Test fun aSpeakerIsForgottenWhenNothingPlaysThere() {
+        val pin = "AA:BB"
+        var home = true
+        val output = RoomOutput(RuntimeEnvironment.getApplication(), {}, { fail(it) },
+            search = { found -> found(cast); 0 }, identify = { pin }, onNetwork = { home })
+        val main = shadowOf(Looper.getMainLooper())
+        fun choose(afterSong: Boolean = false) {
+            val id = answer(output.scan()).getStringArrayList("ids")!!.single()
+            answer(output.check(id))
+            assertTrue(output.select(id, pin, afterSong))
+        }
+        try {
+            choose()
+            output.leaveSilent()
+            assertTrue("a short pause keeps the speaker", output.active)
+            main.idleFor(4, TimeUnit.MINUTES)
+            assertTrue(output.active)
+            main.idleFor(61, TimeUnit.SECONDS)
+            assertFalse(output.active)
+
+            choose()
+            home = false
+            output.leaveSilent()
+            assertFalse("away from its network", output.active)
+            home = true
+
+            choose()
+            output.leaveSilent(now = true)
+            assertFalse("the app was closed, or the car took over", output.active)
+
+            choose(afterSong = true)
+            main.idleFor(6, TimeUnit.MINUTES)
+            assertTrue("still waiting for the Spotify song", output.active)
+        } finally { output.release() }
+    }
 }

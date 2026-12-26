@@ -66,7 +66,7 @@ internal class Stream(
     }
     private var spotifyEnabled = false
     val externalBusy: Boolean get() = source.busy
-    fun castNow() = source.castNow()
+    fun castNow() = source.stop()
     private val guide = ProgrammeGuide(context, station)
     private var selected = emptyList<Programme>()
     @Volatile private var awaitingGuide = guide.ignored.isNotEmpty() &&

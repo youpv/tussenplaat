@@ -114,8 +114,12 @@ class NativeReplayTest {
         } finally { radio.close() }
     }
 
-    @Test fun castWhileSpotifyCoversSkyOpeningAd() {
-        for (now in listOf(true, false)) {
+    @Test fun spotifyStopsWhenTheSpotTheListenerTunedInToIsOver() = coverSkyOpeningAd("over")
+    @Test fun castNowWhileSpotifyCoversSkyOpeningAd() = coverSkyOpeningAd("now")
+    @Test fun castAfterTheSpotifySongThatCoversSkyOpeningAd() = coverSkyOpeningAd("later")
+
+    private fun coverSkyOpeningAd(ending: String) {
+        run {
             val radio = NativeRadio("sky")
             val focus = mutableListOf<Boolean>()
             val song = ExternalTrack("id", "Op de telefoon", "Test", null, 183_000)
@@ -156,6 +160,25 @@ class NativeReplayTest {
                 File("../../captures/stations/sky-start/sky-00.mp3").inputStream().use {
                     val packet = ByteArray(4096)
                     repeat(64) { _ -> radio.feed(packet, it.read(packet)) }
+                    if (ending == "over") {
+                        val main = shadowOf(Looper.getMainLooper())
+                        repeat(50) { assertEquals(960, radio.render(pcm)) }
+                        main.idle()
+                        assertTrue(handoff.describe(radio.snapshot()).spotify)
+                        // The opening spot lasts 20 s. Twelve more are needed to look ahead.
+                        repeat(71) { _ ->
+                            radio.feed(packet, it.read(packet))
+                            repeat(12) { assertEquals(960, radio.render(pcm)) }
+                            main.idleFor(java.time.Duration.ofMillis(200))
+                        }
+                        assertEquals(listOf("play", "pause", "finish"), commands)
+                        assertEquals(listOf(true, false), focus)
+                        val view = handoff.describe(radio.snapshot())
+                        assertFalse(view.filler)
+                        assertTrue("${view.delay} ms", view.delay < 3_000 && pcm.any { it != 0.toShort() })
+                        assertTrue(radio.lastReturnFrame() / 48 in 20_000L..20_200L)
+                        return
+                    }
                 }
                 repeat(50) { assertEquals(960, radio.render(pcm)) }
                 val id = radio.externalRequest().toLong()
@@ -164,8 +187,8 @@ class NativeReplayTest {
                 handoff.configure(false) // The speaker is selected. No more Spotify starts.
                 assertTrue(handoff.busy)
                 assertEquals(listOf("play"), commands)
-                if (now) {
-                    handoff.castNow()
+                if (ending == "now") {
+                    handoff.stop()
                     assertEquals(listOf("play","pause","finish"), commands)
                 } else {
                     listener.onEvent(ExternalEvent.Finished(id, ExternalEnd.TAIL, song))
