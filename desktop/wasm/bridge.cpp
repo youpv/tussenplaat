@@ -101,7 +101,7 @@ WEB(render) int render() { return engine->render(output); }
 WEB(external) void external(int available) { engine->external(available != 0); }
 WEB(outside) int outside() {
     const auto view = engine->external();
-    return view.request * 16 + int(view.more) * 8 + int(view.state);
+    return view.request * 32 + int(view.enough) * 16 + int(view.more) * 8 + int(view.state);
 }
 WEB(externalStarted) int externalStarted(int id, int remainingMs) { return engine->externalStarted(id, remainingMs); }
 WEB(externalRemaining) void externalRemaining(int id, int remainingMs) { engine->externalRemaining(id, remainingMs); }

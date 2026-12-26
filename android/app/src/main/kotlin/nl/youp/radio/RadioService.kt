@@ -12,6 +12,7 @@ import android.media.AudioManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
@@ -62,7 +63,6 @@ class RadioService : MediaLibraryService() {
     private val sourceChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == SPOTIFY_SOURCE)
             session.setMediaButtonPreferences(buttons())
-        if (key == OWN_SONGS) player.songsAdded()
     }
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -89,6 +89,12 @@ class RadioService : MediaLibraryService() {
         settings.registerOnSharedPreferenceChangeListener(sourceChanged)
         ContextCompat.registerReceiver(this, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
             ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Closing the app also lets go of a speaker that isn't playing.
+        player.room.leaveSilent(now = true)
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
@@ -156,12 +162,25 @@ class RadioService : MediaLibraryService() {
             return Futures.immediateFuture(selection.take(1))
         }
 
+        private fun inCar(session: MediaSession, controller: MediaSession.ControllerInfo) =
+            session.isAutoCompanionController(controller) || session.isAutomotiveController(controller)
+
+        override fun onPlayerCommandRequest(session: MediaSession, controller: MediaSession.ControllerInfo, command: Int): Int {
+            if (inCar(session, controller)) when (command) {
+                // The same key pauses. That stays possible for the speaker too.
+                Player.COMMAND_PLAY_PAUSE -> if (!player.playWhenReady) player.moveToCar()
+                Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS -> player.moveToCar()
+            }
+            return super.onPlayerCommandRequest(session, controller, command)
+        }
+
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             if (controller.uid != android.os.Process.myUid() && !controller.isTrusted &&
                 !session.isMediaNotificationController(controller) && !session.isAutomotiveController(controller) &&
                 !session.isAutoCompanionController(controller)) {
                 return MediaSession.ConnectionResult.reject()
             }
+            player.room.leaveSilent(now = inCar(session, controller))
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                 .buildUpon().add(skipCommand).add(liveCommand)
             if (controller.uid == android.os.Process.myUid()) commands.add(sleepCommand).add(picksCommand).add(roomCommand)
@@ -234,6 +253,22 @@ private class RadioPlayer(
     private var externalFocus = false
     private var playing = false
     private var prepared = false
+    // Android Auto shows the player that started last. After a Spotify song
+    // that is Spotify, because the radio never seemed to stop. Report a moment
+    // of silence once the radio is back, so it counts as the one that started.
+    private val handler = Handler(Looper.getMainLooper())
+    private var returning = false
+    private val returned = Runnable {
+        returning = false
+        invalidateState()
+    }
+    private val comeBack = Runnable {
+        if (playing && !externalFocus && !room.active) {
+            returning = true
+            invalidateState()
+            handler.postDelayed(returned, 300)
+        }
+    }
     private var stream: Stream? = null
     var station = context.settings.getString(STATION_KEY, null)
         .let { id -> stations.find { it.id == id } } ?: stations.first()
@@ -350,7 +385,7 @@ private class RadioPlayer(
         }
         return state.setAvailableCommands(commands.build())
             .setRepeatMode(Player.REPEAT_MODE_ALL)
-            .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setPlayWhenReady(playing && !returning, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(when {
                 !prepared -> Player.STATE_IDLE
                 playing && current.buffering -> Player.STATE_BUFFERING
@@ -415,6 +450,7 @@ private class RadioPlayer(
         if (playWhenReady && playing) return Futures.immediateVoidFuture()
         resumeAfterFocus = false
         if (playWhenReady) {
+            room.leaveSilent()
             sleepTimer.run()
             if (room.active || externalFocus || requestRadioFocus()) {
                 setPlaying(true)
@@ -435,6 +471,9 @@ private class RadioPlayer(
         if (externalFocus == external) return
         externalFocus = external
         resumeAfterFocus = false
+        handler.removeCallbacks(comeBack)
+        // A next Spotify song follows within a second, or not at all.
+        if (!external) handler.postDelayed(comeBack, 1_000)
         if (external) {
             stream?.duck(false)
             audioManager.abandonAudioFocusRequest(focus)
@@ -483,7 +522,15 @@ private class RadioPlayer(
     fun suggestions() = stream?.suggestions(current) ?: Bundle.EMPTY
     fun fill() { if (playing && (!current.filler || current.spotify)) stream?.skip() }
     fun goLive() { stream?.live() }
-    fun songsAdded() { stream?.reload() }
+
+    /** Someone picks up the radio in the car. A speaker at home cannot be
+     * stopped from there, so the sound moves along. */
+    fun moveToCar() {
+        if (!room.active) return
+        val audible = playing && !externalFocus
+        room.disconnect()
+        if (audible && !requestRadioFocus()) pause()
+    }
 
     fun route(args: Bundle): ListenableFuture<SessionResult> {
         val id = args.getString("id", "")
@@ -539,7 +586,7 @@ private class RadioPlayer(
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         if (key == STATION_KEY) return
-        if (key == "library" || key == MUSIC_FOLDER) stream?.reload() else stream?.configure()
+        if (key == OWN_SONGS) stream?.reload() else stream?.configure()
         invalidateState()
     }
 
@@ -567,6 +614,7 @@ private class RadioPlayer(
 
     override fun handleRelease(): ListenableFuture<*> {
         sleepTimer.clear()
+        handler.removeCallbacksAndMessages(null)
         context.settings.unregisterOnSharedPreferenceChangeListener(this)
         stopStream()
         room.release()

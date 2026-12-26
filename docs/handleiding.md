@@ -32,6 +32,8 @@ Tik op de maan. Kies 15, 30, 45, 60 of 90 minuten, vul zelf 1 tot 720 minuten in
 
 Open **Tussenplaat → Zenders**. Tik op de tegel van een zender om meteen te luisteren. Met de pijl linksboven ga je terug naar de vijf tegels. De app onthoudt de laatst gekozen zender. Tijdens radio wissel je met de vorige- en volgendetoets op het stuur van zender als de auto die toetsen aan Tussenplaat doorgeeft.
 
+Stond de radio nog op een speaker in huis? Tik in de auto op afspelen of op een zender, dan komt het geluid uit de auto. Na een nummer uit Spotify meldt Tussenplaat zich opnieuw, zodat Android Auto de radio weer toont.
+
 | Knop | Tijdens de radio | Tijdens Spotify |
 |---|---|---|
 | Muzieknoot of ⏭ | Vervangt de rest van het radionummer door muziek | Kiest een ander passend nummer |
@@ -43,6 +45,8 @@ Als de zender een eindtijd doorgeeft, controleert Tussenplaat of de titel en art
 ## Luisteren
 
 **Reclame overslaan** staat standaard aan. Op NPO Radio 2 kun je ook nieuws en presentatie afzonderlijk uitzetten. De app kijkt 10 tot 15 seconden vooruit, standaard 12. De tijd achter live op het scherm is de extra vertraging boven op die buffer. Tijdens een herkend reclameblok bewaart de speler de uitzending vanaf het einde van dat blok. Zo hoor je alsnog het begin van het nieuws of de volgende plaat. Loop je verder achter dan het blok lang is, dan slaat de speler het zonder vulmuziek over en loop je meteen weer minder achter.
+
+Zet je de radio aan tijdens reclame, dan hoor je muziek tot de uitzending weer begint. Dat nummer hoeft niet uit te spelen, tenzij je er al meer dan de helft van hebt gehoord. In de laatste seconden van een blok wacht de app even en begint hij meteen met de radio.
 
 Na een korte pauze gaat de radio verder waar je was. Duurde de pauze langer dan de zender nog kan aanvullen, bij NPO Radio 2 ongeveer 24 seconden, dan ga je verder bij live.
 
@@ -78,7 +82,7 @@ Verbind je telefoon en ontvanger met hetzelfde wifi-netwerk. Tik bovenin op de l
 
 Speelt Spotify tijdens een reclameblok? Kies gewoon je speaker. **Nu casten** pauzeert Spotify en start de radiomix op de speaker. Met **Na dit nummer** blijft de plaat op je telefoon spelen tot het gebruikelijke eindpunt. Tik nogmaals op het castsymbool om de overstap te annuleren of alsnog meteen te casten.
 
-De telefoon houdt de uitzending bij en stuurt de gefilterde mix naar de speaker. Tijdens reclame hoor je daar muziek uit de gekozen map of uit Radio. Spotify-audio blijft op je telefoon. Bij een zenderwissel blijft de verbinding open. Valt de ontvanger weg, dan pauzeert Radio. Met **Afspelen** probeer je opnieuw dezelfde ontvanger.
+De telefoon houdt de uitzending bij en stuurt de gefilterde mix naar de speaker. Tijdens reclame hoor je daar muziek uit de gekozen map of uit Radio. Spotify-audio blijft op je telefoon. Bij een zenderwissel blijft de verbinding open. Valt de ontvanger weg, dan pauzeert Radio. Met **Afspelen** probeer je opnieuw dezelfde ontvanger. Speelt er vijf minuten niets, sluit je de app of ben je weg van dat wifi-netwerk, dan laat Tussenplaat de speaker los.
 
 Tussenplaat stuurt het geluid 4 seconden vooruit, zodat een korte wifi-storing niet hoorbaar is. Een zenderwissel of overgeslagen nummer hoor je op de speaker dus ook 4 seconden later. De buffer op je telefoon is tijdens het casten 4 seconden groter.
 
