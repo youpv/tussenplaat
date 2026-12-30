@@ -152,6 +152,7 @@ void Playout::skip() {
 void Playout::live(Frame from) {
     toLive = true;
     liveFrom = from;
+    if (from) tuned = 0;
     manual = false;
 }
 
@@ -161,9 +162,20 @@ void Playout::transition(Stage next, Frame length) {
     fadeLength = length;
 }
 
+// Allow for the overlapping tails plus up to one socket read of jitter.
+// Both sides of the fade are already available before it starts.
+bool Playout::buffered(Frame at) const {
+    return at != openEnd && stream.head() - at >= lead() - fadeIn - fadeOut - rate/2;
+}
+
 // Where the radio can resume right now, or openEnd while it can't, and the
 // last block that is skipped on the way there.
 Frame Playout::landing(const Break*& block) const {
+    const Frame at = destination(block);
+    return buffered(at) ? at : openEnd;
+}
+
+Frame Playout::destination(const Break*& block) const {
     block = current;
     if (toLive && edge() < liveFrom) return openEnd;
     // A listener can recognise an ad and press skip before the first marker.
@@ -182,10 +194,7 @@ Frame Playout::landing(const Break*& block) const {
         block = following;
         desired = following->end;
     }
-    // Allow for the overlapping tails plus up to one socket read of jitter.
-    // Both sides of the fade are already available before it starts.
-    const auto reserve = lead() - fadeIn - fadeOut - rate/2;
-    return desired != openEnd && stream.head() - desired >= reserve ? desired : openEnd;
+    return desired;
 }
 
 bool Playout::resume() {
@@ -243,6 +252,7 @@ bool Playout::startMusic(const Break* block) {
     current = block;
     reason = block ? block->type : Content::manual;
     recent = info.recent(cursor, clock.at(cursor));
+    brief = block && !manual && block->type == Content::ad && tuned < tuning;
     if (source) {
         localOnly = localFirst = false;
         ask();
@@ -260,6 +270,7 @@ bool Playout::finishMusic() {
         transition(Stage::back, song->remaining());
     } else {
         if (!choose(incoming)) return false;
+        brief = false;
         transition(Stage::handoff, song->remaining());
     }
     return true;
@@ -269,7 +280,23 @@ int Playout::radio(std::span<Stereo> out) {
     if (waiting || stream.head() - cursor < 5*rate) {
         waiting = true;
         if (stream.head() - cursor < lead()) return 0;
-        if (!started) cursor = edge();
+        if (!started) {
+            cursor = edge();
+            // Only the last seconds of a break: its end has been received. Wait
+            // for enough audio behind it instead of starting a song. An end in
+            // the future, such as that of a whole programme, takes music.
+            current = next(cursor);
+            if (current && current->begin <= cursor + fadeIn) {
+                const Break* last;
+                const Frame end = destination(last);
+                if (end <= stream.head() && !buffered(end)) {
+                    current = nullptr;
+                    return 0;
+                }
+                if (buffered(end)) cursor = end;
+            }
+            current = nullptr;
+        }
         started = true;
         waiting = false;
     }
@@ -311,6 +338,7 @@ int Playout::radio(std::span<Stereo> out) {
     const auto n = stream.read(cursor, out);
     if (n && monitor) monitor({Stage::radio, out.first(n), cursor});
     cursor += Frame(n);
+    tuned += Frame(n);
     return int(n);
 }
 
@@ -337,6 +365,14 @@ int Playout::jump(std::span<Stereo> out) {
 }
 
 int Playout::music(std::span<Stereo> out) {
+    if (brief && stage == Stage::music) {
+        // Past the middle it is nicer, and hardly longer, to hear the rest.
+        if (2 * song->position() >= song->song.frames) brief = false;
+        else if (resume()) {
+            brief = false;
+            transition(Stage::back, fadeOut);
+        }
+    }
     if (stage == Stage::music && song->remaining() <= fadeOut && !finishMusic()) return 0;
     const Frame limit = stage == Stage::music ? song->remaining() - fadeOut : fadeLength - fadePosition;
     const auto n = size_t(std::min<Frame>(out.size(),limit));
@@ -404,6 +440,7 @@ void Playout::settle() {
         outside = Outside::none;
         transition(Stage::rejoin, fadeIn);
     } else if (source && !localOnly) {
+        brief = false;
         ask();
     } else if (choose(song)) {
         outside = Outside::none;
@@ -421,6 +458,7 @@ bool Playout::externalStarted(int id, int remainingMs) {
     if (id != request || outside != Outside::requested) return false;
     outside = Outside::playing;
     left = frames(remainingMs);
+    elapsed = 0;
     return true;
 }
 
@@ -446,6 +484,9 @@ External Playout::external() const {
                  stage == Stage::rejoin ? External::State::returning :
                  source ? External::State::idle : External::State::off;
     const Break* block;
+    // Without a known length: less than half of an average song.
+    view.enough = outside == Outside::playing && brief && landing(block) != openEnd &&
+                  (left == openEnd ? elapsed < 100*rate : elapsed < left);
     view.more = outside == Outside::playing && landing(block) == openEnd;
     return view;
 }
@@ -476,6 +517,7 @@ int Playout::away(std::span<Stereo> out) {
     }
     // Both countdowns follow the output clock, like the app that is playing.
     if (outside == Outside::requested) patienceLeft -= Frame(out.size());
+    if (outside == Outside::playing) elapsed += Frame(out.size());
     if (outside == Outside::playing && left != openEnd) left -= Frame(out.size());
     return int(out.size());
 }

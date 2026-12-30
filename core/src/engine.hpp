@@ -114,6 +114,9 @@ using Monitor = std::function<void(const Rendered&)>;
 // more        Hint while playing: when the song ended now, the engine would ask
 //             for another one. Lets the adapter decide before the track changes
 //             whether the app may run on into its next song.
+// enough      The listener has only just tuned in, during a break that is now
+//             over. They asked for the radio, so silence the app and report
+//             externalFailed(id). Never raised once half of the song was heard.
 //
 // external(false) while requested falls back to local music. While playing the
 // song still runs to its end and only the songs after it are local. Without
@@ -123,6 +126,7 @@ struct External {
     State state = State::off;
     int request = 0;
     bool more = false;
+    bool enough = false;
 };
 
 // On device the JNI adapter serializes commands, input and rendering. Offline replays drive

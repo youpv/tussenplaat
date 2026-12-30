@@ -309,6 +309,11 @@ RADIO_JNI(jint, externalRequest)(JNIEnv* env, jobject self) {
     return source.state == radio::External::State::requested ? source.request : 0;
 }
 
+RADIO_JNI(jboolean, externalEnough)(JNIEnv* env, jobject self, jint id) {
+    const auto source = locked(env, self, [](auto& radio) { return radio.external(); });
+    return source.request == id && source.enough;
+}
+
 RADIO_JNI(jboolean, externalStarted)(JNIEnv* env, jobject self, jint id) {
     return locked(env, self, [&](auto& radio) { return radio.externalStarted(id); });
 }

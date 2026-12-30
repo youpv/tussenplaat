@@ -47,7 +47,11 @@ class SpotifyLink {
       this.offered = available
       radio.api.external(+available)
     }
-    const { state, request } = radio.outside()
+    const { state, request, enough } = radio.outside()
+    if (enough && this.song?.playing) {
+      this.release()
+      radio.api.externalFailed(request)
+    }
     if (state === 'requested' && request !== this.asked) {
       this.asked = request
       this.start(radio,request)

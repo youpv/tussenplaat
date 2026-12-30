@@ -234,6 +234,80 @@ void gap(bool resumed) {
     }
 }
 
+// Tuned in during a break that ends at `finish`, counted from the first packet
+// of the opening burst. The end is recognised two seconds later.
+struct TuneIn {
+    double silence = 0, music = 0;
+    Frame resumed = -1;
+    int delayMs = 0;
+};
+
+TuneIn tuneIn(const Carrier& carrier, Frame finish, bool elsewhere, bool announced = false) {
+    const auto song = scanSong("assets/music/soulgroove.mp3", {"Jason Shaw", "Soul Groove", {Style::soul}});
+    CHECK(song && song->frames > 180*rate);
+    TimeShift stream;
+    Broadcast info("NPO Radio 2");
+    AirClock clock;
+    Breaks breaks;
+    const auto detector = detectorFor("npo2", breaks);
+    TuneIn result;
+    Playout player(stream, info, clock, breaks, detector->profile(), [&](const Rendered& part) {
+        const double seconds = double(part.pcm.size()) / rate;
+        if (part.stage == Stage::radio && result.resumed < 0) result.resumed = part.radioAt;
+        if (part.stage != Stage::radio) result.music += seconds;
+    });
+    player.add(*song);
+    player.external(elsewhere);
+    stream.connect(0);
+    breaks.begin(Content::ad, 0);
+    if (announced) breaks.finish(Content::ad, finish);
+    std::ifstream input(carrier.source.path, std::ios::binary);
+    std::array<uint8_t, 400> data;
+    const auto packet = [&] {
+        CHECK(input.read(reinterpret_cast<char*>(data.data()), data.size()));
+        stream.feed(data, [&](Frame at, Audio pcm) { clock.observe(at, at + pcm.size(), 0); }, {});
+        if (stream.head() >= finish + 2*rate) breaks.finish(Content::ad, finish);
+    };
+    while (stream.head() < 21*rate) packet();
+    std::array<Stereo, 960> output;
+    while (result.resumed < 0) {
+        const auto app = player.external();
+        if (app.state == External::State::requested) CHECK(player.externalStarted(app.request, 200'000));
+        if (app.enough) player.externalFailed(app.request);
+        if (!player.render(output)) {
+            // The start screen, never a hole in something that already plays.
+            CHECK(result.music == 0 && player.snapshot().buffering);
+            result.silence += .02;
+        }
+        packet();
+    }
+    result.delayMs = player.snapshot().delayMs;
+    return result;
+}
+
+void tuningIn(const Carrier& carrier) {
+    for (const bool elsewhere : {false, true}) {
+        // Already known to end: a short wait, and no music at all.
+        for (int seconds : {10, 14, 18}) {
+            const auto start = tuneIn(carrier, seconds*rate, elsewhere);
+            CHECK(start.music == 0 && start.silence < 9 && start.resumed == seconds*rate);
+            CHECK(start.delayMs < 3000);
+        }
+        // Still going on: music until the radio is there, not until it ends.
+        for (int seconds : {24, 40, 90}) {
+            const auto start = tuneIn(carrier, seconds*rate, elsewhere);
+            CHECK(start.silence == 0 && std::abs(start.music - (seconds - 21 + 11)) < 3);
+            CHECK(start.resumed >= seconds*rate && start.resumed < (seconds + 2)*rate && start.delayMs < 3000);
+        }
+        // Announced beforehand, like a programme in the guide. Never wait for that.
+        CHECK(tuneIn(carrier, 60*rate, elsewhere, true).silence == 0);
+        // Halfway the song may finish. The radio waits, as in any other break.
+        const auto start = tuneIn(carrier, 125*rate, elsewhere);
+        CHECK(start.music > (elsewhere ? 199 : 180) && start.resumed >= 125*rate && start.resumed < 127*rate);
+    }
+    std::cout << "Tuning in during a break: back at its end, with at most half a song\n";
+}
+
 void skipShow(const Carrier& carrier, const Song& song) {
     Session s(carrier, song, {});
     s.player.programmes({{"Spijkers Met Koppen", 50'000, 375'000}});
@@ -341,6 +415,7 @@ int main() {
     gap(true);
     gap(false);
     std::cout << "Gap in reception: live after a pause, buffered audio first after a dropout\n";
+    tuningIn(carrier);
     skipShow(carrier, *song);
     changeShow(carrier, *song);
     guideUnavailable(carrier, *song);

@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.edit
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
@@ -14,6 +15,8 @@ import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import java.net.InetAddress
+import java.net.NetworkInterface
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -32,6 +35,7 @@ internal class RoomOutput(
     private val search: ((RoomTarget) -> Unit) -> Int = RoomDiscovery(context)::search,
     private val identify: (RoomTarget.Cast) -> String = RoomIdentity::identify,
     levelChanged: () -> Unit = changed,
+    private val onNetwork: (InetAddress) -> Boolean = { runCatching { NetworkInterface.getByInetAddress(it) != null }.getOrDefault(true) },
 ) {
     companion object {
         const val NAME = "room.name"
@@ -47,6 +51,8 @@ internal class RoomOutput(
         const val AFTER_SONG = "room.afterSong"
         const val CAST_NOW = "castNow"
         const val STOP = "stop"
+        /** How long a paused radio may still continue on the same speaker. */
+        const val KEEP = 5 * 60_000L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -69,6 +75,8 @@ internal class RoomOutput(
         private set
     private var ready = false
     private var message = ""
+    private var silentSince = 0L
+    private val expire = Runnable { leaveSilent() }
 
     fun writeTo(extras: Bundle) {
         extras.putString(NAME, selected?.name.orEmpty())
@@ -205,8 +213,25 @@ internal class RoomOutput(
         selected = device
         pin = fingerprint
         message = ""
+        silent()
         changed()
         return true
+    }
+
+    private fun silent() {
+        silentSince = SystemClock.elapsedRealtime()
+        main.removeCallbacks(expire)
+        main.postDelayed(expire, KEEP)
+    }
+
+    /** The choice of a speaker lasts as long as something plays there, a short
+     * pause included. Afterwards, or away from its network, the phone or the
+     * car plays again. With [now] the pause doesn't count. */
+    fun leaveSilent(now: Boolean = false) {
+        val target = selected ?: return
+        if (link != null || (waitingForSpotify && !now)) return
+        // The timer stands still while the phone sleeps. The clock doesn't.
+        if (now || SystemClock.elapsedRealtime() - silentSince >= KEEP || !onNetwork(target.local)) disconnect()
     }
 
     fun resume() {
@@ -249,6 +274,7 @@ internal class RoomOutput(
             }
         })
         link = current
+        main.removeCallbacks(expire)
         current.start()
         changed()
     }
@@ -259,11 +285,15 @@ internal class RoomOutput(
         link = null
         ready = false
         old?.close()
-        if (old != null && !released) changed()
+        if (old != null && !released) {
+            silent()
+            changed()
+        }
     }
 
     fun disconnect(text: String = "") {
         pause()
+        main.removeCallbacks(expire)
         selected = null
         waitingForSpotify = false
         volume.detach(reset = true)

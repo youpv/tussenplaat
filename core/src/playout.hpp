@@ -85,13 +85,21 @@ private:
     Outside outside = Outside::none;
     bool source = false, localOnly = false, localFirst = false;
     int request = 0;
-    Frame patienceLeft = 0, left = openEnd;
+    Frame patienceLeft = 0, left = openEnd, elapsed = 0;
+
+    // Someone who starts the radio during a break wants the radio, not a whole
+    // song. The music they get meanwhile may end early. See startMusic().
+    static constexpr Frame tuning = 15 * rate;
+    Frame tuned = 0;
+    bool brief = false;
 
     Frame lead() const { return options.lookahead * rate; }
     Frame edge() const { return std::max<Frame>(0, stream.head() - lead()); }
     void alignShows();
     std::optional<Frame> songEnd(Frame at, int64_t utcMs, Frame from, Frame* opening = nullptr) const;
     const Break* next(Frame at) const;
+    Frame destination(const Break*& block) const;
+    bool buffered(Frame at) const;
     Frame landing(const Break*& block) const;
     bool resume();
     void ask();

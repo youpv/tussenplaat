@@ -58,6 +58,7 @@ internal class MusicHandoff(
                         player.finish(id.toLong())
                     }
                 }
+                radio.externalEnough(id) -> stop()
                 !stalled -> updateTime()
             }
             if (!closed && !paused && (enabled || id != 0))
@@ -157,8 +158,9 @@ internal class MusicHandoff(
 
     val busy: Boolean get() = id != 0
 
-    /** Only the explicit "Nu casten" action ends an already playing track. */
-    fun castNow() {
+    /** Ends an already playing track: for "Nu casten", or when the radio is
+     * back right after the listener turned it on. */
+    fun stop() {
         if (id == 0) return
         val request = id.toLong()
         if (track != null) player.pause(request)

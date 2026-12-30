@@ -46,6 +46,8 @@ internal class NativeRadio(station: String) {
     external fun externalRequest(): Int
     external fun externalStarted(id: Int): Boolean
     external fun canReplace(id: Int): Boolean
+    /** The break the listener tuned in to is over, so the song has done its work. */
+    external fun externalEnough(id: Int): Boolean
     external fun externalRemaining(id: Int, ms: Int)
     external fun externalEnded(id: Int)
     external fun externalFailed(id: Int)

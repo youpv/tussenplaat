@@ -8,7 +8,8 @@ import { playing } from './monitor.mjs'
 const events = readFileSync('docs/data/triton-cues.tsv','utf8').trimEnd().split('\n').slice(1).map(s => s.split('\t'))
 for (const [file, onset, expected, firstRadioSeconds, musicOnly] of [
   ['radio10-join/radio10-00.mp3', '11:29:29.712', [[0, 114.26]]],
-  ['radio10-next/radio10-00.mp3', '11:31:00.482', [[0, 23.06]]],
+  // The burst includes the end of the break. No song starts for its last seconds.
+  ['radio10-next/radio10-00.mp3', '11:31:00.482', [], 23.18],
   ['sky-holdout/sky-00.mp3', '11:22:31.838', [[140.74, 511.98]]],
   ['sky-start/sky-00.mp3', '11:20:55.413', [[0, 20.035]]],
   ['sky-start2/sky-00.mp3', '11:21:09.394', []],
@@ -54,7 +55,7 @@ for (const [file, onset, expected, firstRadioSeconds, musicOnly] of [
   }
   for (let i=0;i<30000 && engine.render(pcm);++i) {}
   const seconds = skips.map(pair=>pair.map(value=>value/48000))
-  console.log(file + (musicOnly ? ' (music only)' : ''), seconds, playback.starts, 'started,', playback.completed, 'finished')
+  console.log(file + (musicOnly ? ' (music only)' : ''), seconds, playback.starts, 'started,', playback.completed, 'finished', playback.brief, 'early')
   assert.equal(cues.length,0)
   assert.equal(seconds.length,expected.length)
   if (!expected.length) assert.equal(playback.starts,0)

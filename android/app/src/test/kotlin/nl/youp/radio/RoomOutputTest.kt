@@ -56,6 +56,68 @@ class RoomOutputTest {
         assertEquals(listOf(RoomLevel(37)), writes)
     }
 
+    private class Speaker(var playsAt: RoomLevel?) : RoomVolume {
+        var offline = false
+        var fixed = false
+        override fun readLevel() = if (offline) throw java.io.IOException() else playsAt
+        override fun setLevel(level: RoomLevel) {
+            if (offline || fixed) throw java.io.IOException()
+            playsAt = level
+        }
+    }
+
+    @Test fun aLostAnswerNeverTurnsTheMusicDown() {
+        val speaker = Speaker(RoomLevel(30))
+        val controller = RoomVolumeControl({ it.run() }) {}
+        val main = shadowOf(Looper.getMainLooper())
+        controller.attach(speaker)
+        main.idle()
+        speaker.offline = true
+        main.idleFor(1, TimeUnit.MINUTES)
+        assertEquals("30% of a speaker at 30%", 1f, controller.gain)
+        assertEquals(RoomLevel(30), controller.level)
+        // Pressing a key at that moment doesn't change that either.
+        controller.set(RoomLevel(34))
+        main.idleFor(10, TimeUnit.SECONDS)
+        assertEquals(1f, controller.gain)
+        speaker.offline = false
+        main.idleFor(10, TimeUnit.SECONDS)
+        assertFalse(controller.digital)
+        assertEquals(RoomLevel(34), speaker.playsAt)
+        assertEquals(RoomLevel(34), controller.level)
+        // The same after a pause, with the first question unanswered.
+        controller.detach()
+        speaker.offline = true
+        controller.attach(speaker)
+        main.idleFor(1, TimeUnit.MINUTES)
+        speaker.offline = false
+        main.idleFor(10, TimeUnit.SECONDS)
+        assertTrue(!controller.digital && controller.gain == 1f && controller.level == RoomLevel(34))
+    }
+
+    @Test fun onlyAFixedOutputIsAttenuatedInTheStream() {
+        val main = shadowOf(Looper.getMainLooper())
+        // It says nothing about its level.
+        val silent = RoomVolumeControl({ it.run() }) {}
+        silent.attach(Speaker(null))
+        main.idle()
+        assertTrue(silent.digital && silent.gain == 1f)
+        silent.set(RoomLevel(50))
+        assertEquals(.5f, silent.gain)
+        // It tells its level and refuses another. Count from what it plays at.
+        val fixed = Speaker(RoomLevel(40)).apply { this.fixed = true }
+        val controller = RoomVolumeControl({ it.run() }) {}
+        controller.attach(fixed)
+        main.idle()
+        controller.set(RoomLevel(30))
+        main.idleFor(10, TimeUnit.SECONDS)
+        assertTrue(controller.digital)
+        assertEquals(RoomLevel(30), controller.level)
+        assertEquals(.75f, controller.gain)
+        controller.detach(reset = true)
+        assertEquals(1f, controller.gain)
+    }
+
     @Test fun aSlowDeviceCannotDelayOrEraseExistingResults() {
         val next = CountDownLatch(1)
         val group = RoomTarget.Cast(loop, loop, "Groep", 32001, "cast-225511")
@@ -137,6 +199,42 @@ class RoomOutputTest {
             assertTrue(changed.getBoolean("changed"))
             assertFalse(changed.getBoolean("known"))
             assertFalse(output.select(again, "AA:BB"))
+        } finally { output.release() }
+    }
+
+    @Test fun aSpeakerIsForgottenWhenNothingPlaysThere() {
+        val pin = "AA:BB"
+        var home = true
+        val output = RoomOutput(RuntimeEnvironment.getApplication(), {}, { fail(it) },
+            search = { found -> found(cast); 0 }, identify = { pin }, onNetwork = { home })
+        val main = shadowOf(Looper.getMainLooper())
+        fun choose(afterSong: Boolean = false) {
+            val id = answer(output.scan()).getStringArrayList("ids")!!.single()
+            answer(output.check(id))
+            assertTrue(output.select(id, pin, afterSong))
+        }
+        try {
+            choose()
+            output.leaveSilent()
+            assertTrue("a short pause keeps the speaker", output.active)
+            main.idleFor(4, TimeUnit.MINUTES)
+            assertTrue(output.active)
+            main.idleFor(61, TimeUnit.SECONDS)
+            assertFalse(output.active)
+
+            choose()
+            home = false
+            output.leaveSilent()
+            assertFalse("away from its network", output.active)
+            home = true
+
+            choose()
+            output.leaveSilent(now = true)
+            assertFalse("the app was closed, or the car took over", output.active)
+
+            choose(afterSong = true)
+            main.idleFor(6, TimeUnit.MINUTES)
+            assertTrue("still waiting for the Spotify song", output.active)
         } finally { output.release() }
     }
 }
