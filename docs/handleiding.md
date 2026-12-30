@@ -86,7 +86,7 @@ De telefoon houdt de uitzending bij en stuurt de gefilterde mix naar de speaker.
 
 Tussenplaat stuurt het geluid 4 seconden vooruit, zodat een korte wifi-storing niet hoorbaar is. Een zenderwissel of overgeslagen nummer hoor je op de speaker dus ook 4 seconden later. De buffer op je telefoon is tijdens het casten 4 seconden groter.
 
-Je regelt het volume met de schuif onder de naam van de speaker of met de volumetoetsen van je telefoon. Bij een vaste uitgang kun je het geluid in de stream zelf zachter zetten.
+Je regelt het volume met de schuif onder de naam van de speaker of met de volumetoetsen van je telefoon. Bij een vaste uitgang kun je het geluid in de stream zelf zachter zetten. Reageert de speaker even niet, dan blijft het geluid zoals het was en probeert de app het opnieuw.
 
 De app probeert [Google Cast](https://developers.google.com/cast/docs/media) en zoekt via UPnP naar [Sonos](https://docs.sonos.com/docs/supported-audio-formats) en DLNA-ontvangers zoals sommige [Denon-versterkers](https://manuals.denon.com/AVRX8500H/NA/EN/download.php?filename=%2FAVRX8500H%2FNA%2FEN%2Fpdf%2FAVRX8500H_NA_EN.pdf#page=124). De ontvanger moet een doorlopende AAC-stream met ADTS-koppen aankunnen. Dit hangt af van het model. De [afspeelproef](verification.md) lukte op een echte UPnP-speaker. Google Cast is gecontroleerd met een nagebootste ontvanger. Een proef met een tv en een Denon-versterker staat nog open.
 
